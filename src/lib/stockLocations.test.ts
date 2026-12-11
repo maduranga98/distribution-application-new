@@ -18,6 +18,19 @@ const names: LocationNames = {
   vehicles: new Map([['v1', 'WP CAB-1234']]),
 };
 
+describe('transit locations', () => {
+  it('are parsed, labelled and kept out of the choosable options', () => {
+    expect(parseLocation('transit_g1')).toEqual({
+      location: 'transit_g1',
+      kind: 'transit',
+      id: 'g1',
+    });
+    expect(locationLabel('transit_g1', names)).toBe('In transit');
+    const options = locationOptions(names, ['transit_g1', 'store_s1']);
+    expect(options.map((option) => option.value)).not.toContain('transit_g1');
+  });
+});
+
 describe('parseLocation', () => {
   it('splits prefixed locations and treats the rest as vehicles', () => {
     expect(parseLocation('store_s1')).toEqual({ location: 'store_s1', kind: 'store', id: 's1' });

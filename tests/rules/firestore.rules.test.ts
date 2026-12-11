@@ -49,7 +49,9 @@ async function seed(): Promise<void> {
       distributorId: 'd1',
       repId: 'rep1',
     });
-    await db.doc(`${A}/grns/g1`).set({ status: 'pending', distributorId: 'd1', createdBy: 'x' });
+    await db
+      .doc(`${A}/grns/g1`)
+      .set({ status: 'sent', distributorId: 'd1', createdBy: 'x', items: [] });
     await db.doc(`${A}/invoices/i1`).set({ distributorId: 'd1', repId: 'rep1', createdBy: 'rep1' });
     await db.doc(`${A}/invoices/i2`).set({ distributorId: 'd2', repId: 'rep9', createdBy: 'rep9' });
     await db
@@ -239,23 +241,17 @@ describe('derived values and workflow status are server-only', () => {
     );
   });
 
-  it('creates orders and GRNs only as pending', async () => {
+  it('creates orders only as pending', async () => {
     const rep = as(env, 'repA1').firestore();
     const order = { distributorId: 'd1', repId: 'rep1', createdBy: 'rep1' };
     await assertSucceeds(rep.doc(`${A}/orders/new`).set({ ...order, status: 'pending' }));
     await assertFails(rep.doc(`${A}/orders/n2`).set({ ...order, status: 'approved' }));
     await assertFails(rep.doc(`${A}/orders/n3`).set(order));
-
-    const store = as(env, 'storeA').firestore();
-    const grn = { distributorId: 'd1', createdBy: 'store-a' };
-    await assertSucceeds(store.doc(`${A}/grns/new`).set({ ...grn, status: 'pending' }));
-    await assertFails(store.doc(`${A}/grns/n2`).set({ ...grn, status: 'approved' }));
   });
 
-  it('blocks client changes to order and GRN status', async () => {
+  it('blocks client changes to order status', async () => {
     const owner = as(env, 'ownerA').firestore();
     await assertFails(owner.doc(`${A}/orders/o1`).update({ status: 'approved' }));
-    await assertFails(owner.doc(`${A}/grns/g1`).update({ status: 'approved' }));
     await assertFails(owner.doc(`${A}/orders/o1`).update({ number: 'ORD-000001' }));
     await assertSucceeds(owner.doc(`${A}/orders/o1`).update({ note: 'edited while pending' }));
   });
@@ -303,7 +299,18 @@ const PROBES: Partial<Record<Action, Probe>> = {
       .set({ distributorId: 'd1', repId: 'rep1', status: 'pending', createdBy: uid }),
   'grn.read': (db) => db.doc(`${A}/grns/g1`).get(),
   'grn.create': (db, uid) =>
-    db.doc(`${A}/grns/probe`).set({ distributorId: 'd1', status: 'pending', createdBy: uid }),
+    db.doc(`${A}/grns/probe`).set({
+      status: 'draft',
+      distributorId: 'd1',
+      fromStoreId: 's1',
+      items: [{ productId: 'p1', qtySent: 1 }],
+      notes: '',
+      vehicleNo: '',
+      driverName: '',
+      createdBy: uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }),
   'invoice.read': (db) => db.doc(`${A}/invoices/i1`).get(),
   'invoice.create': (db, uid) =>
     db.doc(`${A}/invoices/probe`).set({ distributorId: 'd1', repId: 'rep1', createdBy: uid }),
@@ -340,7 +347,10 @@ const PROBES: Partial<Record<Action, Probe>> = {
 const NOT_IN_RULES: readonly Action[] = [
   'dashboard.open',
   'order.advance',
+  'grn.send',
   'grn.approve',
+  'grn.reject',
+  'grn.cancel',
   'user.create',
   'user.createManager',
   'user.setActive',

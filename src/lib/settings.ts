@@ -52,6 +52,8 @@ export type CompanySettings = {
   // Messaging
   smsEnabled: boolean;
   smsTemplate: string;
+  /** Text the distributor when a GRN is sent ("GRN GRN-000012 sent, 3 items"). Needs smsEnabled. */
+  smsGrnSent: boolean;
   /** Set by support only; never written from the dashboard. */
   smsSenderId: string;
 };
@@ -81,6 +83,7 @@ export const SETTINGS_DEFAULTS: CompanySettings = {
   companySeesShopData: true,
   smsEnabled: false,
   smsTemplate: DEFAULT_SMS_TEMPLATE,
+  smsGrnSent: false,
   smsSenderId: '',
 };
 
@@ -176,6 +179,7 @@ export const SMS_TEMPLATE_MAX = 480;
 export const messagingSchema = z
   .object({
     smsEnabled: z.boolean(),
+    smsGrnSent: z.boolean(),
     smsTemplate: z
       .string({ error: 'settings.error.required' })
       .trim()
@@ -281,6 +285,7 @@ export function parseCompanyDoc(raw: unknown): CompanyDoc {
       companySeesShopData: pickBoolean(source, 'companySeesShopData'),
       smsEnabled: pickBoolean(source, 'smsEnabled'),
       smsTemplate: pickString(source, 'smsTemplate'),
+      smsGrnSent: pickBoolean(source, 'smsGrnSent'),
       smsSenderId: pickString(source, 'smsSenderId'),
     },
   };
@@ -320,7 +325,11 @@ export function sectionValues<S extends SettingsSection>(
       attendanceRequired: s.attendanceRequired,
       companySeesShopData: s.companySeesShopData,
     },
-    messaging: { smsEnabled: s.smsEnabled, smsTemplate: s.smsTemplate },
+    messaging: {
+      smsEnabled: s.smsEnabled,
+      smsGrnSent: s.smsGrnSent,
+      smsTemplate: s.smsTemplate,
+    },
   };
   return all[section];
 }

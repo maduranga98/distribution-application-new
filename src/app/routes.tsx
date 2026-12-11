@@ -10,7 +10,10 @@ import { CustomersPage } from '../features/customers/CustomersPage';
 import { DistributorDetailPage } from '../features/distributors/DistributorDetailPage';
 import { DistributorImportPage } from '../features/distributors/DistributorImportPage';
 import { DistributorsPage } from '../features/distributors/DistributorsPage';
+import { GrnDetailPage } from '../features/grn/GrnDetailPage';
+import { GrnFormPage } from '../features/grn/GrnFormPage';
 import { GrnPage } from '../features/grn/GrnPage';
+import { ReceiveGrnPage } from '../features/grn/ReceiveGrnPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
 import { OverviewPage } from '../features/overview/OverviewPage';
 import { PaymentsPage } from '../features/payments/PaymentsPage';
@@ -56,6 +59,10 @@ export const router = createBrowserRouter([
               { index: true, element: <OverviewPage /> },
               { path: 'orders', element: <OrdersPage /> },
               { path: 'grn', element: <GrnPage /> },
+              { path: 'grn/new', element: <GrnFormPage /> },
+              { path: 'grn/:id', element: <GrnDetailPage /> },
+              { path: 'grn/:id/edit', element: <GrnFormPage /> },
+              { path: 'grn/:id/receive', element: <ReceiveGrnPage /> },
               { path: 'bills', element: <BillsPage /> },
               { path: 'distributors', element: <DistributorsPage /> },
               { path: 'distributors/import', element: <DistributorImportPage /> },

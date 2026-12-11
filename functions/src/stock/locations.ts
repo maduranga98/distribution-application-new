@@ -2,6 +2,7 @@
  * Stock locations are plain strings:
  *   store_{storeId}              a company store
  *   dist_{distributorId}         a distributor's warehouse (dist_self in direct mode)
+ *   transit_{grnId}              goods on the road between a store and a distributor (GRN)
  *   {vehicleId}                  a vehicle (any id without a known prefix)
  *   cust_{customerId}            a customer: the far end of a sale or a return
  *
@@ -10,7 +11,7 @@
  * system: movements to or from it change only the tracked side.
  */
 
-export type LocationKind = 'store' | 'distributor' | 'vehicle' | 'customer';
+export type LocationKind = 'store' | 'distributor' | 'vehicle' | 'transit' | 'customer';
 
 export type ParsedLocation = {
   /** The full location string, e.g. 'store_abc'. */
@@ -30,6 +31,11 @@ export function distributorLocation(distributorId: string): string {
   return `dist_${distributorId}`;
 }
 
+/** The in-transit location of one GRN: stock between the store and the distributor. */
+export function transitLocation(grnId: string): string {
+  return `transit_${grnId}`;
+}
+
 export function customerLocation(customerId: string): string {
   return `cust_${customerId}`;
 }
@@ -40,6 +46,7 @@ export function parseLocation(value: unknown): ParsedLocation | null {
   const prefixes: readonly [string, LocationKind][] = [
     ['store_', 'store'],
     ['dist_', 'distributor'],
+    ['transit_', 'transit'],
     ['cust_', 'customer'],
   ];
   for (const [prefix, kind] of prefixes) {
@@ -64,7 +71,8 @@ export function balanceId(location: string, productId: string): string {
 /**
  * The distributor a balance belongs to, used to scope who may read it.
  * A store belongs to none, a distributor warehouse to itself, and a vehicle to
- * the distributor named on the movement (or looked up from the vehicle).
+ * the distributor named on the movement (or looked up from the vehicle). Goods
+ * in transit belong to the distributor named on the GRN's movements.
  */
 export function balanceDistributorId(
   location: ParsedLocation,

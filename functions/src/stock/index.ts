@@ -9,4 +9,5 @@ export {
   distributorLocation,
   parseLocation,
   storeLocation,
+  transitLocation,
 } from './locations';

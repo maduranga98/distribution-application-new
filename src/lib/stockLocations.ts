@@ -2,13 +2,14 @@
  * Stock locations as the dashboard names them. Mirrors
  * functions/src/stock/locations.ts:
  *   store_{storeId}, dist_{distributorId} (dist_self in direct mode),
+ *   transit_{grnId} (goods on the road between a store and a distributor),
  *   {vehicleId}, and cust_{customerId} for the customer end of a sale.
  */
 
 import { t } from './i18n';
 import { SELF_DISTRIBUTOR_ID } from '../data/constants';
 
-export type LocationKind = 'store' | 'distributor' | 'vehicle' | 'customer';
+export type LocationKind = 'store' | 'distributor' | 'vehicle' | 'transit' | 'customer';
 
 export type ParsedLocation = { location: string; kind: LocationKind; id: string };
 
@@ -27,6 +28,7 @@ export function parseLocation(value: string | null | undefined): ParsedLocation 
   const prefixes: readonly [string, LocationKind][] = [
     ['store_', 'store'],
     ['dist_', 'distributor'],
+    ['transit_', 'transit'],
     ['cust_', 'customer'],
   ];
   for (const [prefix, kind] of prefixes) {
@@ -68,6 +70,8 @@ export function locationLabel(location: string | null, names: LocationNames): st
       );
     case 'vehicle':
       return names.vehicles.get(parsed.id) ?? t('stock.location.unknownVehicle');
+    case 'transit':
+      return t('stock.location.transit');
     case 'customer':
       return t('stock.location.customer');
   }
@@ -81,6 +85,8 @@ export function locationKindLabel(kind: LocationKind): string {
       return t('products.stock.type.distributor');
     case 'vehicle':
       return t('products.stock.type.vehicle');
+    case 'transit':
+      return t('stock.location.transit');
     case 'customer':
       return t('stock.location.customer');
   }
@@ -106,10 +112,19 @@ export function locationOptions(
   const known = new Set(options.map((option) => option.value));
   for (const location of extra) {
     const parsed = parseLocation(location);
-    if (!parsed || parsed.kind === 'customer' || known.has(location)) continue;
+    // Customers and goods in transit are never places to pick for an adjustment or a filter.
+    if (!parsed || parsed.kind === 'customer' || parsed.kind === 'transit' || known.has(location)) {
+      continue;
+    }
     known.add(location);
     options.push({ value: location, label: locationLabel(location, names), kind: parsed.kind });
   }
-  const order: Record<LocationKind, number> = { store: 0, distributor: 1, vehicle: 2, customer: 3 };
+  const order: Record<LocationKind, number> = {
+    store: 0,
+    distributor: 1,
+    vehicle: 2,
+    transit: 3,
+    customer: 4,
+  };
   return options.sort((a, b) => order[a.kind] - order[b.kind] || a.label.localeCompare(b.label));
 }

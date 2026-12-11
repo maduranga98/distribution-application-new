@@ -84,15 +84,49 @@ service cloud.firestore {
       );
     }
 
-    // Initial workflow status for orders and GRNs. Later changes go through
-    // advanceOrder and approveGrn only.
+    // Initial workflow status for orders. Later changes go through advanceOrder only.
     function isInitialStatus(data) {
       return data.status == 'pending';
     }
 
-    // Fields clients may never change on an order or GRN after creation.
+    // Fields clients may never change on an order after creation.
     function workflowKeys() {
       return ['status', 'statusHistory', 'number', 'distributorId', 'repId', 'createdBy', 'createdAt'];
+    }
+
+    // The company runs in direct mode (one distributor, 'self'). One document read.
+    function isDirectMode(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)).data.settings.get('mode', 'principal') == 'direct';
+    }
+
+    // A GRN that is still a draft: what a client may write. Everything else on a
+    // GRN (number, status changes, receipts, discrepancy) is written by the GRN
+    // functions. Item lines are checked in full by sendGrn; rules check the shape
+    // of the document and the size of the list.
+    function validGrnDraft(data) {
+      return data.keys().hasOnly([
+          'status', 'distributorId', 'fromStoreId', 'items', 'notes', 'vehicleNo',
+          'driverName', 'orderId', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.status == 'draft'
+        && data.distributorId is string
+        && data.distributorId.size() > 0
+        && data.distributorId.size() <= 100
+        && data.fromStoreId is string
+        && data.fromStoreId.size() > 0
+        && data.fromStoreId.size() <= 100
+        && data.items is list
+        && data.items.size() >= 1
+        && data.items.size() <= 50
+        && data.notes is string
+        && data.notes.size() <= 500
+        && data.vehicleNo is string
+        && data.vehicleNo.size() <= 40
+        && data.driverName is string
+        && data.driverName.size() <= 80
+        && data.get('orderId', '') is string
+        && data.get('createdByName', '') is string
+        && data.updatedAt == request.time;
     }
 
     // Settings the dashboard may edit. settings.mode and settings.smsSenderId are
@@ -105,7 +139,7 @@ service cloud.firestore {
         'allowNegativeStock', 'lowStockThreshold',
         'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
         'allowFreeReturns', 'attendanceRequired', 'companySeesShopData',
-        'smsEnabled', 'smsTemplate'
+        'smsEnabled', 'smsTemplate', 'smsGrnSent'
       ];
     }
 
@@ -490,24 +524,35 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // GRNs: created as 'pending'; approval goes through approveGrn.
+      // GRNs. A client writes only drafts: it creates one and edits it while its
+      // status is 'draft'. Every status change (send, approve, reject, cancel),
+      // the GRN number, the receipt and the stock movements are done by the
+      // sendGrn, approveGrn, rejectGrn and cancelGrn functions. A distributor
+      // sees a GRN only once it has been sent (in direct mode, its own drafts
+      // too), so its query must filter on those statuses.
       // Actions: grn.read, grn.create
       match /grns/{id} {
-        allow read: if canReadScoped(companyId, resource.data)
-          || (sameCompany(companyId) && isRole('store'));
+        allow read: if isStaff(companyId)
+          || (sameCompany(companyId) && isRole('store'))
+          || (sameCompany(companyId) && isRole('distributor') && sameDistributor(resource.data)
+            && (resource.data.status in ['sent', 'approved', 'rejected', 'cancelled']
+              || isDirectMode(companyId)));
         allow create: if sameCompany(companyId)
-          && isInitialStatus(request.resource.data)
+          && validGrnDraft(request.resource.data)
           && isCreator()
+          && request.resource.data.createdAt == request.time
           && (
             isAnyRole(['owner', 'manager', 'store'])
             || (isRole('distributor') && sameDistributor(request.resource.data))
           );
         allow update: if sameCompany(companyId)
-          && resource.data.status == 'pending'
-          && !changesAny(workflowKeys())
+          && resource.data.status == 'draft'
+          && validGrnDraft(request.resource.data)
+          && !changesAny(['status', 'createdBy', 'createdAt'])
           && (
             isAnyRole(['owner', 'manager', 'store'])
-            || (isRole('distributor') && sameDistributor(resource.data))
+            || (isRole('distributor') && sameDistributor(resource.data)
+              && sameDistributor(request.resource.data))
           );
         allow delete: if false;
       }
