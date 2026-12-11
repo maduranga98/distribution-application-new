@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { canAccess, type Access, type CompanyMode, type Role } from '../lib/access';
+import { customerAccess } from '../lib/customerAccess';
 import type { MessageKey } from '../lib/i18n';
 import {
   BalancesIcon,
@@ -19,10 +20,15 @@ import {
   type IconProps,
 } from '../ui/icons';
 
+/** Company settings that decide whether a nav item is shown. */
+export type NavFlags = { companySeesShopData: boolean };
+
 export type NavItem = Access & {
   to: string;
   titleKey: MessageKey;
   icon: ComponentType<IconProps>;
+  /** A further test on top of roles and modes, for items that depend on company settings. */
+  visible?: (role: Role, mode: CompanyMode, flags: NavFlags) => boolean;
 };
 
 export type NavGroup = {
@@ -114,6 +120,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: CustomersIcon,
         roles: [...COMPANY_STAFF, 'distributor'],
         modes: ALL_MODES,
+        // Distributors own their shops; the company sees them only when settings allow.
+        visible: (role, mode, flags) =>
+          customerAccess(role, mode, flags.companySeesShopData).module,
       },
       {
         to: '/team',
@@ -167,11 +176,21 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   },
 ];
 
+/** Whether an item is available to this role in this company mode and settings. */
+export function isNavItemVisible(
+  item: NavItem,
+  role: Role,
+  mode: CompanyMode,
+  flags: NavFlags,
+): boolean {
+  return canAccess(item, role, mode) && (item.visible?.(role, mode, flags) ?? true);
+}
+
 /** Groups with only the items this role may see in this company mode. */
-export function visibleGroups(role: Role, mode: CompanyMode): NavGroup[] {
+export function visibleGroups(role: Role, mode: CompanyMode, flags: NavFlags): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => canAccess(item, role, mode)),
+    items: group.items.filter((item) => isNavItemVisible(item, role, mode, flags)),
   })).filter((group) => group.items.length > 0);
 }
 

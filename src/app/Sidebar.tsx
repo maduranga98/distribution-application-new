@@ -11,7 +11,9 @@ type SidebarNavProps = {
 
 export function SidebarNav({ collapsed, onNavigate }: SidebarNavProps) {
   const { role, company } = useReadySession();
-  const groups = visibleGroups(role, company.mode);
+  const groups = visibleGroups(role, company.mode, {
+    companySeesShopData: company.companySeesShopData,
+  });
 
   return (
     <nav aria-label={t('nav.label')} className="flex flex-col gap-4 px-3 py-4">

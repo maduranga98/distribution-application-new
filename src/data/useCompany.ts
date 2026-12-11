@@ -4,7 +4,12 @@ import { db } from '../firebase';
 import { isCompanyMode, type CompanyMode } from '../lib/access';
 import { t } from '../lib/i18n';
 
-export type Company = { name: string; mode: CompanyMode };
+export type Company = {
+  name: string;
+  mode: CompanyMode;
+  /** Whether the company may see each distributor's shops (settings.companySeesShopData, default on). */
+  companySeesShopData: boolean;
+};
 
 export type CompanyState =
   | { status: 'loading' }
@@ -32,6 +37,10 @@ export function useCompany(companyId: string | null): CompanyState {
           typeof settings === 'object' && settings !== null && 'mode' in settings
             ? settings.mode
             : undefined;
+        const rawSees =
+          typeof settings === 'object' && settings !== null && 'companySeesShopData' in settings
+            ? settings.companySeesShopData
+            : undefined;
         setStored({
           companyId,
           result: {
@@ -39,6 +48,7 @@ export function useCompany(companyId: string | null): CompanyState {
             company: {
               name: typeof data.name === 'string' ? data.name : '',
               mode: isCompanyMode(rawMode) ? rawMode : 'principal',
+              companySeesShopData: typeof rawSees === 'boolean' ? rawSees : true,
             },
           },
         });

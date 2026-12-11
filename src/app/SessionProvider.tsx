@@ -39,7 +39,7 @@ const DEMO_SESSION: Session = {
   companyId: 'demo',
   role: 'owner',
   distributorId: null,
-  company: { name: 'Demo Company', mode: 'principal' },
+  company: { name: 'Demo Company', mode: 'principal', companySeesShopData: true },
   signOut: () => Promise.resolve(),
 };
 
