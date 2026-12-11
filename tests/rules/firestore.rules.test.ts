@@ -1,0 +1,350 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  assertFails,
+  assertSucceeds,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import { ALL_ACTIONS, PERMISSIONS, type Action } from '../../src/lib/permissions';
+import type { Role } from '../../src/lib/access';
+import { COMPANY_A, COMPANY_B, USERS, as, createEnv, type UserKey } from './helpers';
+
+const A = `companies/${COMPANY_A}`;
+const B = `companies/${COMPANY_B}`;
+
+let env: RulesTestEnvironment;
+
+async function seed(): Promise<void> {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const company = (name: string) => ({
+      name,
+      mode: 'principal',
+      plan: 'standard',
+      invoicePrefix: 'DEMO',
+      timezone: 'Asia/Colombo',
+      active: true,
+      settings: { mode: 'principal', vatRate: 18 },
+    });
+    await db.doc(A).set(company('Company A'));
+    await db.doc(B).set(company('Company B'));
+
+    await db.doc(`${A}/products/p1`).set({ name: 'Tea', active: true });
+    await db.doc(`${A}/stores/s1`).set({ name: 'Main', active: true });
+    await db.doc(`${A}/distributors/d1`).set({ name: 'Dist 1', active: true });
+    await db.doc(`${A}/distributors/d2`).set({ name: 'Dist 2', active: true });
+    await db.doc(`${A}/vehicles/v1`).set({ distributorId: 'd1', active: true });
+    await db.doc(`${A}/customers/c1`).set({ distributorId: 'd1', name: 'Shop 1', balance: 500 });
+    await db.doc(`${A}/customers/c2`).set({ distributorId: 'd2', name: 'Shop 2', balance: 0 });
+    await db.doc(`${B}/customers/cb1`).set({ distributorId: 'd1', name: 'Other tenant shop' });
+    await db.doc(`${B}/products/pb1`).set({ name: 'Other tenant product' });
+
+    const order = { status: 'pending', createdBy: 'rep1' };
+    await db.doc(`${A}/orders/o1`).set({ ...order, distributorId: 'd1', repId: 'rep1' });
+    await db.doc(`${A}/orders/o2`).set({ ...order, distributorId: 'd2', repId: 'rep9' });
+    await db.doc(`${A}/orders/o-approved`).set({
+      ...order,
+      status: 'approved',
+      distributorId: 'd1',
+      repId: 'rep1',
+    });
+    await db.doc(`${A}/grns/g1`).set({ status: 'pending', distributorId: 'd1', createdBy: 'x' });
+    await db.doc(`${A}/invoices/i1`).set({ distributorId: 'd1', repId: 'rep1', createdBy: 'rep1' });
+    await db.doc(`${A}/invoices/i2`).set({ distributorId: 'd2', repId: 'rep9', createdBy: 'rep9' });
+    await db
+      .doc(`${A}/payments/pay1`)
+      .set({ distributorId: 'd1', repId: 'rep1', createdBy: 'rep1' });
+    await db.doc(`${A}/bills/b1`).set({ distributorId: 'd1' });
+    await db.doc(`${A}/stockBalances/sb1`).set({ distributorId: 'd1', qty: 10 });
+    await db.doc(`${A}/dailyStats/ds1`).set({ distributorId: 'd1', sales: 100 });
+    await db.doc(`${A}/distributorBalances/db1`).set({ distributorId: 'd1', balance: 0 });
+    await db.doc(`${A}/counters/order`).set({ value: 7 });
+    await db.doc(`${A}/users/user-rep`).set({ role: 'rep', distributorId: 'd1', active: true });
+    await db.doc(`${A}/users/owner-a`).set({ role: 'owner', active: true });
+  });
+}
+
+beforeAll(async () => {
+  env = await createEnv({ firestore: true });
+});
+
+afterAll(async () => {
+  await env.cleanup();
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await seed();
+});
+
+describe('tenant isolation', () => {
+  it('lets a user read their own company', async () => {
+    await assertSucceeds(as(env, 'ownerA').firestore().doc(`${A}/products/p1`).get());
+  });
+
+  it("stops a company A user reading company B's data", async () => {
+    const db = as(env, 'ownerA').firestore();
+    await assertFails(db.doc(`${B}`).get());
+    await assertFails(db.doc(`${B}/products/pb1`).get());
+    await assertFails(db.doc(`${B}/customers/cb1`).get());
+    await assertFails(db.collection(`${B}/customers`).get());
+  });
+
+  it('stops a company A user writing into company B', async () => {
+    const db = as(env, 'ownerA').firestore();
+    await assertFails(db.doc(`${B}/products/new`).set({ name: 'x' }));
+    await assertFails(db.doc(`${B}/products/pb1`).update({ name: 'changed' }));
+  });
+
+  it('denies signed-out users and users without a company claim', async () => {
+    await assertFails(env.unauthenticatedContext().firestore().doc(`${A}/products/p1`).get());
+    const noClaims = env.authenticatedContext('nobody', {}).firestore();
+    await assertFails(noClaims.doc(`${A}/products/p1`).get());
+    const admin = env.authenticatedContext('admin', { platformAdmin: true }).firestore();
+    await assertFails(admin.doc(`${A}/products/p1`).get());
+  });
+
+  it('denies paths outside the rules', async () => {
+    await assertFails(as(env, 'ownerA').firestore().doc('platform/secrets').get());
+  });
+});
+
+describe('distributor scope', () => {
+  it('lets a distributor read only its own distributorId documents', async () => {
+    const db = as(env, 'distributorA1').firestore();
+    await assertSucceeds(db.doc(`${A}/customers/c1`).get());
+    await assertFails(db.doc(`${A}/customers/c2`).get());
+    await assertSucceeds(db.doc(`${A}/orders/o1`).get());
+    await assertFails(db.doc(`${A}/orders/o2`).get());
+    await assertFails(db.doc(`${A}/invoices/i2`).get());
+  });
+
+  it('allows a filtered list but rejects an unfiltered one', async () => {
+    const db = as(env, 'distributorA1').firestore();
+    const own = await assertSucceeds(
+      db.collection(`${A}/customers`).where('distributorId', '==', 'd1').get(),
+    );
+    expect(own.docs.map((d) => d.id)).toEqual(['c1']);
+    await assertFails(db.collection(`${A}/customers`).get());
+    await assertFails(db.collection(`${A}/customers`).where('distributorId', '==', 'd2').get());
+  });
+
+  it('keeps one distributor out of the other distributors company-level records', async () => {
+    const db = as(env, 'distributorA2').firestore();
+    await assertSucceeds(db.doc(`${A}/distributors/d2`).get());
+    await assertFails(db.doc(`${A}/distributors/d1`).get());
+    await assertFails(db.doc(`${A}/dailyStats/ds1`).get());
+    await assertFails(db.doc(`${A}/stockBalances/sb1`).get());
+  });
+
+  it('cannot create a customer for another distributor or move one', async () => {
+    const db = as(env, 'distributorA1').firestore();
+    await assertSucceeds(db.doc(`${A}/customers/new`).set({ distributorId: 'd1', name: 'New' }));
+    await assertFails(db.doc(`${A}/customers/new2`).set({ distributorId: 'd2', name: 'New' }));
+    await assertFails(db.doc(`${A}/customers/c1`).update({ distributorId: 'd2' }));
+  });
+
+  it('lets staff and the store role see every distributor', async () => {
+    await assertSucceeds(as(env, 'managerA').firestore().doc(`${A}/customers/c2`).get());
+    await assertSucceeds(as(env, 'storeA').firestore().doc(`${A}/orders/o2`).get());
+  });
+});
+
+describe('reps: create-only facts', () => {
+  it('cannot edit or delete an invoice', async () => {
+    const db = as(env, 'repA1').firestore();
+    await assertFails(db.doc(`${A}/invoices/i1`).update({ total: 1 }));
+    await assertFails(db.doc(`${A}/invoices/i1`).set({ distributorId: 'd1', repId: 'rep1' }));
+    await assertFails(db.doc(`${A}/invoices/i1`).delete());
+  });
+
+  it('creates invoices as themselves for their own distributor only', async () => {
+    const db = as(env, 'repA1').firestore();
+    const fact = { distributorId: 'd1', repId: 'rep1', createdBy: 'rep1', total: 100 };
+    await assertSucceeds(db.doc(`${A}/invoices/new`).set(fact));
+    await assertFails(db.doc(`${A}/invoices/n2`).set({ ...fact, distributorId: 'd2' }));
+    await assertFails(db.doc(`${A}/invoices/n3`).set({ ...fact, repId: 'rep9' }));
+    await assertFails(db.doc(`${A}/invoices/n4`).set({ ...fact, createdBy: 'rep9' }));
+  });
+
+  it('reads only their own invoices and orders', async () => {
+    const db = as(env, 'repA1').firestore();
+    await assertSucceeds(db.doc(`${A}/invoices/i1`).get());
+    await assertFails(db.doc(`${A}/invoices/i2`).get());
+    await assertSucceeds(db.doc(`${A}/orders/o1`).get());
+    await assertFails(db.doc(`${A}/orders/o2`).get());
+  });
+
+  it('no one, not even the owner, can edit or delete an invoice', async () => {
+    for (const key of ['ownerA', 'managerA', 'distributorA1'] as UserKey[]) {
+      const db = as(env, key).firestore();
+      await assertFails(db.doc(`${A}/invoices/i1`).update({ total: 1 }));
+      await assertFails(db.doc(`${A}/invoices/i1`).delete());
+    }
+  });
+});
+
+describe('master data', () => {
+  it('lets owner and manager write products', async () => {
+    await assertSucceeds(as(env, 'ownerA').firestore().doc(`${A}/products/n1`).set({ name: 'x' }));
+    await assertSucceeds(
+      as(env, 'managerA').firestore().doc(`${A}/products/p1`).update({ name: 'Tea 2' }),
+    );
+  });
+
+  it('stops store, distributor and rep writing products', async () => {
+    for (const key of ['storeA', 'distributorA1', 'repA1'] as UserKey[]) {
+      await assertFails(as(env, key).firestore().doc(`${A}/products/n2`).set({ name: 'x' }));
+    }
+  });
+
+  it('never allows a hard delete', async () => {
+    await assertFails(as(env, 'ownerA').firestore().doc(`${A}/products/p1`).delete());
+    await assertFails(as(env, 'ownerA').firestore().doc(`${A}/customers/c1`).delete());
+  });
+
+  it('lets only the owner edit settings, never the mode or plan', async () => {
+    const owner = as(env, 'ownerA').firestore();
+    await assertSucceeds(owner.doc(A).update({ 'settings.vatRate': 18, name: 'Company A Ltd' }));
+    await assertFails(owner.doc(A).update({ 'settings.mode': 'direct' }));
+    await assertFails(owner.doc(A).update({ mode: 'direct' }));
+    await assertFails(owner.doc(A).update({ plan: 'pro' }));
+    await assertFails(as(env, 'managerA').firestore().doc(A).update({ name: 'x' }));
+  });
+});
+
+describe('derived values and workflow status are server-only', () => {
+  it('blocks writes to balances, stock, stats, counters and bills', async () => {
+    const db = as(env, 'ownerA').firestore();
+    await assertFails(db.doc(`${A}/customers/c1`).update({ balance: 0 }));
+    await assertFails(db.doc(`${A}/customers/new`).set({ distributorId: 'd1', balance: 5 }));
+    await assertFails(db.doc(`${A}/distributors/d1`).update({ balance: 5 }));
+    await assertFails(db.doc(`${A}/stockBalances/sb1`).update({ qty: 99 }));
+    await assertFails(db.doc(`${A}/stockBalances/new`).set({ distributorId: 'd1', qty: 1 }));
+    await assertFails(db.doc(`${A}/dailyStats/ds1`).update({ sales: 1 }));
+    await assertFails(db.doc(`${A}/distributorBalances/db1`).update({ balance: 1 }));
+    await assertFails(db.doc(`${A}/bills/b1`).update({ total: 1 }));
+    await assertFails(db.doc(`${A}/counters/order`).update({ value: 1 }));
+    await assertFails(db.doc(`${A}/counters/order`).get());
+  });
+
+  it('still lets a manager edit the other customer fields', async () => {
+    await assertSucceeds(
+      as(env, 'managerA').firestore().doc(`${A}/customers/c1`).update({ name: 'Renamed' }),
+    );
+  });
+
+  it('creates orders and GRNs only as pending', async () => {
+    const rep = as(env, 'repA1').firestore();
+    const order = { distributorId: 'd1', repId: 'rep1', createdBy: 'rep1' };
+    await assertSucceeds(rep.doc(`${A}/orders/new`).set({ ...order, status: 'pending' }));
+    await assertFails(rep.doc(`${A}/orders/n2`).set({ ...order, status: 'approved' }));
+    await assertFails(rep.doc(`${A}/orders/n3`).set(order));
+
+    const store = as(env, 'storeA').firestore();
+    const grn = { distributorId: 'd1', createdBy: 'store-a' };
+    await assertSucceeds(store.doc(`${A}/grns/new`).set({ ...grn, status: 'pending' }));
+    await assertFails(store.doc(`${A}/grns/n2`).set({ ...grn, status: 'approved' }));
+  });
+
+  it('blocks client changes to order and GRN status', async () => {
+    const owner = as(env, 'ownerA').firestore();
+    await assertFails(owner.doc(`${A}/orders/o1`).update({ status: 'approved' }));
+    await assertFails(owner.doc(`${A}/grns/g1`).update({ status: 'approved' }));
+    await assertFails(owner.doc(`${A}/orders/o1`).update({ number: 'ORD-000001' }));
+    await assertSucceeds(owner.doc(`${A}/orders/o1`).update({ note: 'edited while pending' }));
+  });
+
+  it('freezes an order once it has left pending', async () => {
+    await assertFails(
+      as(env, 'ownerA').firestore().doc(`${A}/orders/o-approved`).update({ note: 'late edit' }),
+    );
+  });
+
+  it('blocks client writes to users', async () => {
+    const owner = as(env, 'ownerA').firestore();
+    await assertFails(owner.doc(`${A}/users/new`).set({ role: 'manager' }));
+    await assertFails(owner.doc(`${A}/users/user-rep`).update({ role: 'owner' }));
+  });
+});
+
+describe('users collection reads', () => {
+  it('lets a user read their own profile', async () => {
+    await assertSucceeds(as(env, 'ownerA').firestore().doc(`${A}/users/owner-a`).get());
+  });
+
+  it('lets a distributor read only its own reps', async () => {
+    await assertSucceeds(as(env, 'distributorA1').firestore().doc(`${A}/users/user-rep`).get());
+    await assertFails(as(env, 'distributorA2').firestore().doc(`${A}/users/user-rep`).get());
+    await assertFails(as(env, 'repA1').firestore().doc(`${A}/users/user-rep`).get());
+  });
+});
+
+// Every rules-enforced action in src/lib/permissions.ts is probed for every role,
+// so the table and the rules cannot drift apart.
+type Probe = (db: ReturnType<ReturnType<typeof as>['firestore']>, uid: string) => Promise<unknown>;
+
+const PROBES: Partial<Record<Action, Probe>> = {
+  'settings.update': (db) => db.doc(A).update({ 'settings.vatRate': 18 }),
+  'masterData.read': (db) => db.doc(`${A}/products/p1`).get(),
+  'masterData.write': (db) => db.doc(`${A}/products/probe`).set({ name: 'probe' }),
+  'customer.read': (db) => db.doc(`${A}/customers/c1`).get(),
+  'customer.write': (db) =>
+    db.doc(`${A}/customers/probe`).set({ distributorId: 'd1', name: 'probe' }),
+  'order.read': (db) => db.doc(`${A}/orders/o1`).get(),
+  'order.create': (db, uid) =>
+    db
+      .doc(`${A}/orders/probe`)
+      .set({ distributorId: 'd1', repId: 'rep1', status: 'pending', createdBy: uid }),
+  'grn.read': (db) => db.doc(`${A}/grns/g1`).get(),
+  'grn.create': (db, uid) =>
+    db.doc(`${A}/grns/probe`).set({ distributorId: 'd1', status: 'pending', createdBy: uid }),
+  'invoice.read': (db) => db.doc(`${A}/invoices/i1`).get(),
+  'invoice.create': (db, uid) =>
+    db.doc(`${A}/invoices/probe`).set({ distributorId: 'd1', repId: 'rep1', createdBy: uid }),
+  'payment.read': (db) => db.doc(`${A}/payments/pay1`).get(),
+  'payment.create': (db, uid) =>
+    db.doc(`${A}/payments/probe`).set({ distributorId: 'd1', repId: 'rep1', createdBy: uid }),
+  'bill.read': (db) => db.doc(`${A}/bills/b1`).get(),
+  'stock.read': (db) => db.doc(`${A}/stockBalances/sb1`).get(),
+  'report.read': (db) => db.doc(`${A}/dailyStats/ds1`).get(),
+  'user.read': (db) => db.doc(`${A}/users/user-rep`).get(),
+};
+
+/** Enforced by callable functions or the UI, covered by the function tests. */
+const NOT_IN_RULES: readonly Action[] = [
+  'dashboard.open',
+  'order.advance',
+  'grn.approve',
+  'user.create',
+  'user.createManager',
+  'user.setActive',
+];
+
+const ROLE_USER: Record<Role, UserKey> = {
+  owner: 'ownerA',
+  manager: 'managerA',
+  store: 'storeA',
+  distributor: 'distributorA1',
+  rep: 'repA1',
+};
+
+describe('rules follow the permissions table', () => {
+  it('has a probe or a documented exemption for every action', () => {
+    for (const action of ALL_ACTIONS) {
+      expect(PROBES[action] !== undefined || NOT_IN_RULES.includes(action), action).toBe(true);
+    }
+  });
+
+  const roles = Object.keys(PERMISSIONS) as Role[];
+  for (const [action, probe] of Object.entries(PROBES) as [Action, Probe][]) {
+    for (const role of roles) {
+      const allowed = (PERMISSIONS[role] as readonly Action[]).includes(action);
+      it(`${role} ${allowed ? 'can' : 'cannot'} ${action}`, async () => {
+        const key = ROLE_USER[role];
+        const db = as(env, key).firestore();
+        const attempt = probe(db, USERS[key].uid);
+        await (allowed ? assertSucceeds(attempt) : assertFails(attempt));
+      });
+    }
+  }
+});

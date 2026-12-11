@@ -5,7 +5,16 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'node_modules', 'dev-dist'] },
+  {
+    ignores: [
+      'dist',
+      'coverage',
+      'node_modules',
+      'dev-dist',
+      'functions/lib',
+      'functions/node_modules',
+    ],
+  },
   {
     files: ['src/**/*.{ts,tsx}', 'vite.config.ts'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -22,6 +31,17 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-explicit-any': 'error',
     },
+  },
+  {
+    files: [
+      'scripts/**/*.ts',
+      'tests/**/*.ts',
+      'functions/src/**/*.ts',
+      'vitest.emulator.config.ts',
+    ],
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    languageOptions: { ecmaVersion: 2022, globals: globals.node },
+    rules: { '@typescript-eslint/no-explicit-any': 'error' },
   },
   {
     files: ['scripts/**/*.mjs'],

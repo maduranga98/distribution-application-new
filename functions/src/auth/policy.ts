@@ -1,0 +1,121 @@
+import { HttpsError } from 'firebase-functions/v2/https';
+import { SELF_DISTRIBUTOR_ID, type CompanyMode, type CreatableRole, type Role } from './roles';
+
+/** The verified identity of whoever called a function (from custom claims). */
+export type Caller = {
+  uid: string;
+  companyId: string;
+  role: Role;
+  distributorId: string | null;
+};
+
+/** Roles that may call createUser and setUserActive. */
+const USER_ADMIN_ROLES: readonly Role[] = ['owner', 'manager', 'distributor'];
+
+/**
+ * Who may create which role.
+ * Only owners create managers; managers create store, distributor and rep users;
+ * distributors create reps of their own distributor only.
+ */
+const CREATABLE_BY: Record<Role, readonly CreatableRole[]> = {
+  owner: ['manager', 'store', 'distributor', 'rep'],
+  manager: ['store', 'distributor', 'rep'],
+  store: [],
+  distributor: ['rep'],
+  rep: [],
+};
+
+export function canAdministerUsers(role: Role): boolean {
+  return USER_ADMIN_ROLES.includes(role);
+}
+
+export function canCreateRole(callerRole: Role, target: CreatableRole): boolean {
+  return CREATABLE_BY[callerRole].includes(target);
+}
+
+export type TargetUser = {
+  uid: string;
+  role: Role;
+  distributorId: string | null;
+};
+
+/**
+ * Who may enable or disable whom. Nobody changes their own account or an owner.
+ * Owners manage everyone else, managers manage non-managers, and distributors
+ * manage only the reps of their own distributor.
+ */
+export function canSetActive(caller: Caller, target: TargetUser): boolean {
+  if (caller.uid === target.uid || target.role === 'owner') return false;
+  switch (caller.role) {
+    case 'owner':
+      return true;
+    case 'manager':
+      return target.role !== 'manager';
+    case 'distributor':
+      return (
+        target.role === 'rep' &&
+        caller.distributorId !== null &&
+        target.distributorId === caller.distributorId
+      );
+    default:
+      return false;
+  }
+}
+
+export type TargetScopeInput = {
+  caller: Caller;
+  mode: CompanyMode;
+  role: CreatableRole;
+  distributorId: string | null;
+  vehicleId: string | null;
+};
+
+export type TargetScope = {
+  distributorId: string | null;
+  vehicleId: string | null;
+};
+
+/**
+ * Works out the distributorId and vehicleId for a new user from the caller
+ * and the request. A distributor caller can only ever produce its own
+ * distributorId. This is pure; existence in the company is checked afterwards.
+ */
+export function resolveTargetScope(input: TargetScopeInput): TargetScope {
+  const { caller, mode, role } = input;
+
+  if (role === 'manager' || role === 'store') {
+    if (input.distributorId || input.vehicleId) {
+      throw new HttpsError(
+        'invalid-argument',
+        `A ${role} user cannot have a distributor or vehicle.`,
+      );
+    }
+    return { distributorId: null, vehicleId: null };
+  }
+
+  let distributorId: string | null;
+  if (caller.role === 'distributor') {
+    if (!caller.distributorId) {
+      throw new HttpsError('permission-denied', 'Your account has no distributor.');
+    }
+    if (input.distributorId && input.distributorId !== caller.distributorId) {
+      throw new HttpsError('permission-denied', 'You can only manage your own distributor.');
+    }
+    distributorId = caller.distributorId;
+  } else {
+    distributorId = input.distributorId ?? (mode === 'direct' ? SELF_DISTRIBUTOR_ID : null);
+  }
+
+  if (!distributorId) {
+    throw new HttpsError('invalid-argument', 'A distributor is required for this role.');
+  }
+  if (mode === 'direct' && distributorId !== SELF_DISTRIBUTOR_ID) {
+    throw new HttpsError('invalid-argument', 'A direct company has only the self distributor.');
+  }
+
+  if (role === 'distributor' && input.vehicleId) {
+    throw new HttpsError('invalid-argument', 'A distributor user cannot have a vehicle.');
+  }
+
+  return { distributorId, vehicleId: role === 'rep' ? input.vehicleId : null };
+}

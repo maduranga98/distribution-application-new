@@ -4,6 +4,8 @@ import { onCall } from 'firebase-functions/v2/https';
 // Cap concurrent containers per function to limit cost under unexpected load.
 setGlobalOptions({ maxInstances: 10 });
 
+export { createCompany, createUser, setUserActive } from './auth';
+
 /** Health check callable: confirms the functions backend is deployed and reachable. */
 export const health = onCall(() => ({
   ok: true,
