@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import { parseProduct } from './products';
+import { parseStockBalance, parseStockMovement } from './productHistory';
+import {
+  adjustmentSchema,
+  buildStockRows,
+  changeAt,
+  dateBounds,
+  distributorOfLocation,
+  effectiveReorderLevel,
+  filterMovements,
+  filterStockRows,
+  isLow,
+  NO_MOVEMENT_FILTERS,
+  referencePath,
+  stockValue,
+  toManualMovement,
+  totalsByLocation,
+} from './stock';
+
+const tea = parseProduct('p1', {
+  code: 'TEA',
+  name: 'Tea',
+  cost: 25_000,
+  reorderLevel: 20,
+  packSize: 24,
+});
+const rice = parseProduct('p2', { code: 'RICE', name: 'Rice', cost: 10_000, reorderLevel: 0 });
+
+function balance(id: string, location: string, productId: string, qty: number) {
+  return parseStockBalance(id, {
+    productId,
+    location,
+    locationType: location.startsWith('store_') ? 'store' : 'vehicle',
+    qty,
+  });
+}
+
+describe('stock value and low stock', () => {
+  it('multiplies quantity by cost in integer cents', () => {
+    expect(stockValue(53, 25_000)).toBe(1_325_000);
+    expect(stockValue(-2, 100)).toBe(-200);
+    expect(() => stockValue(Number.MAX_SAFE_INTEGER, 2)).toThrow(RangeError);
+  });
+
+  it('uses the product level, or the company default when the product has none', () => {
+    expect(effectiveReorderLevel(tea, 10)).toBe(20);
+    expect(effectiveReorderLevel(rice, 10)).toBe(10);
+    expect(effectiveReorderLevel(rice, 0)).toBe(0);
+  });
+
+  it('is low at or below the level, and always when negative', () => {
+    expect(isLow(20, 20)).toBe(true);
+    expect(isLow(21, 20)).toBe(false);
+    expect(isLow(0, 0)).toBe(false);
+    expect(isLow(-1, 0)).toBe(true);
+  });
+});
+
+describe('buildStockRows', () => {
+  const balances = [
+    balance('a', 'store_s1', 'p1', 15),
+    balance('b', 'store_s1', 'p2', 500),
+    balance('c', 'v1', 'p1', 30),
+    balance('d', 'store_s1', 'gone', 4),
+  ];
+  const rows = buildStockRows(balances, [tea, rice], 10);
+
+  it('joins products, values rows at cost and flags low stock', () => {
+    const a = rows.find((r) => r.id === 'a');
+    expect(a).toMatchObject({ productCode: 'TEA', value: 375_000, reorderLevel: 20, low: true });
+    expect(rows.find((r) => r.id === 'b')).toMatchObject({ value: 5_000_000, low: false });
+    expect(rows.find((r) => r.id === 'c')?.low).toBe(false);
+  });
+
+  it('keeps a balance whose product is missing', () => {
+    expect(rows.find((r) => r.id === 'd')).toMatchObject({
+      productCode: 'gone',
+      productName: '',
+      value: 0,
+      low: false,
+    });
+  });
+
+  it('filters by location, low stock and empty rows', () => {
+    const all = { location: '', lowOnly: false, hideEmpty: false };
+    expect(filterStockRows(rows, all)).toHaveLength(4);
+    expect(filterStockRows(rows, { ...all, location: 'v1' })).toHaveLength(1);
+    expect(filterStockRows(rows, { ...all, lowOnly: true }).map((r) => r.id)).toEqual(['a']);
+    const withZero = [...rows, ...buildStockRows([balance('z', 'v1', 'p2', 0)], [rice], 10)];
+    expect(filterStockRows(withZero, { ...all, hideEmpty: true })).toHaveLength(4);
+  });
+
+  it('totals value, products and low lines per location', () => {
+    const totals = totalsByLocation(rows);
+    expect(totals.map((t) => t.location)).toEqual(['store_s1', 'v1']);
+    expect(totals[0]).toMatchObject({ value: 5_375_000, products: 3, lowCount: 1 });
+    expect(totals[1]).toMatchObject({ value: 750_000, products: 1, lowCount: 0 });
+  });
+});
+
+describe('adjustments', () => {
+  const valid = {
+    kind: 'increase' as const,
+    location: 'store_s1',
+    productId: 'p1',
+    quantity: 5,
+    reason: '  Count correction ',
+  };
+
+  it('requires a reason, a product, a real location and a whole quantity', () => {
+    expect(adjustmentSchema.safeParse(valid).success).toBe(true);
+    expect(adjustmentSchema.safeParse({ ...valid, reason: '   ' }).success).toBe(false);
+    expect(adjustmentSchema.safeParse({ ...valid, reason: 'x'.repeat(301) }).success).toBe(false);
+    expect(adjustmentSchema.safeParse({ ...valid, productId: '' }).success).toBe(false);
+    expect(adjustmentSchema.safeParse({ ...valid, location: '' }).success).toBe(false);
+    expect(adjustmentSchema.safeParse({ ...valid, location: 'cust_c1' }).success).toBe(false);
+    expect(adjustmentSchema.safeParse({ ...valid, quantity: 0 }).success).toBe(false);
+    expect(adjustmentSchema.safeParse({ ...valid, quantity: 1.5 }).success).toBe(false);
+    expect(adjustmentSchema.safeParse({ ...valid, kind: 'gift' }).success).toBe(false);
+  });
+
+  it('turns each kind into the right movement', () => {
+    expect(toManualMovement(valid)).toEqual({
+      type: 'adjustment',
+      productId: 'p1',
+      qty: 5,
+      fromLocation: null,
+      toLocation: 'store_s1',
+      note: 'Count correction',
+    });
+    expect(toManualMovement({ ...valid, kind: 'decrease' })).toMatchObject({
+      type: 'adjustment',
+      fromLocation: 'store_s1',
+      toLocation: null,
+    });
+    expect(toManualMovement({ ...valid, kind: 'opening' })).toMatchObject({
+      type: 'opening',
+      fromLocation: null,
+      toLocation: 'store_s1',
+    });
+  });
+
+  it('scopes a movement to the distributor of its location', () => {
+    expect(distributorOfLocation('store_s1', '')).toBeNull();
+    expect(distributorOfLocation('dist_d1', '')).toBe('d1');
+    expect(distributorOfLocation('v1', 'd2')).toBe('d2');
+    expect(distributorOfLocation('v1', '')).toBeNull();
+  });
+});
+
+describe('movement history', () => {
+  const at = (iso: string) => ({ toDate: () => new Date(iso) });
+  const movements = [
+    parseStockMovement('m1', {
+      type: 'load',
+      productId: 'p1',
+      qty: 10,
+      fromLocation: 'store_s1',
+      toLocation: 'v1',
+      createdAt: at('2026-12-01T06:00:00Z'),
+    }),
+    parseStockMovement('m2', {
+      type: 'sale',
+      productId: 'p2',
+      qty: 3,
+      fromLocation: 'v1',
+      toLocation: 'cust_c1',
+      createdAt: at('2026-12-05T06:00:00Z'),
+    }),
+    parseStockMovement('m3', {
+      type: 'opening',
+      productId: 'p1',
+      qty: 50,
+      toLocation: 'store_s1',
+      createdAt: at('2026-12-09T06:00:00Z'),
+    }),
+  ];
+  const none = new Set<string>();
+  const ids = (found: typeof movements) => found.map((m) => m.id);
+
+  it('filters by product, type and location (either side)', () => {
+    expect(
+      ids(filterMovements(movements, { ...NO_MOVEMENT_FILTERS, productId: 'p1' }, none)),
+    ).toEqual(['m1', 'm3']);
+    expect(ids(filterMovements(movements, { ...NO_MOVEMENT_FILTERS, type: 'sale' }, none))).toEqual(
+      ['m2'],
+    );
+    expect(
+      ids(filterMovements(movements, { ...NO_MOVEMENT_FILTERS, location: 'v1' }, none)),
+    ).toEqual(['m1', 'm2']);
+    expect(
+      ids(filterMovements(movements, { ...NO_MOVEMENT_FILTERS, location: 'store_s1' }, none)),
+    ).toEqual(['m1', 'm3']);
+  });
+
+  it('filters by an inclusive date range in Colombo time', () => {
+    const range = { ...NO_MOVEMENT_FILTERS, from: '2026-12-02', to: '2026-12-05' };
+    expect(ids(filterMovements(movements, range, none))).toEqual(['m2']);
+    const open = { ...NO_MOVEMENT_FILTERS, from: '2026-12-05' };
+    expect(ids(filterMovements(movements, open, none))).toEqual(['m2', 'm3']);
+    expect(dateBounds('', '')).toEqual({ start: null, end: null });
+  });
+
+  it('filters to rejected movements', () => {
+    const rejected = new Set(['m2']);
+    expect(
+      ids(filterMovements(movements, { ...NO_MOVEMENT_FILTERS, rejectedOnly: true }, rejected)),
+    ).toEqual(['m2']);
+  });
+
+  it('reports the signed change at each end of a movement', () => {
+    const load = movements[0];
+    if (!load) throw new Error('missing');
+    expect(changeAt(load, 'store_s1')).toBe(-10);
+    expect(changeAt(load, 'v1')).toBe(10);
+    expect(changeAt(load, 'elsewhere')).toBe(0);
+  });
+});
+
+describe('referencePath', () => {
+  it('links documents that have a page', () => {
+    expect(referencePath('grn', 'g1')).toBe('/grn/g1');
+    expect(referencePath('order', 'o1')).toBe('/orders/o1');
+    expect(referencePath('invoice', 'i 1')).toBe('/invoices/i%201');
+  });
+
+  it('has no link for manual movements, imports and empty ids', () => {
+    expect(referencePath('manual', '')).toBeNull();
+    expect(referencePath('import', 'abc')).toBeNull();
+    expect(referencePath('grn', '')).toBeNull();
+  });
+});

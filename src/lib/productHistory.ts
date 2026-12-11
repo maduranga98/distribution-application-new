@@ -103,42 +103,81 @@ export function toChangeLines(entries: readonly PriceHistoryEntry[]): PriceChang
 
 export type StockBalance = {
   id: string;
+  productId: string;
+  /** The location string: store_{id}, dist_{id} or a vehicle id. */
+  location: string;
   locationType: string;
   locationId: string;
   /** In base units; negative when stock went below zero. */
   qty: number;
 };
 
+/** The location string of a balance written before `location` was stored. */
+function locationOf(type: string, id: string): string {
+  if (type === 'store') return `store_${id}`;
+  if (type === 'distributor') return `dist_${id}`;
+  return id;
+}
+
 export function parseStockBalance(id: string, raw: unknown): StockBalance {
   const data = isRecord(raw) ? raw : {};
+  const locationType = readText(data, 'locationType');
+  const locationId = readText(data, 'locationId');
   return {
     id,
-    locationType: readText(data, 'locationType'),
-    locationId: readText(data, 'locationId'),
+    productId: readText(data, 'productId'),
+    location: readText(data, 'location') || locationOf(locationType, locationId),
+    locationType,
+    locationId,
     qty: readInt(data, 'qty'),
   };
 }
 
+/**
+ * A stock movement. `qty` is positive; the direction is from `fromLocation`
+ * to `toLocation`. A null location is outside the system (a supplier, a
+ * write-off) and a `cust_` location is a customer.
+ */
 export type StockMovement = {
   id: string;
-  locationType: string;
-  locationId: string;
-  /** Signed change in base units. */
-  qty: number;
   type: string;
-  reference: string;
+  productId: string;
+  qty: number;
+  fromLocation: string | null;
+  toLocation: string | null;
+  refType: string;
+  refId: string;
+  /** The human-readable number of the source document, when it has one. */
+  refNo: string;
+  /** The reason for an adjustment or opening movement. */
+  note: string;
+  createdBy: string;
+  createdByName: string;
+  distributorId: string;
   createdAt: Date | null;
 };
+
+function readLocation(data: Record<string, unknown>, key: string): string | null {
+  const value = readText(data, key);
+  return value === '' ? null : value;
+}
 
 export function parseStockMovement(id: string, raw: unknown): StockMovement {
   const data = isRecord(raw) ? raw : {};
   return {
     id,
-    locationType: readText(data, 'locationType'),
-    locationId: readText(data, 'locationId'),
-    qty: readInt(data, 'qty'),
     type: readText(data, 'type'),
-    reference: readText(data, 'reference'),
+    productId: readText(data, 'productId'),
+    qty: readInt(data, 'qty'),
+    fromLocation: readLocation(data, 'fromLocation'),
+    toLocation: readLocation(data, 'toLocation'),
+    refType: readText(data, 'refType'),
+    refId: readText(data, 'refId'),
+    refNo: readText(data, 'refNo'),
+    note: readText(data, 'note'),
+    createdBy: readText(data, 'createdBy'),
+    createdByName: readText(data, 'createdByName'),
+    distributorId: readText(data, 'distributorId'),
     createdAt: readDate(data, 'createdAt'),
   };
 }

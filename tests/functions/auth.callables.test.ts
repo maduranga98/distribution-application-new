@@ -165,6 +165,18 @@ describe('createCompany', () => {
     expect(stores.docs[0]?.get('distributorId')).toBe('self');
   });
 
+  it('creates a default store in principal mode too', async () => {
+    const stores = await adminDb().collection(`companies/${companyB.companyId}/stores`).get();
+    expect(stores.size).toBe(1);
+    expect(stores.docs[0]?.data()).toMatchObject({
+      name: 'Main store',
+      code: 'MAIN',
+      isDefault: true,
+      active: true,
+      distributorId: null,
+    });
+  });
+
   it('rejects a duplicate owner email and leaves no company behind', async () => {
     const before = (await adminDb().collection('companies').get()).size;
     await rejects(

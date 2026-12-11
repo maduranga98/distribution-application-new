@@ -55,15 +55,58 @@ describe('price history', () => {
 
 describe('stock', () => {
   it('reads balances and movements', () => {
-    expect(parseStockBalance('b1', { locationType: 'store', locationId: 's1', qty: 53 })).toEqual({
+    expect(
+      parseStockBalance('b1', {
+        productId: 'p1',
+        location: 'store_s1',
+        locationType: 'store',
+        locationId: 's1',
+        qty: 53,
+      }),
+    ).toEqual({
       id: 'b1',
+      productId: 'p1',
+      location: 'store_s1',
       locationType: 'store',
       locationId: 's1',
       qty: 53,
     });
-    const movement = parseStockMovement('m1', { qty: -5, type: 'sale', reference: 'DB-000001' });
-    expect(movement).toMatchObject({ qty: -5, type: 'sale', reference: 'DB-000001' });
+    const movement = parseStockMovement('m1', {
+      type: 'sale',
+      productId: 'p1',
+      qty: 5,
+      fromLocation: 'veh1',
+      toLocation: 'cust_c1',
+      refType: 'invoice',
+      refId: 'i1',
+      refNo: 'DB-000001',
+    });
+    expect(movement).toMatchObject({
+      qty: 5,
+      type: 'sale',
+      fromLocation: 'veh1',
+      toLocation: 'cust_c1',
+      refNo: 'DB-000001',
+    });
     expect(movement.createdAt).toBeNull();
+  });
+
+  it('treats a missing location as outside the system', () => {
+    const movement = parseStockMovement('m2', { type: 'opening', qty: 3, toLocation: 'store_s1' });
+    expect(movement.fromLocation).toBeNull();
+    expect(movement.toLocation).toBe('store_s1');
+  });
+
+  it('works out the location of a balance stored without one', () => {
+    expect(parseStockBalance('a', { locationType: 'store', locationId: 's1' }).location).toBe(
+      'store_s1',
+    );
+    expect(parseStockBalance('b', { locationType: 'distributor', locationId: 'd1' }).location).toBe(
+      'dist_d1',
+    );
+    expect(parseStockBalance('c', { locationType: 'vehicle', locationId: 'v1' }).location).toBe(
+      'v1',
+    );
   });
 
   it('adds up stock across locations', () => {

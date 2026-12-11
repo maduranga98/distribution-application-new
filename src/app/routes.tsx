@@ -20,6 +20,9 @@ import { ProductsPage } from '../features/products/ProductsPage';
 import { RepsPage } from '../features/reps/RepsPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { MovementsPage } from '../features/stock/MovementsPage';
+import { OpeningImportPage } from '../features/stock/OpeningImportPage';
+import { StockPage } from '../features/stock/StockPage';
 import { StoresPage } from '../features/stores/StoresPage';
 import { DASHBOARD_ROLES } from '../lib/permissions';
 import { Layout } from './Layout';
@@ -61,6 +64,12 @@ export const router = createBrowserRouter([
               { path: 'products/price-lists/:id', element: <PriceListDetailPage /> },
               { path: 'products/:id', element: <ProductDetailPage /> },
               { path: 'stores', element: <StoresPage /> },
+              { path: 'stock', element: <StockPage /> },
+              { path: 'stock/movements', element: <MovementsPage /> },
+              {
+                element: <RequireRole roles={['owner', 'manager', 'store']} redirectTo="/stock" />,
+                children: [{ path: 'stock/opening-import', element: <OpeningImportPage /> }],
+              },
               { path: 'customers', element: <CustomersPage /> },
               { path: 'reps', element: <RepsPage /> },
               { path: 'payments', element: <PaymentsPage /> },

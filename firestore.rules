@@ -109,6 +109,52 @@ service cloud.firestore {
       ];
     }
 
+    // A stock location a client may name: store_{id}, dist_{id} or a vehicle id.
+    // Customers (cust_) are never a place where stock is kept.
+    function validStockLocation(value) {
+      return value is string
+        && value.matches('^[A-Za-z0-9_-]{1,100}$')
+        && !value.matches('^cust_.*');
+    }
+
+    // A manual stock movement posted from the dashboard: an adjustment (stock
+    // goes in or out of one location) or opening stock (stock comes in). A
+    // reason is mandatory. Everything else about a movement (applying it to
+    // balances, sales and returns from invoices) is done by Cloud Functions.
+    function validManualMovement(data) {
+      return data.keys().hasOnly([
+          'type', 'productId', 'qty', 'fromLocation', 'toLocation', 'refType', 'refId',
+          'note', 'createdBy', 'createdByName', 'createdAt', 'distributorId'
+        ])
+        && data.type in ['adjustment', 'opening']
+        && data.productId is string
+        && data.productId.size() > 0
+        && data.productId.size() <= 100
+        && data.qty is int
+        && data.qty >= 1
+        && data.qty <= 1000000000
+        && data.note is string
+        && data.note.trim().size() > 0
+        && data.note.size() <= 300
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time
+        && data.get('createdByName', '') is string
+        && data.refType in ['manual', 'import']
+        && data.get('refId', '') is string
+        && (data.get('distributorId', null) == null || data.get('distributorId', null) is string)
+        && (
+          (data.type == 'opening'
+            && data.get('fromLocation', null) == null
+            && validStockLocation(data.get('toLocation', null)))
+          || (data.type == 'adjustment'
+            && data.get('fromLocation', null) == null
+            && validStockLocation(data.get('toLocation', null)))
+          || (data.type == 'adjustment'
+            && validStockLocation(data.get('fromLocation', null))
+            && data.get('toLocation', null) == null)
+        );
+    }
+
     // A price history entry: created now, by the caller, with old and new prices.
     function validPriceHistory() {
       return request.resource.data.at == request.time
@@ -213,9 +259,19 @@ service cloud.firestore {
         }
       }
 
+      // Stores are master data. The default store (isDefault, created with the
+      // company) is never deactivated or re-flagged by a client.
       match /stores/{id} {
         allow read: if sameCompany(companyId);
-        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow create: if sameCompany(companyId)
+          && isAnyRole(['owner', 'manager'])
+          && request.resource.data.get('isDefault', false) == false
+          && isCreator();
+        allow update: if sameCompany(companyId)
+          && isAnyRole(['owner', 'manager'])
+          && !changesAny(['isDefault', 'createdBy', 'createdAt', 'distributorId'])
+          && !(resource.data.get('isDefault', false) == true
+            && request.resource.data.get('active', true) == false);
         allow delete: if false;
       }
 
@@ -360,12 +416,25 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Every stock change is written by functions; clients only read.
-      // Action: stock.read
+      // Append-only. Owner, manager and store post adjustments and opening stock
+      // (with a reason); every other movement (loads, GRNs, sales, returns) is
+      // written by Cloud Functions. A function applies each new movement to
+      // stockBalances. Nobody edits or deletes a movement.
+      // Actions: stock.read, stock.adjust
       match /stockMovements/{id} {
         allow read: if canReadScoped(companyId, resource.data)
           || (sameCompany(companyId) && isRole('store'))
           || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
+        allow create: if sameCompany(companyId)
+          && isAnyRole(['owner', 'manager', 'store'])
+          && validManualMovement(request.resource.data);
+        allow update, delete: if false;
+      }
+
+      // Movements the functions refused (negative stock, invalid data), kept for
+      // review. Written by functions only.
+      match /stockErrors/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
         allow write: if false;
       }
 
