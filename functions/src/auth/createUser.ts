@@ -1,6 +1,10 @@
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { FieldValue } from 'firebase-admin/firestore';
 import type { Firestore } from 'firebase-admin/firestore';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { adminAuth, adminDb } from '../admin';
+import { PENDING_UID, assignRepCode, releaseRepCode, reserveRepCode } from '../team/repCodes';
+import { repLoginEmail } from '../team/repCode';
+import { applyRepVehicle } from '../team/vehicles';
 import { readCaller } from './caller';
 import { generateTemporaryPassword } from './password';
 import {
@@ -16,8 +20,11 @@ import { createUserSchema, parseInput, type CreateUserInput } from './schemas';
 
 export type CreateUserResult = {
   uid: string;
+  /** The Auth login. For a rep this is the synthetic address; show the rep code instead. */
   email: string;
   role: Role;
+  /** Set for reps only. */
+  repCode: string | null;
   /** Shown once; the user must change it at first sign-in. */
   temporaryPassword: string;
 };
@@ -60,6 +67,13 @@ async function assertScopeInCompany(
     ) {
       throw new HttpsError('invalid-argument', 'Unknown vehicle for this distributor.');
     }
+    const holder: unknown = vehicle.get('repId');
+    if (typeof holder === 'string' && holder) {
+      throw new HttpsError(
+        'failed-precondition',
+        'This vehicle is assigned to another rep. Unassign it first.',
+      );
+    }
   }
 }
 
@@ -67,6 +81,11 @@ async function assertScopeInCompany(
  * Owner, manager, or distributor (own reps only). The company always comes from
  * the caller's claims; distributorId and vehicleId are derived from the caller or
  * validated against the company. Returns the temporary password once.
+ *
+ * Reps are created from a rep code: their login email is
+ * {repCode}@{companyId}.rep.local, and the code is reserved first so it stays
+ * unique in the company. A rep's vehicle is attached afterwards through
+ * applyRepVehicle, which also marks the vehicle as theirs.
  */
 export const createUser = onCall<unknown, Promise<CreateUserResult>>(async (request) => {
   const caller = readCaller(request);
@@ -89,26 +108,63 @@ export const createUser = onCall<unknown, Promise<CreateUserResult>>(async (requ
   });
   await assertScopeInCompany(db, caller.companyId, input.role, scope);
 
+  const repCode = input.role === 'rep' ? (input.repCode ?? null) : null;
+  const loginEmail = repCode ? repLoginEmail(caller.companyId, repCode) : (input.email ?? '');
+
+  // The vehicle is attached after the account exists, so claims and the vehicle
+  // document are written by the one function that keeps them in step.
   const newUser = {
     companyId: caller.companyId,
     role: input.role,
-    email: input.email,
+    email: loginEmail,
     displayName: input.displayName,
     phone: input.phone,
     distributorId: scope.distributorId,
-    vehicleId: scope.vehicleId,
+    vehicleId: null,
     createdBy: caller.uid,
   };
 
+  if (repCode) await reserveRepCode(db, caller.companyId, repCode, PENDING_UID);
+
   const temporaryPassword = generateTemporaryPassword();
-  const uid = await createAuthAccount(input.email, input.displayName, temporaryPassword);
+  let uid: string;
+  try {
+    uid = await createAuthAccount(loginEmail, input.displayName, temporaryPassword);
+  } catch (error) {
+    if (repCode) await releaseRepCode(db, caller.companyId, repCode);
+    throw error;
+  }
+
+  const userRef = db.doc(`companies/${caller.companyId}/users/${uid}`);
   try {
     await adminAuth().setCustomUserClaims(uid, claimsFor(newUser));
-    await db.doc(`companies/${caller.companyId}/users/${uid}`).set(userDocument(uid, newUser));
-  } catch {
+    await userRef.set({
+      ...userDocument(uid, newUser),
+      ...(repCode ? { repCode, dailyCashLimit: input.dailyCashLimit } : {}),
+    });
+    if (repCode) await assignRepCode(db, caller.companyId, repCode, uid);
+    if (repCode && scope.vehicleId) {
+      await applyRepVehicle(db, caller.companyId, uid, scope.vehicleId, caller.uid);
+    }
+  } catch (error) {
     await removeAuthAccount(uid);
+    await userRef.delete().catch(() => undefined);
+    if (repCode) await releaseRepCode(db, caller.companyId, repCode).catch(() => undefined);
+    if (error instanceof HttpsError) throw error;
     throw new HttpsError('internal', 'Could not create the user.');
   }
 
-  return { uid, email: input.email, role: input.role, temporaryPassword };
+  await db
+    .collection(`companies/${caller.companyId}/auditLog`)
+    .add({
+      at: FieldValue.serverTimestamp(),
+      what: 'user.create',
+      who: { uid: caller.uid, role: caller.role },
+      old: {},
+      new: { role: input.role, ...(repCode ? { repCode } : {}) },
+      userId: uid,
+    })
+    .catch(() => undefined);
+
+  return { uid, email: loginEmail, role: input.role, repCode, temporaryPassword };
 });

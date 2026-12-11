@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RepAppPage } from '../features/auth/RepAppPage';
@@ -17,13 +17,13 @@ import { PriceListsPage } from '../features/products/PriceListsPage';
 import { ProductDetailPage } from '../features/products/ProductDetailPage';
 import { ProductImportPage } from '../features/products/ProductImportPage';
 import { ProductsPage } from '../features/products/ProductsPage';
-import { RepsPage } from '../features/reps/RepsPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { MovementsPage } from '../features/stock/MovementsPage';
 import { OpeningImportPage } from '../features/stock/OpeningImportPage';
 import { StockPage } from '../features/stock/StockPage';
 import { StoresPage } from '../features/stores/StoresPage';
+import { TeamPage } from '../features/team/TeamPage';
 import { DASHBOARD_ROLES } from '../lib/permissions';
 import { Layout } from './Layout';
 import { NotFoundPage } from './NotFoundPage';
@@ -71,7 +71,8 @@ export const router = createBrowserRouter([
                 children: [{ path: 'stock/opening-import', element: <OpeningImportPage /> }],
               },
               { path: 'customers', element: <CustomersPage /> },
-              { path: 'reps', element: <RepsPage /> },
+              { path: 'team', element: <TeamPage /> },
+              { path: 'reps', element: <Navigate to="/team" replace /> },
               { path: 'payments', element: <PaymentsPage /> },
               { path: 'balances', element: <BalancesPage /> },
               { path: 'reports', element: <ReportsPage /> },

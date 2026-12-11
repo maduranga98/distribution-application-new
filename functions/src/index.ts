@@ -6,6 +6,8 @@ setGlobalOptions({ maxInstances: 10 });
 
 export { createCompany, createUser, setUserActive } from './auth';
 export { setCompanyMode } from './companyMode';
+export { revokeRepDevice, reserveInvoiceBlock, voidInvoiceBlock } from './numbering';
+export { assignVehicle, listUserSignIns, resetUserPassword, updateUser } from './team';
 export { onInvoiceCreated, onStockMovementCreated, recalcBalances } from './stock';
 
 /** Health check callable: confirms the functions backend is deployed and reachable. */

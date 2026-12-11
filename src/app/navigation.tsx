@@ -116,8 +116,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         modes: ALL_MODES,
       },
       {
-        to: '/reps',
-        titleKey: 'nav.reps',
+        to: '/team',
+        titleKey: 'nav.team',
         icon: RepsIcon,
         roles: [...COMPANY_STAFF, 'distributor'],
         modes: ALL_MODES,

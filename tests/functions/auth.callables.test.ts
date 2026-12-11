@@ -21,6 +21,9 @@ const ADMIN_EMAIL = 'platform-admin@test.dev';
 const ADMIN_PASSWORD = 'Admin-Test-1234';
 const run = randomUUID().slice(0, 8);
 const email = (name: string) => `${name}-${run}@test.dev`;
+let codeCounter = 0;
+/** A fresh rep code (T01, T02, ...): companies are new for every run. */
+const code = () => `T${String(++codeCounter).padStart(2, '0')}`;
 
 let adminToken: string;
 let companyA: CompanyResult;
@@ -44,10 +47,11 @@ async function create(token: string, data: Record<string, unknown>): Promise<Use
 /** Creates a user and returns a signed-in ID token for them. */
 async function createAndSignIn(
   token: string,
-  data: Record<string, unknown> & { email: string },
+  data: Record<string, unknown> & ({ email: string } | { repCode: string }),
 ): Promise<{ result: UserResult; token: string }> {
   const result = await create(token, { displayName: 'Test User', ...data });
-  return { result, token: await signIn(data.email, result.temporaryPassword) };
+  // For a rep, `result.email` is the synthetic {repCode}@{companyId}.rep.local login.
+  return { result, token: await signIn(result.email, result.temporaryPassword) };
 }
 
 beforeAll(async () => {
@@ -255,7 +259,7 @@ describe('createUser role rules', () => {
     });
 
     const rep = await create(distributor, {
-      email: email('rep-1'),
+      repCode: code(),
       displayName: 'Rep',
       role: 'rep',
     });
@@ -264,7 +268,7 @@ describe('createUser role rules', () => {
 
     await rejects(
       create(distributor, {
-        email: email('rep-2'),
+        repCode: code(),
         displayName: 'Rep',
         role: 'rep',
         distributorId: 'dist-2',
@@ -290,7 +294,7 @@ describe('createUser role rules', () => {
     // A distributor from another company does not exist here.
     await rejects(
       create(ownerA, {
-        email: email('rep-b'),
+        repCode: code(),
         displayName: 'Test User',
         role: 'rep',
         distributorId: 'dist-b',
@@ -299,13 +303,13 @@ describe('createUser role rules', () => {
     );
     // Principal mode needs an explicit distributor.
     await rejects(
-      create(ownerA, { email: email('rep-c'), displayName: 'Test User', role: 'rep' }),
+      create(ownerA, { repCode: code(), displayName: 'Test User', role: 'rep' }),
       'INVALID_ARGUMENT',
     );
     // The vehicle must belong to the rep's distributor.
     await rejects(
       create(ownerA, {
-        email: email('rep-d'),
+        repCode: code(),
         displayName: 'Test User',
         role: 'rep',
         distributorId: 'dist-1',
@@ -314,7 +318,7 @@ describe('createUser role rules', () => {
       'INVALID_ARGUMENT',
     );
     const rep = await create(ownerA, {
-      email: email('rep-e'),
+      repCode: code(),
       displayName: 'Test User',
       role: 'rep',
       distributorId: 'dist-1',
@@ -330,13 +334,13 @@ describe('createUser role rules', () => {
 
   it('refuses reps, store users and signed-out callers', async () => {
     const { token: rep } = await createAndSignIn(ownerA, {
-      email: email('rep-f'),
+      repCode: code(),
       role: 'rep',
       distributorId: 'dist-1',
     });
     await rejects(
       create(rep, {
-        email: email('x1'),
+        repCode: code(),
         displayName: 'Test User',
         role: 'rep',
         distributorId: 'dist-1',
@@ -349,7 +353,7 @@ describe('createUser role rules', () => {
     });
     await rejects(
       create(store, {
-        email: email('x2'),
+        repCode: code(),
         displayName: 'Test User',
         role: 'rep',
         distributorId: 'dist-1',
@@ -357,7 +361,7 @@ describe('createUser role rules', () => {
       'PERMISSION_DENIED',
     );
     await rejects(
-      callCallable('createUser', { email: email('x3'), displayName: 'Test User', role: 'rep' }),
+      callCallable('createUser', { repCode: code(), displayName: 'Test User', role: 'rep' }),
       'UNAUTHENTICATED',
     );
   });
@@ -388,7 +392,7 @@ describe('createUser role rules', () => {
     );
     const token = await signIn(direct.ownerEmail, direct.temporaryPassword);
     const rep = await create(token, {
-      email: email('rep-self'),
+      repCode: code(),
       displayName: 'Test User',
       role: 'rep',
     });
@@ -397,7 +401,7 @@ describe('createUser role rules', () => {
     });
     await rejects(
       create(token, {
-        email: email('rep-self-2'),
+        repCode: code(),
         displayName: 'Test User',
         role: 'rep',
         distributorId: 'dist-1',
@@ -482,12 +486,12 @@ describe('setUserActive', () => {
       distributorId: 'dist-1',
     });
     const ownRep = await create(distributor, {
-      email: email('own-rep'),
+      repCode: code(),
       displayName: 'Test User',
       role: 'rep',
     });
     const otherRep = await create(ownerA, {
-      email: email('other-rep'),
+      repCode: code(),
       displayName: 'Test User',
       role: 'rep',
       distributorId: 'dist-2',

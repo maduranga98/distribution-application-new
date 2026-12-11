@@ -34,6 +34,7 @@ async function seed(): Promise<void> {
     await db.doc(`${A}/distributors/d1`).set({ name: 'Dist 1', active: true });
     await db.doc(`${A}/distributors/d2`).set({ name: 'Dist 2', active: true });
     await db.doc(`${A}/vehicles/v1`).set({ distributorId: 'd1', active: true });
+    await db.doc(`${A}/repCounters/rep1`).set({ distributorId: 'd1', repId: 'rep1', lastEnd: 300 });
     await db.doc(`${A}/customers/c1`).set({ distributorId: 'd1', name: 'Shop 1', balance: 500 });
     await db.doc(`${A}/customers/c2`).set({ distributorId: 'd2', name: 'Shop 2', balance: 0 });
     await db.doc(`${B}/customers/cb1`).set({ distributorId: 'd1', name: 'Other tenant shop' });
@@ -326,6 +327,13 @@ const PROBES: Partial<Record<Action, Probe>> = {
     }),
   'report.read': (db) => db.doc(`${A}/dailyStats/ds1`).get(),
   'user.read': (db) => db.doc(`${A}/users/user-rep`).get(),
+  'vehicle.write': (db) =>
+    db
+      .doc(`${A}/vehicles/probe`)
+      .set({ distributorId: 'd1', locationType: 'vehicle', locationId: 'probe', active: true }),
+  'route.write': (db) =>
+    db.doc(`${A}/routes/probe`).set({ distributorId: 'd1', name: 'probe', repIds: [] }),
+  'repBlock.read': (db) => db.doc(`${A}/repCounters/rep1`).get(),
 };
 
 /** Enforced by callable functions or the UI, covered by the function tests. */
@@ -336,6 +344,10 @@ const NOT_IN_RULES: readonly Action[] = [
   'user.create',
   'user.createManager',
   'user.setActive',
+  'user.update',
+  'user.resetPassword',
+  'repBlock.void',
+  'repDevice.revoke',
 ];
 
 const ROLE_USER: Record<Role, UserKey> = {

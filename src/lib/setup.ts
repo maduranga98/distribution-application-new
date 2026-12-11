@@ -43,7 +43,7 @@ export const SETUP_DEFINITIONS: Record<SetupStep, StepDefinition> = {
   rep: {
     titleKey: 'setup.rep.title',
     descriptionKey: 'setup.rep.description',
-    to: '/reps',
+    to: '/team',
     principalOnly: false,
   },
 };
