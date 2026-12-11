@@ -2,21 +2,24 @@ import { useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useReadySession } from '../../app/session-context';
 import { RECORDS_LIMIT, useProductMovements } from '../../data/useProductRecords';
+import { useStockLocationInfo } from '../../data/useStock';
 import { formatDateTime, toColomboDate } from '../../lib/dates';
-import { humanizeStatus } from '../../lib/distributorDocs';
-import { t } from '../../lib/i18n';
+import { t, type MessageKey } from '../../lib/i18n';
 import type { StockMovement } from '../../lib/productHistory';
 import type { Product } from '../../lib/products';
+import { locationLabel } from '../../lib/stockLocations';
 import { formatQuantity } from '../../lib/units';
 import { Badge, DataTable } from '../../ui';
-import { locationName } from './locations';
-import { useLocationNames } from './useLocationNames';
+import { ReferenceLink } from '../stock/ReferenceLink';
 
-/** The latest stock movements of one product. Read-only: written by Cloud Functions. */
+/** The latest stock movements of one product. Read-only: posted by the stock functions and forms. */
 export function MovementsTab({ product }: { product: Product }) {
   const session = useReadySession();
   const state = useProductMovements(session.companyId, product.id);
-  const names = useLocationNames(session.companyId);
+  const info = useStockLocationInfo(
+    session.companyId,
+    session.role === 'distributor' ? session.distributorId : null,
+  );
 
   const rows = useMemo(() => (state.status === 'ready' ? state.rows : []), [state]);
 
@@ -32,37 +35,39 @@ export function MovementsTab({ product }: { product: Product }) {
       {
         id: 'type',
         header: t('products.movements.type'),
-        accessorFn: (row) => humanizeStatus(row.type),
+        accessorFn: (row) => (row.type ? t(`stock.type.${row.type}` as MessageKey) : ''),
         cell: ({ row }) =>
-          row.original.type ? <Badge>{humanizeStatus(row.original.type)}</Badge> : '—',
+          row.original.type ? (
+            <Badge>{t(`stock.type.${row.original.type}` as MessageKey)}</Badge>
+          ) : (
+            '—'
+          ),
       },
       {
-        id: 'location',
-        header: t('products.stock.location'),
-        accessorFn: (row) => locationName(row, names),
+        id: 'from',
+        header: t('stock.col.from'),
+        accessorFn: (row) => locationLabel(row.fromLocation, info.names),
+      },
+      {
+        id: 'to',
+        header: t('stock.col.to'),
+        accessorFn: (row) => locationLabel(row.toLocation, info.names),
       },
       {
         id: 'reference',
         header: t('products.movements.reference'),
-        accessorFn: (row) => row.reference,
+        accessorFn: (row) => row.refNo || row.refId,
+        cell: ({ row }) => <ReferenceLink movement={row.original} />,
       },
       {
         id: 'quantity',
         header: t('products.movements.quantity'),
         accessorFn: (row) => row.qty,
-        cell: ({ row }) => {
-          const qty = row.original.qty;
-          return (
-            <span className={qty < 0 ? 'text-red-600' : 'text-green-700'}>
-              {qty > 0 ? '+' : ''}
-              {formatQuantity(qty, product.packSize, product.baseUnit)}
-            </span>
-          );
-        },
+        cell: ({ row }) => formatQuantity(row.original.qty, product.packSize, product.baseUnit),
         meta: { align: 'right', exportValue: (row) => row.qty },
       },
     ],
-    [names, product.packSize, product.baseUnit],
+    [info.names, product.packSize, product.baseUnit],
   );
 
   return (
@@ -70,7 +75,7 @@ export function MovementsTab({ product }: { product: Product }) {
       <DataTable
         columns={columns}
         data={rows}
-        loading={state.status === 'loading'}
+        loading={state.status === 'loading' || info.loading}
         error={state.status === 'error' ? state.message : undefined}
         emptyTitle={t('products.movements.empty')}
         emptyDescription={t('products.movements.emptyBody')}

@@ -24,6 +24,22 @@ export function companySettings(input: CreateCompanyInput) {
   };
 }
 
+/** The store every new company starts with. Stock locations name it store_{id}. */
+export function defaultStore(mode: CreateCompanyInput['mode'], createdBy: string) {
+  return {
+    name: 'Main store',
+    code: 'MAIN',
+    address: '',
+    managerUid: null,
+    managerName: '',
+    distributorId: mode === 'direct' ? SELF_DISTRIBUTOR_ID : null,
+    isDefault: true,
+    active: true,
+    createdBy,
+    createdAt: FieldValue.serverTimestamp(),
+  };
+}
+
 export type CreateCompanyResult = {
   companyId: string;
   ownerUid: string;
@@ -82,15 +98,10 @@ export const createCompany = onCall<unknown, Promise<CreateCompanyResult>>(async
         createdBy: adminUid,
         createdAt: FieldValue.serverTimestamp(),
       });
-      batch.set(companyRef.collection('stores').doc(), {
-        name: 'Main store',
-        distributorId: SELF_DISTRIBUTOR_ID,
-        isDefault: true,
-        active: true,
-        createdBy: adminUid,
-        createdAt: FieldValue.serverTimestamp(),
-      });
     }
+
+    // Every company gets a default store. In direct mode it belongs to 'self'.
+    batch.set(companyRef.collection('stores').doc(), defaultStore(input.mode, adminUid));
 
     await batch.commit();
     await adminAuth().setCustomUserClaims(ownerUid, claimsFor(owner));
