@@ -1,42 +1,81 @@
 import { useState } from 'react';
-import { Outlet, useMatches } from 'react-router-dom';
-import { t, type MessageKey } from '../lib/i18n';
-import { Sheet } from '../ui/Sheet';
-import { ModuleLinks } from './ModuleLinks';
-import { TabBar } from './TabBar';
+import { Outlet, useLocation } from 'react-router-dom';
+import { canAccess } from '../lib/access';
+import { t } from '../lib/i18n';
+import { Button } from '../ui/Button';
+import { Drawer } from '../ui/Drawer';
+import { EmptyState } from '../ui/EmptyState';
+import { Sidebar, SidebarNav } from './Sidebar';
+import { StatusScreen } from './StatusScreen';
 import { TopBar } from './TopBar';
-import { usePwaUpdate } from './usePwaUpdate';
+import { findNavItem } from './navigation';
+import { useReadySession, useSession } from './session-context';
+import { useMediaQuery } from './useMediaQuery';
 
-export type RouteHandle = { titleKey: MessageKey };
+function Shell() {
+  const { role, company } = useReadySession();
+  const { pathname } = useLocation();
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  // null = follow the screen width: collapsed on tablet, expanded on desktop.
+  const [collapsedChoice, setCollapsedChoice] = useState<boolean | null>(null);
+  const [navOpen, setNavOpen] = useState(false);
+  const collapsed = collapsedChoice ?? !isDesktop;
 
-function isRouteHandle(value: unknown): value is RouteHandle {
-  return typeof value === 'object' && value !== null && 'titleKey' in value;
-}
+  const item = findNavItem(pathname);
+  const allowed = !item || canAccess(item, role, company.mode);
 
-function useRouteTitle(): string {
-  const matches = useMatches();
-  for (let i = matches.length - 1; i >= 0; i--) {
-    const handle = matches[i]?.handle;
-    if (isRouteHandle(handle)) return t(handle.titleKey);
-  }
-  return t('app.name');
+  return (
+    <div className="flex h-dvh bg-neutral-50">
+      <Sidebar collapsed={collapsed} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar
+          sidebarCollapsed={collapsed}
+          onToggleSidebar={() => setCollapsedChoice(!collapsed)}
+          onOpenNav={() => setNavOpen(true)}
+        />
+        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+          {allowed ? (
+            <Outlet />
+          ) : (
+            <EmptyState title={t('page.forbidden.title')} description={t('page.forbidden.body')} />
+          )}
+        </main>
+      </div>
+      <Drawer open={navOpen} onClose={() => setNavOpen(false)} title={t('app.name')} side="left">
+        <SidebarNav collapsed={false} onNavigate={() => setNavOpen(false)} />
+      </Drawer>
+    </div>
+  );
 }
 
 export function Layout() {
-  const title = useRouteTitle();
-  const [menuOpen, setMenuOpen] = useState(false);
-  usePwaUpdate();
+  const session = useSession();
 
-  return (
-    <div className="mx-auto flex h-dvh max-w-md flex-col bg-white">
-      <TopBar title={title} onMenu={() => setMenuOpen(true)} />
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        <Outlet />
-      </main>
-      <TabBar />
-      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={t('nav.menu')}>
-        <ModuleLinks onNavigate={() => setMenuOpen(false)} />
-      </Sheet>
-    </div>
-  );
+  switch (session.status) {
+    case 'loading':
+      return <StatusScreen loading={t('session.loading')} />;
+    case 'signed-out':
+      return (
+        <StatusScreen
+          title={t('session.signedOut.title')}
+          description={t('session.signedOut.body')}
+        />
+      );
+    case 'no-access':
+      return (
+        <StatusScreen
+          title={t('session.noAccess.title')}
+          description={t('session.noAccess.body')}
+          action={
+            <Button variant="secondary" onClick={() => void session.signOut()}>
+              {t('user.signOut')}
+            </Button>
+          }
+        />
+      );
+    case 'error':
+      return <StatusScreen title={t('session.error.title')} description={session.message} />;
+    case 'ready':
+      return <Shell />;
+  }
 }

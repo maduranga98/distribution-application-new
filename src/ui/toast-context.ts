@@ -1,9 +1,9 @@
 import { createContext, useContext } from 'react';
 
-export type ToastAction = { label: string; onClick: () => void };
+export type ToastTone = 'neutral' | 'success' | 'error';
 
 export type ToastOptions = {
-  action?: ToastAction;
+  tone?: ToastTone;
   /** Auto-dismiss delay in ms. 0 keeps the toast until dismissed. Default 4000. */
   durationMs?: number;
 };

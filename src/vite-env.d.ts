@@ -1,5 +1,4 @@
 /// <reference types="vite/client" />
-/// <reference types="vite-plugin-pwa/client" />
 
 interface ImportMetaEnv {
   readonly VITE_FIREBASE_API_KEY: string;
@@ -10,6 +9,7 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_ID: string;
   readonly VITE_FIREBASE_FUNCTIONS_REGION?: string;
   readonly VITE_USE_EMULATORS?: string;
+  readonly VITE_DEMO_SESSION?: string;
 }
 
 interface ImportMeta {

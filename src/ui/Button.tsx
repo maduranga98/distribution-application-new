@@ -5,11 +5,11 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
-  fullWidth?: boolean;
+  size?: 'sm' | 'md';
   loading?: boolean;
 };
 
-const VARIANTS: Record<Variant, string> = {
+const BUTTON_VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent-600 text-white hover:bg-accent-700 active:bg-accent-700',
   secondary:
     'border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50 active:bg-neutral-100',
@@ -19,7 +19,7 @@ const VARIANTS: Record<Variant, string> = {
 
 export function Button({
   variant = 'primary',
-  fullWidth = false,
+  size = 'md',
   loading = false,
   disabled,
   className = '',
@@ -32,9 +32,9 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-        fullWidth ? 'w-full' : ''
-      } ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+        size === 'sm' ? 'h-8 px-3 text-sm' : 'h-10 px-4 text-sm'
+      } ${BUTTON_VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {loading && <Spinner size="sm" />}

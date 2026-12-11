@@ -8,6 +8,7 @@ import {
   persistentMultipleTabManager,
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
+import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import { t } from './lib/i18n';
 
 function requireEnv(name: keyof ImportMetaEnv): string {
@@ -46,8 +47,11 @@ export const functions = getFunctions(
   import.meta.env.VITE_FIREBASE_FUNCTIONS_REGION || undefined,
 );
 
+export const storage = getStorage(app);
+
 if (useEmulators && isFirstInit) {
   connectAuthEmulator(auth, `http://${EMULATOR_HOST}:9099`, { disableWarnings: true });
   connectFirestoreEmulator(db, EMULATOR_HOST, 8080);
   connectFunctionsEmulator(functions, EMULATOR_HOST, 5001);
+  connectStorageEmulator(storage, EMULATOR_HOST, 9199);
 }

@@ -1,0 +1,334 @@
+import { useState, type ReactNode } from 'react';
+import {
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type Column,
+  type ColumnDef,
+  type SortingState,
+  type VisibilityState,
+} from '@tanstack/react-table';
+import { toCsv, downloadCsv, type CsvCell } from '../lib/csv';
+import { todayColombo } from '../lib/dates';
+import { t } from '../lib/i18n';
+import { Button } from './Button';
+import { Checkbox } from './Checkbox';
+import { EmptyState } from './EmptyState';
+import { IconButton } from './IconButton';
+import { Input } from './Input';
+import { Popover } from './Popover';
+import { Select } from './Select';
+import { Spinner } from './Spinner';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ColumnsIcon,
+  DownloadIcon,
+  SearchIcon,
+  SortIcon,
+} from './icons';
+
+const PAGE_SIZES = [10, 20, 50, 100];
+
+type DataTableProps<T> = {
+  /** Column definitions. Use `header` strings so search, visibility and CSV can name them. */
+  columns: ColumnDef<T>[];
+  data: readonly T[];
+  loading?: boolean;
+  error?: string;
+  /** Shown when `data` is empty. */
+  emptyTitle?: string;
+  emptyDescription?: string;
+  emptyAction?: ReactNode;
+  pageSize?: number;
+  /** Base name for the CSV download; the Colombo date is appended. */
+  exportFileName?: string;
+  getRowId?: (row: T) => string;
+  onRowClick?: (row: T) => void;
+  /** Extra controls (filters, date range) shown beside the search box. */
+  toolbar?: ReactNode;
+};
+
+function columnLabel<T>(column: Column<T, unknown>): string {
+  const header = column.columnDef.header;
+  return typeof header === 'string' ? header : column.id;
+}
+
+function toCell(value: unknown): CsvCell {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
+  if (value instanceof Date) return value.toISOString();
+  return JSON.stringify(value);
+}
+
+export function DataTable<T>({
+  columns,
+  data,
+  loading = false,
+  error,
+  emptyTitle,
+  emptyDescription,
+  emptyAction,
+  pageSize = 20,
+  exportFileName = 'export',
+  getRowId,
+  onRowClick,
+  toolbar,
+}: DataTableProps<T>) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [globalFilter, setGlobalFilter] = useState('');
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+
+  // TanStack Table returns unmemoizable functions; this app does not use React Compiler.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const table = useReactTable<T>({
+    data: data as T[],
+    columns,
+    getRowId,
+    state: { sorting, globalFilter, columnVisibility },
+    onSortingChange: setSorting,
+    onGlobalFilterChange: setGlobalFilter,
+    onColumnVisibilityChange: setColumnVisibility,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize } },
+  });
+
+  const exportCsv = () => {
+    const exportable = table
+      .getVisibleLeafColumns()
+      .filter((column) => column.accessorFn !== undefined || column.columnDef.meta?.exportValue);
+    const header = exportable.map((column) => columnLabel(column));
+    // Filtered and sorted rows across all pages: the current view, not just this page.
+    const rows = table.getSortedRowModel().rows.map((row) =>
+      exportable.map((column) => {
+        const custom = column.columnDef.meta?.exportValue;
+        return toCell(custom ? custom(row.original) : row.getValue(column.id));
+      }),
+    );
+    downloadCsv(`${exportFileName}-${todayColombo()}.csv`, toCsv([header, ...rows]));
+  };
+
+  const filteredCount = table.getFilteredRowModel().rows.length;
+  const { pageIndex, pageSize: currentPageSize } = table.getState().pagination;
+  const rangeStart = filteredCount === 0 ? 0 : pageIndex * currentPageSize + 1;
+  const rangeEnd = Math.min(filteredCount, (pageIndex + 1) * currentPageSize);
+  const visibleColumnCount = table.getVisibleLeafColumns().length;
+
+  let body: ReactNode;
+  if (error) {
+    body = <EmptyState title={t('table.error')} description={error} />;
+  } else if (loading) {
+    body = (
+      <div className="flex justify-center py-16 text-neutral-500">
+        <Spinner size="lg" />
+      </div>
+    );
+  } else if (data.length === 0) {
+    body = (
+      <EmptyState
+        title={emptyTitle ?? t('table.empty')}
+        description={emptyDescription}
+        action={emptyAction}
+      />
+    );
+  } else {
+    body = (
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
+            {table.getHeaderGroups().map((group) => (
+              <tr key={group.id}>
+                {group.headers.map((header) => {
+                  const sorted = header.column.getIsSorted();
+                  const right = header.column.columnDef.meta?.align === 'right';
+                  return (
+                    <th
+                      key={header.id}
+                      scope="col"
+                      aria-sort={
+                        sorted === 'asc'
+                          ? 'ascending'
+                          : sorted === 'desc'
+                            ? 'descending'
+                            : undefined
+                      }
+                      className={`px-4 py-2.5 font-medium ${right ? 'text-right' : 'text-left'}`}
+                    >
+                      {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                        <button
+                          type="button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          className={`flex w-full items-center gap-1 uppercase tracking-wide hover:text-neutral-900 ${
+                            right ? 'justify-end' : ''
+                          }`}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          {sorted === 'asc' ? (
+                            <ArrowUpIcon className="size-3.5" />
+                          ) : sorted === 'desc' ? (
+                            <ArrowDownIcon className="size-3.5" />
+                          ) : (
+                            <SortIcon className="size-3.5 text-neutral-300" />
+                          )}
+                        </button>
+                      ) : (
+                        <span>
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                        </span>
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            {table.getRowModel().rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={visibleColumnCount}
+                  className="px-4 py-12 text-center text-neutral-500"
+                >
+                  {t('table.noResults')}
+                </td>
+              </tr>
+            ) : (
+              table.getRowModel().rows.map((row) => (
+                <tr
+                  key={row.id}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            onRowClick(row.original);
+                          }
+                        }
+                      : undefined
+                  }
+                  className={onRowClick ? 'cursor-pointer hover:bg-neutral-50' : undefined}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <td
+                      key={cell.id}
+                      className={`px-4 py-3 ${
+                        cell.column.columnDef.meta?.align === 'right'
+                          ? 'text-right tabular-nums'
+                          : ''
+                      }`}
+                    >
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  const showFooter = !error && !loading && data.length > 0;
+
+  return (
+    <div className="rounded-xl border border-neutral-200 bg-white">
+      <div className="flex flex-wrap items-center gap-2 border-b border-neutral-100 p-3">
+        <div className="relative w-full sm:w-72">
+          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400" />
+          <Input
+            type="search"
+            value={globalFilter}
+            onChange={(event) => setGlobalFilter(event.target.value)}
+            placeholder={t('table.search')}
+            aria-label={t('table.search')}
+            className="pl-9"
+          />
+        </div>
+        {toolbar}
+        <div className="ml-auto flex items-center gap-2">
+          <Popover
+            trigger={(props) => (
+              <Button variant="secondary" {...props}>
+                <ColumnsIcon className="size-4" />
+                {t('table.columns')}
+              </Button>
+            )}
+          >
+            {() => (
+              <div className="flex flex-col gap-2 p-2">
+                {table
+                  .getAllLeafColumns()
+                  .filter((column) => column.getCanHide())
+                  .map((column) => (
+                    <Checkbox
+                      key={column.id}
+                      label={columnLabel(column)}
+                      checked={column.getIsVisible()}
+                      onChange={column.getToggleVisibilityHandler()}
+                    />
+                  ))}
+              </div>
+            )}
+          </Popover>
+          <Button
+            variant="secondary"
+            onClick={exportCsv}
+            disabled={loading || Boolean(error) || filteredCount === 0}
+          >
+            <DownloadIcon className="size-4" />
+            {t('table.exportCsv')}
+          </Button>
+        </div>
+      </div>
+
+      {body}
+
+      {showFooter && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 p-3 text-sm text-neutral-600">
+          <p aria-live="polite">
+            {t('table.showing', { from: rangeStart, to: rangeEnd, total: filteredCount })}
+          </p>
+          <div className="flex items-center gap-2">
+            <Select
+              aria-label={t('table.rowsPerPage')}
+              value={String(currentPageSize)}
+              onChange={(event) => table.setPageSize(Number(event.target.value))}
+              options={PAGE_SIZES.map((size) => ({
+                value: String(size),
+                label: t('table.perPage', { count: size }),
+              }))}
+              className="h-9 w-32"
+            />
+            <IconButton
+              label={t('table.previous')}
+              icon={<ChevronLeftIcon />}
+              variant="secondary"
+              disabled={!table.getCanPreviousPage()}
+              onClick={() => table.previousPage()}
+            />
+            <IconButton
+              label={t('table.next')}
+              icon={<ChevronRightIcon />}
+              variant="secondary"
+              disabled={!table.getCanNextPage()}
+              onClick={() => table.nextPage()}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,11 @@
+import { setGlobalOptions } from 'firebase-functions/v2';
+import { onCall } from 'firebase-functions/v2/https';
+
+// Cap concurrent containers per function to limit cost under unexpected load.
+setGlobalOptions({ maxInstances: 10 });
+
+/** Health check callable: confirms the functions backend is deployed and reachable. */
+export const health = onCall(() => ({
+  ok: true,
+  time: new Date().toISOString(),
+}));

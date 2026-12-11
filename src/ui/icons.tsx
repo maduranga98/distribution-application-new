@@ -1,63 +1,130 @@
-import type { SVGProps } from 'react';
+import type { ReactNode, SVGProps } from 'react';
 
-type IconProps = SVGProps<SVGSVGElement>;
+export type IconProps = SVGProps<SVGSVGElement>;
 
-function Icon({ children, ...props }: IconProps) {
-  return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...props}
-    >
-      {children}
-    </svg>
-  );
+function make(children: ReactNode) {
+  return function Icon(props: IconProps) {
+    return (
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        {...props}
+      >
+        {children}
+      </svg>
+    );
+  };
 }
 
-export const HomeIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />
-  </Icon>
+export const OverviewIcon = make(
+  <>
+    <rect x="3" y="3" width="7" height="9" rx="1" />
+    <rect x="14" y="3" width="7" height="5" rx="1" />
+    <rect x="14" y="12" width="7" height="9" rx="1" />
+    <rect x="3" y="16" width="7" height="5" rx="1" />
+  </>,
 );
-
-export const CustomersIcon = (props: IconProps) => (
-  <Icon {...props}>
+export const OrdersIcon = make(
+  <>
+    <rect x="5" y="3" width="14" height="18" rx="2" />
+    <path d="M9 8h6M9 12h6M9 16h4" />
+  </>,
+);
+export const GrnIcon = make(
+  <>
+    <path d="M3 8l9-5 9 5v8l-9 5-9-5z" />
+    <path d="M3 8l9 5 9-5M12 13v8" />
+  </>,
+);
+export const BillsIcon = make(
+  <>
+    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+    <path d="M9 8h6M9 12h6" />
+  </>,
+);
+export const DistributorsIcon = make(
+  <>
+    <path d="M3 6h11v10H3zM14 9h4l3 3v4h-7" />
+    <circle cx="7" cy="18" r="1.75" />
+    <circle cx="17" cy="18" r="1.75" />
+  </>,
+);
+export const ProductsIcon = make(
+  <>
+    <path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" />
+    <circle cx="7.5" cy="7.5" r="1.25" />
+  </>,
+);
+export const StoresIcon = make(
+  <>
+    <path d="M3 21V9l9-5 9 5v12" />
+    <path d="M8 21v-7h8v7" />
+  </>,
+);
+export const CustomersIcon = make(
+  <>
     <circle cx="9" cy="8" r="3.5" />
     <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
     <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />
-  </Icon>
+  </>,
 );
-
-export const BillsIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
-    <path d="M9 8h6M9 12h6" />
-  </Icon>
+export const RepsIcon = make(
+  <>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+    <path d="M16 11l2 2 4-4" />
+  </>,
 );
-
-export const MoreIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <circle cx="5" cy="12" r="1.25" />
-    <circle cx="12" cy="12" r="1.25" />
-    <circle cx="19" cy="12" r="1.25" />
-  </Icon>
+export const PaymentsIcon = make(
+  <>
+    <rect x="2" y="6" width="20" height="12" rx="2" />
+    <circle cx="12" cy="12" r="2.5" />
+  </>,
 );
-
-export const MenuIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M4 7h16M4 12h16M4 17h16" />
-  </Icon>
+export const BalancesIcon = make(
+  <>
+    <path d="M12 3v18M5 7h14" />
+    <path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z" />
+  </>,
 );
-
-export const ChevronRightIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M9 6l6 6-6 6" />
-  </Icon>
+export const ReportsIcon = make(<path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />);
+export const SettingsIcon = make(
+  <>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </>,
 );
+export const MenuIcon = make(<path d="M4 7h16M4 12h16M4 17h16" />);
+export const PanelIcon = make(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M9 4v16" />
+  </>,
+);
+export const CloseIcon = make(<path d="M6 6l12 12M18 6L6 18" />);
+export const SearchIcon = make(
+  <>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M16 16l4.5 4.5" />
+  </>,
+);
+export const DownloadIcon = make(<path d="M12 4v11M7 11l5 5 5-5M5 20h14" />);
+export const ColumnsIcon = make(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M9 4v16M15 4v16" />
+  </>,
+);
+export const ChevronLeftIcon = make(<path d="M15 6l-6 6 6 6" />);
+export const ChevronRightIcon = make(<path d="M9 6l6 6-6 6" />);
+export const ArrowUpIcon = make(<path d="M12 19V5M6 11l6-6 6 6" />);
+export const ArrowDownIcon = make(<path d="M12 5v14M6 13l6 6 6-6" />);
+export const SortIcon = make(<path d="M8 9l4-4 4 4M8 15l4 4 4-4" />);
