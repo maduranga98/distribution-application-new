@@ -4,6 +4,7 @@ import {
   assertSucceeds,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
 import { ALL_ACTIONS, PERMISSIONS, type Action } from '../../src/lib/permissions';
 import type { Role } from '../../src/lib/access';
 import { COMPANY_A, COMPANY_B, USERS, as, createEnv, type UserKey } from './helpers';
@@ -311,6 +312,19 @@ const PROBES: Partial<Record<Action, Probe>> = {
     db.doc(`${A}/payments/probe`).set({ distributorId: 'd1', repId: 'rep1', createdBy: uid }),
   'bill.read': (db) => db.doc(`${A}/bills/b1`).get(),
   'stock.read': (db) => db.doc(`${A}/stockBalances/sb1`).get(),
+  'stock.adjust': (db, uid) =>
+    db.doc(`${A}/stockMovements/probe`).set({
+      type: 'adjustment',
+      productId: 'p1',
+      qty: 3,
+      fromLocation: null,
+      toLocation: 'store_s1',
+      refType: 'manual',
+      refId: '',
+      note: 'probe',
+      createdBy: uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }),
   'report.read': (db) => db.doc(`${A}/dailyStats/ds1`).get(),
   'user.read': (db) => db.doc(`${A}/users/user-rep`).get(),
   'vehicle.write': (db) =>

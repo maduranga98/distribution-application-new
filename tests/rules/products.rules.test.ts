@@ -162,7 +162,7 @@ describe('stockMovements', () => {
     await assertFails(as(env, 'ownerB').firestore().doc(`${A}/stockMovements/m1`).get());
   });
 
-  it('are never written by a client', async () => {
+  it('are never edited or deleted by a client, and a sale cannot be forged', async () => {
     for (const key of everyone) {
       await assertFails(movement(key, 'new').set({ distributorId: 'd1', productId: 'p1', qty: 1 }));
       await assertFails(movement(key, 'm1').update({ qty: 99 }));

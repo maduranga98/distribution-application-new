@@ -14,6 +14,7 @@ import {
   RepsIcon,
   ReportsIcon,
   SettingsIcon,
+  StockIcon,
   StoresIcon,
   type IconProps,
 } from '../ui/icons';
@@ -65,6 +66,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         titleKey: 'nav.grn',
         icon: GrnIcon,
         roles: ['owner', 'manager', 'store', 'distributor'],
+        modes: ALL_MODES,
+      },
+      {
+        to: '/stock',
+        titleKey: 'nav.stock',
+        icon: StockIcon,
+        roles: [...COMPANY_STAFF, 'store', 'distributor'],
         modes: ALL_MODES,
       },
       {

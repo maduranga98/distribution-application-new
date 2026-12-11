@@ -28,6 +28,7 @@ export const PERMISSIONS = {
     'payment.create',
     'bill.read',
     'stock.read',
+    'stock.adjust',
     'report.read',
     'user.read',
     'user.create',
@@ -59,6 +60,7 @@ export const PERMISSIONS = {
     'payment.create',
     'bill.read',
     'stock.read',
+    'stock.adjust',
     'report.read',
     'user.read',
     'user.create',
@@ -80,6 +82,7 @@ export const PERMISSIONS = {
     'grn.create',
     'grn.approve',
     'stock.read',
+    'stock.adjust',
   ],
   distributor: [
     'dashboard.open',

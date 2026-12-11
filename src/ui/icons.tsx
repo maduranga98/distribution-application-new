@@ -68,6 +68,12 @@ export const StoresIcon = make(
     <path d="M8 21v-7h8v7" />
   </>,
 );
+export const StockIcon = make(
+  <>
+    <path d="M12 3l9 4.5v9L12 21l-9-4.5v-9L12 3z" />
+    <path d="M3 7.5l9 4.5 9-4.5M12 12v9" />
+  </>,
+);
 export const CustomersIcon = make(
   <>
     <circle cx="9" cy="8" r="3.5" />
