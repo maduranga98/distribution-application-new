@@ -36,7 +36,15 @@ export type AdvancePayload =
       lines: { productId: string; qtySet: number }[];
     }
   | { action: 'bill'; orderId: string; creditOverride?: { reason: string } }
-  | { action: 'dispatch'; orderId: string; vehicleNo: string; driverName: string }
+  | {
+      action: 'dispatch';
+      orderId: string;
+      vehicleNo: string;
+      driverName: string;
+      driverPhone: string;
+      expectedDate: string;
+      note: string;
+    }
   | { action: 'reject'; orderId: string; reason: string }
   | { action: 'cancel'; orderId: string; reason: string };
 
@@ -133,6 +141,8 @@ export function orderErrorMessage(error: unknown): string {
       return t('bills.error.invalidBill');
     case 'damaged_order':
       return t('orders.error.damaged');
+    case 'invalid_phone':
+      return t('orders.error.invalidPhone');
     case 'transit_mismatch':
       return t('orders.error.transitMismatch');
     default:

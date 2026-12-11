@@ -173,6 +173,8 @@ export type Distributor = StoredFields & {
   id: string;
   /** Outstanding balance in cents. Derived and written by Cloud Functions only. */
   balance: number;
+  /** Set by the SMS service when a message could not be sent to this number; blank when fine. */
+  smsNumberError: string;
   createdAt: Date | null;
   updatedAt: Date | null;
 };
@@ -260,6 +262,7 @@ export function parseDistributor(id: string, raw: unknown): Distributor {
     notes: readText(data, 'notes'),
     active: readBool(data, 'active', true),
     balance: readInt(data, 'balance'),
+    smsNumberError: readText(data, 'smsNumberError'),
     createdAt: readDate(data, 'createdAt'),
     updatedAt: readDate(data, 'updatedAt'),
   };

@@ -94,6 +94,10 @@ export type Order = {
   setDifferences: SetDifference[];
   vehicleNo: string;
   driverName: string;
+  driverPhone: string;
+  /** YYYY-MM-DD, blank when none was given. */
+  expectedDate: string;
+  dispatchNote: string;
   createdBy: string;
   createdAt: Date | null;
   updatedAt: Date | null;
@@ -181,6 +185,9 @@ export function parseOrder(id: string, raw: unknown): Order {
     setDifferences: parseDifferences(data.setDifferences),
     vehicleNo: readText(dispatch, 'vehicleNo'),
     driverName: readText(dispatch, 'driverName'),
+    driverPhone: readText(dispatch, 'driverPhone'),
+    expectedDate: readText(dispatch, 'expectedDate'),
+    dispatchNote: readText(dispatch, 'note'),
     createdBy: readText(data, 'createdBy'),
     createdAt: readDate(data, 'createdAt'),
     updatedAt: readDate(data, 'updatedAt'),

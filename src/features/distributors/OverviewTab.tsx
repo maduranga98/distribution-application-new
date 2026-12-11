@@ -83,6 +83,13 @@ export function OverviewTab({ distributor }: { distributor: Distributor }) {
           <Detail label={t('distributors.form.smsNumber')}>
             {toLocalMobile(distributor.smsNumber)}
           </Detail>
+          {distributor.smsNumberError !== '' && (
+            <div role="alert" className="sm:col-span-2 xl:col-span-3">
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {t('distributors.overview.smsError')}
+              </p>
+            </div>
+          )}
           <Detail label={t('distributors.form.email')}>{distributor.email}</Detail>
           <Detail label={t('distributors.form.area')}>{distributor.area}</Detail>
           <Detail label={t('distributors.form.vatNumber')}>{distributor.vatNumber}</Detail>

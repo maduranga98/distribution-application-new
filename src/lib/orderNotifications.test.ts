@@ -83,3 +83,16 @@ describe('unread tracking', () => {
     expect(newestTime([], 500)).toBe(500);
   });
 });
+
+describe('sms failure notifications', () => {
+  it('are told apart from order events and get their own text', () => {
+    const note = parseNotification('sms_1_failed', {
+      kind: 'sms',
+      audience: 'company',
+      orderNo: 'ORD-1',
+    });
+    expect(note.kind).toBe('sms');
+    expect(parseNotification('n', { audience: 'company' }).kind).toBe('order');
+    expect(notificationKey(note)).toBe('notifications.sms.failed');
+  });
+});
