@@ -15,6 +15,14 @@ describe('parseLocation', () => {
     expect(parseLocation('V1abc')).toEqual({ location: 'V1abc', kind: 'vehicle', id: 'V1abc' });
   });
 
+  it('reads the in-transit location of a GRN as a tracked place that belongs to the movement distributor', () => {
+    const transit = parseLocation('transit_g1');
+    expect(transit).toEqual({ location: 'transit_g1', kind: 'transit', id: 'g1' });
+    expect(isTracked(transit!)).toBe(true);
+    expect(balanceDistributorId(transit!, 'd1')).toBe('d1');
+    expect(parseLocation('transit_')).toBeNull();
+  });
+
   it('rejects empty ids, unsafe characters and non-strings', () => {
     for (const bad of ['', 'store_', 'dist_', 'a/b', 'a b', 'x'.repeat(101), 5, null, undefined]) {
       expect(parseLocation(bad)).toBeNull();

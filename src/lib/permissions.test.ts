@@ -33,6 +33,13 @@ describe('permissions table', () => {
     expect(can('rep', 'grn.approve')).toBe(false);
   });
 
+  it('lets only company staff send and cancel GRNs, and only the distributor receive them', () => {
+    expect(ROLES.filter((role) => can(role, 'grn.send'))).toEqual(['owner', 'manager', 'store']);
+    expect(ROLES.filter((role) => can(role, 'grn.cancel'))).toEqual(['owner', 'manager', 'store']);
+    expect(ROLES.filter((role) => can(role, 'grn.approve'))).toEqual(['distributor']);
+    expect(ROLES.filter((role) => can(role, 'grn.reject'))).toEqual(['distributor']);
+  });
+
   it('denies everything without a role', () => {
     for (const action of ALL_ACTIONS) expect(can(null, action)).toBe(false);
   });

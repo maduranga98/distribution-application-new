@@ -39,6 +39,7 @@ describe('parseCompanyDoc', () => {
     expect(doc.settings.creditLimitMode).toBe('warn');
     expect(doc.settings.orderPrefix).toBe('ORD');
     expect(doc.settings.smsEnabled).toBe(false);
+    expect(doc.settings.smsGrnSent).toBe(false);
   });
 
   it('survives garbage input', () => {
@@ -117,13 +118,21 @@ describe('stockSchema and salesSchema', () => {
 
 describe('messagingSchema', () => {
   it('rejects unknown placeholders', () => {
-    const result = messagingSchema.safeParse({ smsEnabled: false, smsTemplate: 'Hi {name}' });
+    const result = messagingSchema.safeParse({
+      smsEnabled: false,
+      smsGrnSent: false,
+      smsTemplate: 'Hi {name}',
+    });
     expect(result.success).toBe(false);
   });
 
   it('needs a template only when SMS is on', () => {
-    expect(messagingSchema.safeParse({ smsEnabled: false, smsTemplate: '' }).success).toBe(true);
-    expect(messagingSchema.safeParse({ smsEnabled: true, smsTemplate: '  ' }).success).toBe(false);
+    expect(
+      messagingSchema.safeParse({ smsEnabled: false, smsGrnSent: false, smsTemplate: '' }).success,
+    ).toBe(true);
+    expect(
+      messagingSchema.safeParse({ smsEnabled: true, smsGrnSent: false, smsTemplate: '  ' }).success,
+    ).toBe(false);
   });
 });
 
