@@ -14,6 +14,7 @@ import type { SectionTabProps } from './types';
 import { useSectionForm } from './useSectionForm';
 
 type PrefixField = keyof SectionValues['numbering'];
+type CounterField = keyof typeof COUNTER_KEYS;
 
 const ROWS: readonly { field: PrefixField; labelKey: MessageKey; hintKey: MessageKey }[] = [
   {
@@ -27,14 +28,9 @@ const ROWS: readonly { field: PrefixField; labelKey: MessageKey; hintKey: Messag
     hintKey: 'settings.numbering.billHint',
   },
   { field: 'grnPrefix', labelKey: 'settings.numbering.grn', hintKey: 'settings.numbering.grnHint' },
-  {
-    field: 'invoicePrefix',
-    labelKey: 'settings.numbering.invoice',
-    hintKey: 'settings.numbering.invoiceHint',
-  },
 ];
 
-function nextNumber(counters: CountersState, field: PrefixField, prefix: string): string {
+function nextNumber(counters: CountersState, field: CounterField, prefix: string): string {
   if (counters.status === 'loading') return t('common.loading');
   if (counters.status === 'error') return t('settings.numbering.nextUnavailable');
   const last = counters.last[COUNTER_KEYS[field]] ?? 0;
@@ -89,6 +85,21 @@ export function NumberingTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Co
             );
           })}
         </fieldset>
+        <div className="mt-5 grid items-start gap-3 border-t border-neutral-100 pt-5 sm:grid-cols-[1fr_auto]">
+          <div>
+            <p className="text-sm font-medium text-neutral-700">
+              {t('settings.numbering.invoice')}
+            </p>
+            <p className="mt-1.5 font-mono text-sm text-neutral-900">{doc.invoicePrefix}</p>
+            <p className="mt-1 text-sm text-neutral-500">{t('settings.numbering.invoiceHint')}</p>
+          </div>
+          <div>
+            <p className="text-xs text-neutral-500">{t('settings.numbering.next')}</p>
+            <p className="font-mono text-sm text-neutral-900">
+              {nextNumber(counters, 'invoicePrefix', doc.invoicePrefix)}
+            </p>
+          </div>
+        </div>
       </Card>
       <SectionFooter
         saving={saving}

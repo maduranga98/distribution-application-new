@@ -7,7 +7,7 @@ export async function uploadLogo(
   companyId: string,
   blob: Blob,
 ): Promise<{ url: string; path: string }> {
-  const path = `companies/${companyId}/branding/logo-${Date.now()}.${imageExtension(blob.type)}`;
+  const path = `companies/${companyId}/logo/logo-${Date.now()}.${imageExtension(blob.type)}`;
   const fileRef = ref(storage, path);
   await uploadBytes(fileRef, blob, {
     contentType: blob.type,

@@ -29,7 +29,11 @@ export function useSetupProgress(companyId: string | null, mode: CompanyMode): S
   );
   const products = useCollectionPresence(companyId, 'products');
   const stores = useCollectionPresence(companyId, 'stores');
-  const reps = useCollectionPresence(companyId, 'reps');
+  // Reps are users with the rep role.
+  const reps = useCollectionPresence(companyId, 'users', undefined, {
+    field: 'role',
+    value: 'rep',
+  });
 
   return useMemo<SetupProgress>(() => {
     const failed = [distributors, products, stores, reps].find((state) => state.status === 'error');

@@ -1,12 +1,13 @@
 import { defineConfig } from 'vitest/config';
 
-// Security rules and Cloud Functions tests need the Firebase emulators:
-// npm run test:emulator
+// Runs against the Firebase emulators: `npm run test:emulator`.
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['emulator-tests/**/*.test.ts', 'functions/test/**/*.test.ts'],
+    include: ['tests/**/*.test.ts'],
+    testTimeout: 30_000,
+    hookTimeout: 120_000,
+    // The emulators hold shared state, so files run one after another.
     fileParallelism: false,
-    testTimeout: 20_000,
   },
 });

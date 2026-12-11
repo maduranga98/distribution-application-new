@@ -17,6 +17,7 @@ describe('parseCompanyDoc', () => {
   it('fills defaults for a bare company document', () => {
     const doc = parseCompanyDoc({ name: 'Acme' });
     expect(doc.name).toBe('Acme');
+    expect(doc.invoicePrefix).toBe('INV');
     expect(doc.settings).toEqual(SETTINGS_DEFAULTS);
   });
 
@@ -57,12 +58,12 @@ describe('every tab validates the stored defaults', () => {
 });
 
 describe('numberingSchema', () => {
-  const valid = { invoicePrefix: 'inv', orderPrefix: ' ord ', billPrefix: 'DB', grnPrefix: 'GRN' };
+  const valid = { orderPrefix: ' ord ', billPrefix: 'DB', grnPrefix: 'GRN' };
 
   it('trims and upper-cases prefixes', () => {
     const result = numberingSchema.parse(valid);
-    expect(result.invoicePrefix).toBe('INV');
     expect(result.orderPrefix).toBe('ORD');
+    expect(result.billPrefix).toBe('DB');
   });
 
   it('rejects bad characters, empty and over-long prefixes', () => {

@@ -1,44 +1,34 @@
 import { useMemo, type ReactNode } from 'react';
-import { signOut as firebaseSignOut } from 'firebase/auth';
-import { auth } from '../firebase';
-import { useAuthUser } from '../data/useAuthUser';
 import { useCompany } from '../data/useCompany';
+import { DASHBOARD_ROLES } from '../lib/permissions';
+import { useAuth } from './auth-context';
 import { SessionContext, type Session } from './session-context';
 
 function FirebaseSessionProvider({ children }: { children: ReactNode }) {
-  const authState = useAuthUser();
-  const signedIn = authState.status === 'signed-in' ? authState : null;
+  const { user, claims, loading, error, signOut } = useAuth();
+  const role = claims?.role ?? null;
+  const companyId = claims?.companyId ?? null;
   const hasAccess =
-    signedIn !== null &&
-    signedIn.companyId !== null &&
-    signedIn.role !== null &&
-    signedIn.role !== 'rep';
-  const companyState = useCompany(hasAccess ? signedIn.companyId : null);
+    user !== null && companyId !== null && role !== null && DASHBOARD_ROLES.includes(role);
+  const companyState = useCompany(hasAccess ? companyId : null);
 
   const session = useMemo<Session>(() => {
-    const signOut = () => firebaseSignOut(auth);
-    if (authState.status === 'loading') return { status: 'loading' };
-    if (authState.status === 'signed-out') return { status: 'signed-out' };
-    if (authState.status === 'error') return { status: 'error', message: authState.message };
-    if (!hasAccess || !authState.companyId || !authState.role) {
-      return { status: 'no-access', signOut };
-    }
+    if (loading) return { status: 'loading' };
+    if (error) return { status: 'error', message: error };
+    if (!user) return { status: 'signed-out' };
+    if (!hasAccess || !companyId || !role) return { status: 'no-access', signOut };
     if (companyState.status === 'loading') return { status: 'loading' };
     if (companyState.status === 'error') return { status: 'error', message: companyState.message };
     return {
       status: 'ready',
-      user: {
-        uid: authState.user.uid,
-        email: authState.user.email,
-        displayName: authState.user.displayName,
-      },
-      companyId: authState.companyId,
-      role: authState.role,
-      distributorId: authState.distributorId,
+      user,
+      companyId,
+      role,
+      distributorId: claims?.distributorId ?? null,
       company: companyState.company,
       signOut,
     };
-  }, [authState, hasAccess, companyState]);
+  }, [loading, error, user, hasAccess, companyId, role, claims, companyState, signOut]);
 
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 }
@@ -53,7 +43,7 @@ const DEMO_SESSION: Session = {
   signOut: () => Promise.resolve(),
 };
 
-/** Supplies the session. VITE_DEMO_SESSION=true skips sign-in (development only). */
+/** Supplies the dashboard session. VITE_DEMO_SESSION=true skips sign-in (development only). */
 export function SessionProvider({ children }: { children: ReactNode }) {
   if (import.meta.env.VITE_DEMO_SESSION === 'true') {
     return <SessionContext.Provider value={DEMO_SESSION}>{children}</SessionContext.Provider>;

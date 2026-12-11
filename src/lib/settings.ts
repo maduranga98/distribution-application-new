@@ -2,9 +2,9 @@
  * Company settings: types, defaults, per-tab Zod schemas, reading a company
  * document tolerantly, and building validated updates and audit diffs.
  *
- * Settings live in companies/{companyId}.settings. The company display name is
- * the one exception: it stays at companies/{companyId}.name because the session
- * reads it. Error messages in the schemas are message keys, translated at display.
+ * Settings live in companies/{companyId}.settings. The company display name
+ * stays at companies/{companyId}.name, and the invoice prefix (set by the
+ * platform) at companies/{companyId}.invoicePrefix; both are outside `settings`. Error messages in the schemas are message keys, translated at display.
  */
 
 import { z } from 'zod';
@@ -34,7 +34,6 @@ export type CompanySettings = {
   receiptFooter: string;
   invoiceFooter: string;
   // Numbering
-  invoicePrefix: string;
   orderPrefix: string;
   billPrefix: string;
   grnPrefix: string;
@@ -66,7 +65,6 @@ export const SETTINGS_DEFAULTS: CompanySettings = {
   logoPath: '',
   receiptFooter: '',
   invoiceFooter: '',
-  invoicePrefix: 'INV',
   orderPrefix: 'ORD',
   billPrefix: 'DB',
   grnPrefix: 'GRN',
@@ -137,13 +135,12 @@ export const companySchema = z.object({
 
 export const numberingSchema = z
   .object({
-    invoicePrefix: prefix,
     orderPrefix: prefix,
     billPrefix: prefix,
     grnPrefix: prefix,
   })
   .superRefine((value, context) => {
-    const fields = ['invoicePrefix', 'orderPrefix', 'billPrefix', 'grnPrefix'] as const;
+    const fields = ['orderPrefix', 'billPrefix', 'grnPrefix'] as const;
     for (const field of fields) {
       const duplicate = fields.some((other) => other !== field && value[other] === value[field]);
       if (duplicate) {
@@ -215,7 +212,12 @@ export const SECTION_SCHEMAS: { [S in SettingsSection]: z.ZodType<SectionValues[
 
 // ------------------------------------------------------------ reading data
 
-export type CompanyDoc = { name: string; settings: CompanySettings };
+export type CompanyDoc = {
+  name: string;
+  /** Set by the platform at company creation (top level); owners cannot change it. */
+  invoicePrefix: string;
+  settings: CompanySettings;
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -248,6 +250,8 @@ export function parseCompanyDoc(raw: unknown): CompanyDoc {
   const creditMode = source.creditLimitMode;
   return {
     name: typeof data.name === 'string' ? data.name : '',
+    invoicePrefix:
+      typeof data.invoicePrefix === 'string' && data.invoicePrefix ? data.invoicePrefix : 'INV',
     settings: {
       mode: isCompanyMode(mode) ? mode : SETTINGS_DEFAULTS.mode,
       legalName: pickString(source, 'legalName'),
@@ -259,7 +263,6 @@ export function parseCompanyDoc(raw: unknown): CompanyDoc {
       logoPath: pickString(source, 'logoPath'),
       receiptFooter: pickString(source, 'receiptFooter'),
       invoiceFooter: pickString(source, 'invoiceFooter'),
-      invoicePrefix: pickString(source, 'invoicePrefix') || SETTINGS_DEFAULTS.invoicePrefix,
       orderPrefix: pickString(source, 'orderPrefix') || SETTINGS_DEFAULTS.orderPrefix,
       billPrefix: pickString(source, 'billPrefix') || SETTINGS_DEFAULTS.billPrefix,
       grnPrefix: pickString(source, 'grnPrefix') || SETTINGS_DEFAULTS.grnPrefix,
@@ -298,7 +301,6 @@ export function sectionValues<S extends SettingsSection>(
       invoiceFooter: s.invoiceFooter,
     },
     numbering: {
-      invoicePrefix: s.invoicePrefix,
       orderPrefix: s.orderPrefix,
       billPrefix: s.billPrefix,
       grnPrefix: s.grnPrefix,
@@ -355,11 +357,11 @@ export function diffValues(
 
 export const NUMBER_PADDING = 6;
 
-/** The counter documents (companies/{id}/counters/{key}) behind each prefix. */
+/** The counter documents (companies/{id}/counters/{name}) behind each prefix. */
 export const COUNTER_KEYS = {
   invoicePrefix: 'invoice',
   orderPrefix: 'order',
-  billPrefix: 'companyBill',
+  billPrefix: 'bill',
   grnPrefix: 'grn',
 } as const;
 

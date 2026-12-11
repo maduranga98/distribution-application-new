@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { canAccess } from '../lib/access';
 import { t } from '../lib/i18n';
 import { Button } from '../ui/Button';
@@ -55,12 +55,7 @@ export function Layout() {
     case 'loading':
       return <StatusScreen loading={t('session.loading')} />;
     case 'signed-out':
-      return (
-        <StatusScreen
-          title={t('session.signedOut.title')}
-          description={t('session.signedOut.body')}
-        />
-      );
+      return <Navigate to="/login" replace />;
     case 'no-access':
       return (
         <StatusScreen

@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { collection, limit, onSnapshot, query } from 'firebase/firestore';
+import {
+  collection,
+  limit,
+  onSnapshot,
+  query,
+  where,
+  type QueryConstraint,
+} from 'firebase/firestore';
 import { db } from '../firebase';
 
 export type PresenceState =
@@ -20,22 +27,32 @@ export function useCollectionPresence(
   companyId: string | null,
   collectionName: string,
   ignoreId?: string,
+  /** Only count documents whose `field` equals `value`. */
+  match?: { field: string; value: string },
 ): PresenceState {
   const [stored, setStored] = useState<Stored | null>(null);
-  const key = companyId ? `${companyId}/${collectionName}/${ignoreId ?? ''}` : null;
+  const matchField = match?.field;
+  const matchValue = match?.value;
+  const key = companyId
+    ? `${companyId}/${collectionName}/${ignoreId ?? ''}/${matchField ?? ''}=${matchValue ?? ''}`
+    : null;
 
   useEffect(() => {
     if (!companyId || !key) return;
     const ref = collection(db, 'companies', companyId, collectionName);
+    const constraints: QueryConstraint[] =
+      matchField !== undefined && matchValue !== undefined
+        ? [where(matchField, '==', matchValue)]
+        : [];
     return onSnapshot(
-      query(ref, limit(ignoreId ? 2 : 1)),
+      query(ref, ...constraints, limit(ignoreId ? 2 : 1)),
       (snapshot) => {
         const present = snapshot.docs.some((item) => item.id !== ignoreId);
         setStored({ key, result: { status: 'ready', present } });
       },
       (error) => setStored({ key, result: { status: 'error', message: error.message } }),
     );
-  }, [companyId, collectionName, ignoreId, key]);
+  }, [companyId, collectionName, ignoreId, matchField, matchValue, key]);
 
   if (!key) return { status: 'idle' };
   if (stored?.key !== key) return { status: 'loading' };

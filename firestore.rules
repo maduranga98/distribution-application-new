@@ -1,27 +1,107 @@
 rules_version = '2';
 
-// Tenant-scoped rules. All data lives under companies/{companyId}/..., and
-// companyId and role come only from Firebase Auth custom claims.
-// Everything not matched below stays denied; each module adds its own rules.
+// Tenant isolation and role access. Identity comes only from Auth custom claims:
+//   companyId, role, distributorId, vehicleId
+// The role-to-action table in src/lib/permissions.ts is the source of truth; the
+// rule for each collection names the action it enforces. tests/rules keeps the
+// two in step.
+//
+// Clients write only master data and append-only facts. Derived values
+// (balances, stockBalances, dailyStats, counters) and the status of orders and
+// GRNs are written by Cloud Functions (Admin SDK), which bypass these rules.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isMember(companyId) {
-      return request.auth != null && request.auth.token.companyId == companyId;
+    // ---------------------------------------------------------------- helpers
+
+    function signedIn() {
+      return request.auth != null;
     }
 
-    function isCompanyStaff(companyId) {
-      return isMember(companyId) && request.auth.token.role in ['owner', 'manager'];
+    function hasClaim(name) {
+      return signedIn() && name in request.auth.token;
     }
 
-    // Settings the dashboard may edit. settings.mode (changed only by the
-    // setCompanyMode function) and settings.smsSenderId (set by support) are
-    // deliberately absent.
+    // The caller belongs to this company.
+    function sameCompany(companyId) {
+      return hasClaim('companyId') && request.auth.token.companyId == companyId;
+    }
+
+    function isRole(role) {
+      return hasClaim('role') && request.auth.token.role == role;
+    }
+
+    function isAnyRole(roles) {
+      return hasClaim('role') && request.auth.token.role in roles;
+    }
+
+    // The document is scoped to the caller's own distributor.
+    function sameDistributor(data) {
+      return hasClaim('distributorId')
+        && 'distributorId' in data
+        && data.distributorId == request.auth.token.distributorId;
+    }
+
+    // A rep touches only documents they created or are assigned to.
+    function repOwns(data) {
+      return isRole('rep') && 'repId' in data && data.repId == request.auth.uid;
+    }
+
+    function hasAnyKey(data, keys) {
+      return data.keys().hasAny(keys);
+    }
+
+    function changesAny(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(keys);
+    }
+
+    function isCreator() {
+      return request.resource.data.createdBy == request.auth.uid;
+    }
+
+    // Company staff see everything in the company.
+    function isStaff(companyId) {
+      return sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+    }
+
+    // Read scope shared by distributor-scoped documents.
+    function canReadScoped(companyId, data) {
+      return isStaff(companyId)
+        || (sameCompany(companyId) && isRole('distributor') && sameDistributor(data));
+    }
+
+    // Same, for facts a rep may see only when they are the rep on the document.
+    function canReadOwnScoped(companyId, data) {
+      return canReadScoped(companyId, data)
+        || (sameCompany(companyId) && sameDistributor(data) && repOwns(data));
+    }
+
+    // Create scope for facts: a distributor for its own distributor, or a rep as themselves.
+    function canCreateFact(companyId, data) {
+      return sameCompany(companyId) && isCreator() && (
+        (isRole('distributor') && sameDistributor(data))
+        || (sameDistributor(data) && repOwns(data))
+      );
+    }
+
+    // Initial workflow status for orders and GRNs. Later changes go through
+    // advanceOrder and approveGrn only.
+    function isInitialStatus(data) {
+      return data.status == 'pending';
+    }
+
+    // Fields clients may never change on an order or GRN after creation.
+    function workflowKeys() {
+      return ['status', 'statusHistory', 'number', 'distributorId', 'repId', 'createdBy', 'createdAt'];
+    }
+
+    // Settings the dashboard may edit. settings.mode and settings.smsSenderId are
+    // deliberately absent: the mode changes only through setCompanyMode.
     function editableSettingKeys() {
       return [
         'legalName', 'address', 'phone', 'email', 'vatRegNo', 'logoUrl', 'logoPath',
         'receiptFooter', 'invoiceFooter',
-        'invoicePrefix', 'orderPrefix', 'billPrefix', 'grnPrefix',
+        'orderPrefix', 'billPrefix', 'grnPrefix',
         'allowNegativeStock', 'lowStockThreshold',
         'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
         'allowFreeReturns', 'attendanceRequired',
@@ -29,51 +109,221 @@ service cloud.firestore {
       ];
     }
 
-    function validCompanyUpdate() {
-      let before = resource.data;
-      let after = request.resource.data;
-      return after.diff(before).affectedKeys().hasOnly(['name', 'settings'])
-        && after.name is string
-        && after.name.size() > 0
-        && after.name.size() <= 120
-        && after.settings.diff(before.get('settings', {})).affectedKeys().hasOnly(editableSettingKeys());
-    }
+    // ------------------------------------------------------------ company tree
 
     match /companies/{companyId} {
-      allow get: if isMember(companyId);
-      allow update: if isCompanyStaff(companyId) && validCompanyUpdate();
 
-      // Create-only history of who changed what.
+      // Company profile and settings. Owners and managers edit the name and the
+      // keys listed in editableSettingKeys(), never the mode, plan, invoice
+      // prefix, timezone or SMS sender ID (those are set by functions or support).
+      // Action: settings.update
+      allow read: if sameCompany(companyId);
+      allow create, delete: if false;
+      allow update: if isStaff(companyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'settings'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.settings.diff(resource.data.get('settings', {}))
+          .affectedKeys().hasOnly(editableSettingKeys());
+
+      // Create-only history of settings changes: who, what, old, new.
       match /auditLog/{entryId} {
-        allow read: if isCompanyStaff(companyId);
-        allow create: if isCompanyStaff(companyId)
+        allow read: if isStaff(companyId);
+        allow create: if isStaff(companyId)
           && request.resource.data.at == request.time
           && request.resource.data.who.uid == request.auth.uid
           && request.resource.data.who.role == request.auth.token.role
           && request.resource.data.what is string
           && request.resource.data.old is map
           && request.resource.data.new is map;
+        allow update, delete: if false;
       }
 
-      // Last issued document numbers; written only by the counter function.
-      match /counters/{counterId} {
-        allow read: if isCompanyStaff(companyId);
+      // Users are created and enabled or disabled by callable functions only.
+      // Action: user.read
+      match /users/{uid} {
+        allow read: if sameCompany(companyId) && (
+          request.auth.uid == uid
+          || isAnyRole(['owner', 'manager'])
+          || (isRole('distributor') && sameDistributor(resource.data))
+        );
+        allow write: if false;
       }
 
-      // Read access for the setup checklist and mode check. The owning modules
-      // add their own write rules.
-      match /distributors/{distributorId} {
-        allow read: if isCompanyStaff(companyId);
+      // Master data: read by every role in the company, written by owner and manager.
+      // Never deleted (use active = false).
+      // Actions: masterData.read, masterData.write
+      match /products/{id} {
+        allow read: if sameCompany(companyId);
+        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow delete: if false;
       }
-      match /products/{productId} {
-        allow read: if isCompanyStaff(companyId);
+
+      match /stores/{id} {
+        allow read: if sameCompany(companyId);
+        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow delete: if false;
       }
-      match /stores/{storeId} {
-        allow read: if isCompanyStaff(companyId);
+
+      // Distributors and vehicles: staff and store see all; a distributor or
+      // rep sees only their own distributor's records.
+      match /distributors/{id} {
+        allow read: if sameCompany(companyId) && (
+          isAnyRole(['owner', 'manager', 'store'])
+          || (hasClaim('distributorId') && request.auth.token.distributorId == id)
+        );
+        allow create: if sameCompany(companyId)
+          && isAnyRole(['owner', 'manager'])
+          && !hasAnyKey(request.resource.data, ['balance']);
+        allow update: if sameCompany(companyId)
+          && isAnyRole(['owner', 'manager'])
+          && !changesAny(['balance']);
+        allow delete: if false;
       }
-      match /reps/{repId} {
-        allow read: if isCompanyStaff(companyId);
+
+      match /vehicles/{id} {
+        allow read: if canReadScoped(companyId, resource.data)
+          || (sameCompany(companyId) && isRole('store'))
+          || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
+        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow delete: if false;
       }
+
+      // Customers belong to a distributor. The balance is derived (functions only).
+      // Actions: customer.read, customer.write
+      match /customers/{id} {
+        allow read: if canReadScoped(companyId, resource.data)
+          || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
+        allow create: if sameCompany(companyId)
+          && !hasAnyKey(request.resource.data, ['balance'])
+          && (
+            isAnyRole(['owner', 'manager'])
+            || (isRole('distributor') && sameDistributor(request.resource.data))
+          );
+        allow update: if sameCompany(companyId)
+          && !changesAny(['balance', 'distributorId'])
+          && (
+            isAnyRole(['owner', 'manager'])
+            || (isRole('distributor') && sameDistributor(resource.data))
+          );
+        allow delete: if false;
+      }
+
+      // Orders: created as 'pending'; status moves only through advanceOrder.
+      // While pending, owner, manager and the owning distributor may edit
+      // lines and notes. Reps create only.
+      // Actions: order.read, order.create
+      match /orders/{id} {
+        allow read: if canReadOwnScoped(companyId, resource.data)
+          || (sameCompany(companyId) && isRole('store'));
+        allow create: if sameCompany(companyId)
+          && isInitialStatus(request.resource.data)
+          && isCreator()
+          && (
+            isAnyRole(['owner', 'manager'])
+            || (isRole('distributor') && sameDistributor(request.resource.data))
+            || (sameDistributor(request.resource.data) && repOwns(request.resource.data))
+          );
+        allow update: if sameCompany(companyId)
+          && resource.data.status == 'pending'
+          && !changesAny(workflowKeys())
+          && (
+            isAnyRole(['owner', 'manager'])
+            || (isRole('distributor') && sameDistributor(resource.data))
+          );
+        allow delete: if false;
+      }
+
+      // GRNs: created as 'pending'; approval goes through approveGrn.
+      // Actions: grn.read, grn.create
+      match /grns/{id} {
+        allow read: if canReadScoped(companyId, resource.data)
+          || (sameCompany(companyId) && isRole('store'));
+        allow create: if sameCompany(companyId)
+          && isInitialStatus(request.resource.data)
+          && isCreator()
+          && (
+            isAnyRole(['owner', 'manager', 'store'])
+            || (isRole('distributor') && sameDistributor(request.resource.data))
+          );
+        allow update: if sameCompany(companyId)
+          && resource.data.status == 'pending'
+          && !changesAny(workflowKeys())
+          && (
+            isAnyRole(['owner', 'manager', 'store'])
+            || (isRole('distributor') && sameDistributor(resource.data))
+          );
+        allow delete: if false;
+      }
+
+      // Append-only facts: created by a distributor or a rep for their own
+      // distributor, never edited or deleted by any client.
+      // Actions: invoice.read, invoice.create
+      match /invoices/{id} {
+        allow read: if canReadOwnScoped(companyId, resource.data);
+        allow create: if canCreateFact(companyId, request.resource.data);
+        allow update, delete: if false;
+      }
+
+      // Actions: payment.read, payment.create
+      match /payments/{id} {
+        allow read: if canReadOwnScoped(companyId, resource.data);
+        allow create: if canCreateFact(companyId, request.resource.data)
+          || (isStaff(companyId) && isCreator());
+        allow update, delete: if false;
+      }
+
+      match /returns/{id} {
+        allow read: if canReadOwnScoped(companyId, resource.data);
+        allow create: if canCreateFact(companyId, request.resource.data);
+        allow update, delete: if false;
+      }
+
+      match /attendance/{id} {
+        allow read: if canReadOwnScoped(companyId, resource.data);
+        allow create: if canCreateFact(companyId, request.resource.data);
+        allow update, delete: if false;
+      }
+
+      // Company bills to distributors are written by functions.
+      // Action: bill.read
+      match /bills/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Derived data: read-only for clients.
+      // Action: stock.read
+      match /stockBalances/{id} {
+        allow read: if canReadScoped(companyId, resource.data)
+          || (sameCompany(companyId) && isRole('store'))
+          || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
+        allow write: if false;
+      }
+
+      // Action: report.read
+      match /dailyStats/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      match /distributorBalances/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Counters are written only by nextCounter in Cloud Functions. Staff may
+      // read them to show the next document number in settings.
+      match /counters/{name} {
+        allow read: if isStaff(companyId);
+        allow write: if false;
+      }
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
