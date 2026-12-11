@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { canCreateRole, canSetActive, resolveTargetScope, type Caller } from './policy';
+import {
+  canChangeRole,
+  canCreateRole,
+  canEditUser,
+  canManageScope,
+  canSetActive,
+  resolveTargetScope,
+  type Caller,
+} from './policy';
 
 const owner: Caller = { uid: 'o1', companyId: 'c1', role: 'owner', distributorId: null };
 const manager: Caller = { uid: 'm1', companyId: 'c1', role: 'manager', distributorId: null };
@@ -152,5 +160,46 @@ describe('resolveTargetScope', () => {
         vehicleId: 'v1',
       }),
     ).toThrow(/vehicle/);
+  });
+});
+
+describe('canChangeRole', () => {
+  const store = { uid: 's1', role: 'store' as const, distributorId: null };
+  const repUser = { uid: 'r1', role: 'rep' as const, distributorId: 'dist-a' };
+
+  it('lets owners and managers move users between non-rep roles', () => {
+    expect(canChangeRole(owner, store, 'manager')).toBe(true);
+    expect(canChangeRole(manager, store, 'distributor')).toBe(true);
+  });
+
+  it('keeps managers from making managers', () => {
+    expect(canChangeRole(manager, store, 'manager')).toBe(false);
+  });
+
+  it('never changes a role to or from rep', () => {
+    expect(canChangeRole(owner, store, 'rep')).toBe(false);
+    expect(canChangeRole(owner, repUser, 'store')).toBe(false);
+  });
+
+  it('never lets a distributor change roles', () => {
+    expect(canChangeRole(distributor, repUser, 'store')).toBe(false);
+  });
+});
+
+describe('canManageScope and canEditUser', () => {
+  it('limits a distributor to its own records', () => {
+    expect(canManageScope(distributor, 'dist-a')).toBe(true);
+    expect(canManageScope(distributor, 'dist-b')).toBe(false);
+    expect(canManageScope(owner, 'dist-b')).toBe(true);
+    expect(canManageScope({ ...distributor, distributorId: null }, null)).toBe(false);
+  });
+
+  it('lets a distributor edit only reps of its own distributor', () => {
+    expect(canEditUser(distributor, { uid: 'r1', role: 'rep', distributorId: 'dist-a' })).toBe(
+      true,
+    );
+    expect(canEditUser(distributor, { uid: 'r2', role: 'rep', distributorId: 'dist-b' })).toBe(
+      false,
+    );
   });
 });

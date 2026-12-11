@@ -119,3 +119,36 @@ export function resolveTargetScope(input: TargetScopeInput): TargetScope {
 
   return { distributorId, vehicleId: role === 'rep' ? input.vehicleId : null };
 }
+
+/**
+ * Who may edit a user's profile or reset their password: the same people who
+ * may enable or disable them.
+ */
+export function canEditUser(caller: Caller, target: TargetUser): boolean {
+  return canSetActive(caller, target);
+}
+
+/**
+ * Who may change a user's role. Owners and managers only, between the roles
+ * they can create, and never to or from rep: a rep signs in with a rep code
+ * and everyone else with an email, so that is a new user, not a role change.
+ */
+export function canChangeRole(caller: Caller, target: TargetUser, newRole: CreatableRole): boolean {
+  if (!canEditUser(caller, target)) return false;
+  if (caller.role !== 'owner' && caller.role !== 'manager') return false;
+  if (target.role === 'rep' || newRole === 'rep') return false;
+  return canCreateRole(caller.role, newRole);
+}
+
+/**
+ * Whether the caller may manage records of this distributor (vehicles, invoice
+ * blocks, devices): owners and managers for any, a distributor for its own.
+ */
+export function canManageScope(caller: Caller, distributorId: string | null): boolean {
+  if (caller.role === 'owner' || caller.role === 'manager') return true;
+  return (
+    caller.role === 'distributor' &&
+    caller.distributorId !== null &&
+    caller.distributorId === distributorId
+  );
+}

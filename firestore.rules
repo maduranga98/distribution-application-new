@@ -240,12 +240,71 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Vehicles are also stock locations (locationType 'vehicle', locationId = the
+      // document id). Staff write any; a distributor writes its own. The assigned
+      // rep (repId) is kept by the assignVehicle function, never by a client.
+      // Actions: vehicle.write
       match /vehicles/{id} {
         allow read: if canReadScoped(companyId, resource.data)
           || (sameCompany(companyId) && isRole('store'))
           || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
-        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow create: if sameCompany(companyId)
+          && request.resource.data.locationType == 'vehicle'
+          && request.resource.data.locationId == id
+          && !hasAnyKey(request.resource.data, ['repId'])
+          && (
+            isAnyRole(['owner', 'manager'])
+            || (isRole('distributor') && sameDistributor(request.resource.data))
+          );
+        allow update: if sameCompany(companyId)
+          && !changesAny(['repId', 'locationId', 'locationType', 'distributorId'])
+          && (
+            isAnyRole(['owner', 'manager'])
+            || (isRole('distributor') && sameDistributor(resource.data))
+          );
         allow delete: if false;
+      }
+
+      // Routes: the customers a rep visits and on which days. Staff write any; a
+      // distributor writes its own; reps read their distributor's. Customers keep
+      // their place on a route in customers.routeOrder.
+      // Actions: route.write
+      match /routes/{id} {
+        allow read: if canReadScoped(companyId, resource.data)
+          || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
+        allow create: if sameCompany(companyId)
+          && request.resource.data.name is string
+          && request.resource.data.repIds is list
+          && (
+            isAnyRole(['owner', 'manager'])
+            || (isRole('distributor') && sameDistributor(request.resource.data))
+          );
+        allow update: if sameCompany(companyId)
+          && !changesAny(['distributorId'])
+          && (
+            isAnyRole(['owner', 'manager'])
+            || (isRole('distributor') && sameDistributor(resource.data))
+          );
+        allow delete: if false;
+      }
+
+      // Invoice number blocks per rep, written only by reserveInvoiceBlock,
+      // voidInvoiceBlock and revokeRepDevice. Staff and the owning distributor read.
+      // Actions: repBlock.read
+      match /repCounters/{repId} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+
+        match /blocks/{blockId} {
+          allow read: if canReadScoped(companyId, resource.data);
+          allow write: if false;
+        }
+
+        // Devices that reserved blocks, with last seen and revoked state.
+        match /devices/{deviceId} {
+          allow read: if canReadScoped(companyId, resource.data);
+          allow write: if false;
+        }
       }
 
       // Customers belong to a distributor. The balance is derived (functions only).
