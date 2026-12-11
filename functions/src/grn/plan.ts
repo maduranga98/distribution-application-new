@@ -212,7 +212,10 @@ export type ReceiptCheck =
  * (goods cannot appear from nowhere); every shortage needs a reason and a
  * choice of return to store or write off.
  */
-export function checkReceipt(items: readonly GrnItem[], lines: readonly ReceiptLine[]): ReceiptCheck {
+export function checkReceipt(
+  items: readonly GrnItem[],
+  lines: readonly ReceiptLine[],
+): ReceiptCheck {
   const problems: ReceiptProblem[] = [];
   const byProduct = new Map(items.map((item) => [item.productId, item]));
   const counted = new Map<string, ReceiptLine>();

@@ -26,9 +26,7 @@ export function TeamPage() {
   const tab: TabValue = isTab(requested) ? requested : 'users';
 
   if (data.scope === null) {
-    return (
-      <EmptyState title={t('team.noScope.title')} description={t('team.noScope.body')} />
-    );
+    return <EmptyState title={t('team.noScope.title')} description={t('team.noScope.body')} />;
   }
 
   const items: TabItem[] = [

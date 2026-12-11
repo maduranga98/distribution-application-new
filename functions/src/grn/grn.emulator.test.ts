@@ -30,7 +30,12 @@ type Options = {
   distributorId?: string;
 };
 
-function caller(companyId: string, role: Caller['role'], uid: string, distributorId: string | null): Caller {
+function caller(
+  companyId: string,
+  role: Caller['role'],
+  uid: string,
+  distributorId: string | null,
+): Caller {
   return { uid, companyId, role, distributorId };
 }
 
@@ -59,7 +64,10 @@ async function world(options: Options = {}): Promise<World> {
   }
   const stock = options.stock ?? { p1: 100, p2: 50 };
   for (const productId of ['p1', 'p2']) {
-    await company.collection('products').doc(productId).set({ name: `Product ${productId}`, active: true });
+    await company
+      .collection('products')
+      .doc(productId)
+      .set({ name: `Product ${productId}`, active: true });
   }
   for (const [productId, qty] of Object.entries(stock)) {
     await company.collection('stockBalances').doc(`store_s1_${productId}`).set({
@@ -72,28 +80,31 @@ async function world(options: Options = {}): Promise<World> {
     });
   }
   const lines = options.lines ?? { p1: 30, p2: 10 };
-  await company.collection('grns').doc(grnId).set({
-    status: 'draft',
-    distributorId: options.distributorId ?? (mode === 'direct' ? 'self' : 'd1'),
-    fromStoreId: 's1',
-    notes: '',
-    vehicleNo: 'WP CAB-1234',
-    driverName: 'Nimal',
-    createdBy: 'owner-1',
-    createdAt: FieldValue.serverTimestamp(),
-    items: Object.entries(lines).map(([productId, qtySent]) => ({
-      productId,
-      code: productId.toUpperCase(),
-      name: `Product ${productId}`,
-      packSize: 12,
-      baseUnit: 'pcs',
-      qtySent,
-      qtyReceived: null,
-      unitPrice: 10_000,
-      shortageAction: null,
-      reason: '',
-    })),
-  });
+  await company
+    .collection('grns')
+    .doc(grnId)
+    .set({
+      status: 'draft',
+      distributorId: options.distributorId ?? (mode === 'direct' ? 'self' : 'd1'),
+      fromStoreId: 's1',
+      notes: '',
+      vehicleNo: 'WP CAB-1234',
+      driverName: 'Nimal',
+      createdBy: 'owner-1',
+      createdAt: FieldValue.serverTimestamp(),
+      items: Object.entries(lines).map(([productId, qtySent]) => ({
+        productId,
+        code: productId.toUpperCase(),
+        name: `Product ${productId}`,
+        packSize: 12,
+        baseUnit: 'pcs',
+        qtySent,
+        qtyReceived: null,
+        unitPrice: 10_000,
+        shortageAction: null,
+        reason: '',
+      })),
+    });
   return {
     companyId,
     grnId,
@@ -105,7 +116,9 @@ async function world(options: Options = {}): Promise<World> {
 }
 
 async function qty(w: World, location: string, productId = 'p1'): Promise<number | null> {
-  const snap = await db.doc(`companies/${w.companyId}/stockBalances/${location}_${productId}`).get();
+  const snap = await db
+    .doc(`companies/${w.companyId}/stockBalances/${location}_${productId}`)
+    .get();
   return snap.exists ? (snap.get('qty') as number) : null;
 }
 
@@ -139,7 +152,12 @@ describe('sendGrn', () => {
   it('numbers the GRN, moves stock from the store to transit and posts grn_out', async () => {
     const w = await world();
     const result = await runSendGrn(w.owner, ref(w), db);
-    expect(result).toEqual({ grnId: w.grnId, grnNo: 'GRN-000001', status: 'sent', alreadyDone: false });
+    expect(result).toEqual({
+      grnId: w.grnId,
+      grnNo: 'GRN-000001',
+      status: 'sent',
+      alreadyDone: false,
+    });
 
     expect(await qty(w, 'store_s1', 'p1')).toBe(70);
     expect(await qty(w, 'store_s1', 'p2')).toBe(40);
@@ -313,7 +331,9 @@ describe('approveGrn', () => {
       w.dist1,
       {
         grnId: w.grnId,
-        lines: [{ productId: 'p1', qtyReceived: 25, reason: 'Lost on road', shortageAction: 'writeOff' }],
+        lines: [
+          { productId: 'p1', qtyReceived: 25, reason: 'Lost on road', shortageAction: 'writeOff' },
+        ],
       },
       db,
     );
@@ -421,10 +441,19 @@ describe('rejectGrn', () => {
   it('needs a reason, an owning distributor and a sent GRN; and repeating it is a no-op', async () => {
     const w = await world();
     await rejectsWith(runRejectGrn(w.dist1, ref(w), db), 'invalid-argument');
-    await rejectsWith(runRejectGrn(w.dist1, { grnId: w.grnId, reason: 'x' }, db), 'failed-precondition');
+    await rejectsWith(
+      runRejectGrn(w.dist1, { grnId: w.grnId, reason: 'x' }, db),
+      'failed-precondition',
+    );
     await runSendGrn(w.owner, ref(w), db);
-    await rejectsWith(runRejectGrn(w.dist2, { grnId: w.grnId, reason: 'x' }, db), 'permission-denied');
-    await rejectsWith(runRejectGrn(w.owner, { grnId: w.grnId, reason: 'x' }, db), 'permission-denied');
+    await rejectsWith(
+      runRejectGrn(w.dist2, { grnId: w.grnId, reason: 'x' }, db),
+      'permission-denied',
+    );
+    await rejectsWith(
+      runRejectGrn(w.owner, { grnId: w.grnId, reason: 'x' }, db),
+      'permission-denied',
+    );
     await runRejectGrn(w.dist1, { grnId: w.grnId, reason: 'x' }, db);
     const again = await runRejectGrn(w.dist1, { grnId: w.grnId, reason: 'x' }, db);
     expect(again.alreadyDone).toBe(true);
@@ -435,7 +464,10 @@ describe('rejectGrn', () => {
     const w = await world();
     await runSendGrn(w.owner, ref(w), db);
     await runApproveGrn(w.dist1, ref(w), db);
-    await rejectsWith(runRejectGrn(w.dist1, { grnId: w.grnId, reason: 'x' }, db), 'failed-precondition');
+    await rejectsWith(
+      runRejectGrn(w.dist1, { grnId: w.grnId, reason: 'x' }, db),
+      'failed-precondition',
+    );
   });
 });
 
@@ -490,8 +522,7 @@ describe('cancelGrn', () => {
     const status = (await grn(w)).status;
     expect(['approved', 'cancelled']).toContain(status);
     expect(await qty(w, `transit_${w.grnId}`, 'p1')).toBe(0);
-    const total =
-      (await qty(w, 'store_s1', 'p1'))! + ((await qty(w, 'dist_d1', 'p1')) ?? 0);
+    const total = (await qty(w, 'store_s1', 'p1'))! + ((await qty(w, 'dist_d1', 'p1')) ?? 0);
     expect(total).toBe(100);
   });
 });
@@ -504,7 +535,11 @@ describe('direct mode', () => {
     expect(await qty(w, 'store_s1', 'p1')).toBe(70);
     expect(await qty(w, `transit_${w.grnId}`, 'p1')).toBe(0);
     expect(await qty(w, 'dist_self', 'p1')).toBe(30);
-    expect(await grn(w)).toMatchObject({ status: 'approved', approvedBy: 'system', autoApproved: true });
+    expect(await grn(w)).toMatchObject({
+      status: 'approved',
+      approvedBy: 'system',
+      autoApproved: true,
+    });
   });
 
   it('only accepts the self distributor', async () => {

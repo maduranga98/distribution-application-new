@@ -40,12 +40,12 @@ async function seed(): Promise<void> {
     await db.doc(`${B}/customers/cb1`).set({ distributorId: 'd1', name: 'Other tenant shop' });
     await db.doc(`${B}/products/pb1`).set({ name: 'Other tenant product' });
 
-    const order = { status: 'pending', createdBy: 'rep1' };
+    const order = { status: 'placed', createdBy: 'rep1' };
     await db.doc(`${A}/orders/o1`).set({ ...order, distributorId: 'd1', repId: 'rep1' });
     await db.doc(`${A}/orders/o2`).set({ ...order, distributorId: 'd2', repId: 'rep9' });
     await db.doc(`${A}/orders/o-approved`).set({
       ...order,
-      status: 'approved',
+      status: 'accepted',
       distributorId: 'd1',
       repId: 'rep1',
     });
@@ -241,25 +241,25 @@ describe('derived values and workflow status are server-only', () => {
     );
   });
 
-  it('creates orders only as pending', async () => {
-    const rep = as(env, 'repA1').firestore();
-    const order = { distributorId: 'd1', repId: 'rep1', createdBy: 'rep1' };
-    await assertSucceeds(rep.doc(`${A}/orders/new`).set({ ...order, status: 'pending' }));
-    await assertFails(rep.doc(`${A}/orders/n2`).set({ ...order, status: 'approved' }));
-    await assertFails(rep.doc(`${A}/orders/n3`).set(order));
+  it('never lets a client create an order', async () => {
+    const order = { distributorId: 'd1', repId: 'rep1', createdBy: 'rep1', status: 'placed' };
+    for (const key of ['repA1', 'distributorA1', 'managerA', 'ownerA'] as const) {
+      const db = as(env, key).firestore();
+      await assertFails(
+        db.doc(`${A}/orders/new-${key}`).set({ ...order, createdBy: USERS[key].uid }),
+      );
+    }
   });
 
-  it('blocks client changes to order status', async () => {
+  it('never lets a client change an order', async () => {
     const owner = as(env, 'ownerA').firestore();
-    await assertFails(owner.doc(`${A}/orders/o1`).update({ status: 'approved' }));
-    await assertFails(owner.doc(`${A}/orders/o1`).update({ number: 'ORD-000001' }));
-    await assertSucceeds(owner.doc(`${A}/orders/o1`).update({ note: 'edited while pending' }));
-  });
-
-  it('freezes an order once it has left pending', async () => {
+    await assertFails(owner.doc(`${A}/orders/o1`).update({ status: 'accepted' }));
+    await assertFails(owner.doc(`${A}/orders/o1`).update({ orderNo: 'ORD-000001' }));
+    await assertFails(owner.doc(`${A}/orders/o1`).update({ notes: 'edited' }));
     await assertFails(
-      as(env, 'ownerA').firestore().doc(`${A}/orders/o-approved`).update({ note: 'late edit' }),
+      as(env, 'distributorA1').firestore().doc(`${A}/orders/o1`).update({ notes: 'x' }),
     );
+    await assertFails(owner.doc(`${A}/orders/o1`).delete());
   });
 
   it('blocks client writes to users', async () => {
@@ -293,10 +293,6 @@ const PROBES: Partial<Record<Action, Probe>> = {
   'customer.write': (db) =>
     db.doc(`${A}/customers/probe`).set({ distributorId: 'd1', name: 'probe' }),
   'order.read': (db) => db.doc(`${A}/orders/o1`).get(),
-  'order.create': (db, uid) =>
-    db
-      .doc(`${A}/orders/probe`)
-      .set({ distributorId: 'd1', repId: 'rep1', status: 'pending', createdBy: uid }),
   'grn.read': (db) => db.doc(`${A}/grns/g1`).get(),
   'grn.create': (db, uid) =>
     db.doc(`${A}/grns/probe`).set({
@@ -346,6 +342,7 @@ const PROBES: Partial<Record<Action, Probe>> = {
 /** Enforced by callable functions or the UI, covered by the function tests. */
 const NOT_IN_RULES: readonly Action[] = [
   'dashboard.open',
+  'order.create',
   'order.advance',
   'grn.send',
   'grn.approve',

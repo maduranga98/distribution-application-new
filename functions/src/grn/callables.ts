@@ -1,6 +1,12 @@
 import { onCall } from 'firebase-functions/v2/https';
 import { readCaller } from '../auth/caller';
-import { runApproveGrn, runCancelGrn, runRejectGrn, runSendGrn, type GrnActionResult } from './handlers';
+import {
+  runApproveGrn,
+  runCancelGrn,
+  runRejectGrn,
+  runSendGrn,
+  type GrnActionResult,
+} from './handlers';
 
 /**
  * The GRN callables. The company, role and distributor come from the caller's

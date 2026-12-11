@@ -76,7 +76,9 @@ export async function notifyGrnSent(
       companySnap.get('settings.smsGrnSent') === true;
     if (!enabled) return 'disabled';
 
-    const distributor = await db.doc(`companies/${companyId}/distributors/${grn.distributorId}`).get();
+    const distributor = await db
+      .doc(`companies/${companyId}/distributors/${grn.distributorId}`)
+      .get();
     const to = textOf(distributor.get('smsNumber')) || textOf(distributor.get('phone'));
     if (to === '') return 'no_number';
 

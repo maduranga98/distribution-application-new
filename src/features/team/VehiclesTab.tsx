@@ -47,7 +47,9 @@ export function VehiclesTab({ data }: Props) {
         id: 'distributor',
         header: t('team.vehicles.col.distributor'),
         accessorFn: (row) =>
-          row.distributorId ? (data.distributors.names.get(row.distributorId) ?? row.distributorId) : '',
+          row.distributorId
+            ? (data.distributors.names.get(row.distributorId) ?? row.distributorId)
+            : '',
       },
       {
         id: 'rep',

@@ -14,7 +14,10 @@ import { GrnDetailPage } from '../features/grn/GrnDetailPage';
 import { GrnFormPage } from '../features/grn/GrnFormPage';
 import { GrnPage } from '../features/grn/GrnPage';
 import { ReceiveGrnPage } from '../features/grn/ReceiveGrnPage';
+import { OrderDetailPage } from '../features/orders/OrderDetailPage';
+import { OrderFormPage } from '../features/orders/OrderFormPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
+import { PickListPage } from '../features/orders/PickListPage';
 import { OverviewPage } from '../features/overview/OverviewPage';
 import { PaymentsPage } from '../features/payments/PaymentsPage';
 import { PriceListDetailPage } from '../features/products/PriceListDetailPage';
@@ -58,6 +61,9 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <OverviewPage /> },
               { path: 'orders', element: <OrdersPage /> },
+              { path: 'orders/new', element: <OrderFormPage /> },
+              { path: 'orders/:id', element: <OrderDetailPage /> },
+              { path: 'orders/:id/pick', element: <PickListPage /> },
               { path: 'grn', element: <GrnPage /> },
               { path: 'grn/new', element: <GrnFormPage /> },
               { path: 'grn/:id', element: <GrnDetailPage /> },

@@ -29,7 +29,9 @@ export async function applyRepVehicle(
     const previousId: unknown = user.get('vehicleId');
     const previous = typeof previousId === 'string' && previousId ? previousId : null;
 
-    const nextRef = nextVehicleId ? db.doc(`companies/${companyId}/vehicles/${nextVehicleId}`) : null;
+    const nextRef = nextVehicleId
+      ? db.doc(`companies/${companyId}/vehicles/${nextVehicleId}`)
+      : null;
     const previousRef =
       previous && previous !== nextVehicleId
         ? db.doc(`companies/${companyId}/vehicles/${previous}`)

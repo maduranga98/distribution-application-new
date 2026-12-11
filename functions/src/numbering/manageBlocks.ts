@@ -8,7 +8,12 @@ import { canAdministerUsers, canManageScope } from '../auth/policy';
 import { parseInput } from '../auth/schemas';
 import { INVOICE_SEQUENCE_FIELD } from './blocks';
 
-const id = z.string().trim().min(1).max(128).regex(/^[^/]+$/);
+const id = z
+  .string()
+  .trim()
+  .min(1)
+  .max(128)
+  .regex(/^[^/]+$/);
 
 const voidSchema = z.object({ repId: id, blockId: id });
 const revokeSchema = z.object({ repId: id, deviceId: id, revoked: z.boolean().default(true) });
@@ -95,7 +100,9 @@ export const revokeRepDevice = onCall<unknown, Promise<RevokeDeviceResult>>(asyn
   const db = adminDb();
   await loadCompanyMode(db, caller);
 
-  const deviceRef = db.doc(`companies/${caller.companyId}/repCounters/${repId}/devices/${deviceId}`);
+  const deviceRef = db.doc(
+    `companies/${caller.companyId}/repCounters/${repId}/devices/${deviceId}`,
+  );
   await db.runTransaction(async (tx) => {
     const device = await tx.get(deviceRef);
     if (!device.exists) throw new HttpsError('not-found', 'Device not found.');

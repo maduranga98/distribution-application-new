@@ -46,7 +46,7 @@ export function parseOrder(id: string, raw: unknown): OrderRow {
   const data = isRecord(raw) ? raw : {};
   return {
     id,
-    number: readText(data, 'number') || id,
+    number: readText(data, 'orderNo') || readText(data, 'number') || id,
     status: readText(data, 'status'),
     total: readInt(data, 'total'),
     createdAt: readDate(data, 'createdAt'),
@@ -57,7 +57,7 @@ export function parseBill(id: string, raw: unknown): BillRow {
   const data = isRecord(raw) ? raw : {};
   return {
     id,
-    number: readText(data, 'number') || id,
+    number: readText(data, 'billNo') || readText(data, 'number') || id,
     status: readText(data, 'status'),
     total: readInt(data, 'total'),
     dueDate: readText(data, 'dueDate'),

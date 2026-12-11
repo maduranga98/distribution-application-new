@@ -53,8 +53,14 @@ describe('planSend', () => {
   it('only produces movements the stock function accepts', () => {
     const everything = [
       ...planSend(grn([item('p1', 10)]), 'u'),
-      ...planReceipt(grn([item('p1', 10, { qtyReceived: 6, shortageAction: 'return', reason: 'x' })]), 'u'),
-      ...planReceipt(grn([item('p1', 10, { qtyReceived: 6, shortageAction: 'writeOff', reason: 'x' })]), 'u'),
+      ...planReceipt(
+        grn([item('p1', 10, { qtyReceived: 6, shortageAction: 'return', reason: 'x' })]),
+        'u',
+      ),
+      ...planReceipt(
+        grn([item('p1', 10, { qtyReceived: 6, shortageAction: 'writeOff', reason: 'x' })]),
+        'u',
+      ),
       ...planReturnAll(grn([item('p1', 10)]), 'reject', 'u', 'no'),
       ...planReturnAll(grn([item('p1', 10)]), 'cancel', 'u', ''),
     ];
@@ -64,9 +70,13 @@ describe('planSend', () => {
 
 describe('planReceipt', () => {
   it('posts grn_in for what arrived and returns a shortage to the store', () => {
-    const items = [item('p1', 10, { qtyReceived: 7, shortageAction: 'return', reason: 'Torn box' })];
+    const items = [
+      item('p1', 10, { qtyReceived: 7, shortageAction: 'return', reason: 'Torn box' }),
+    ];
     const plan = planReceipt(grn(items), 'u2');
-    expect(plan.map((m) => [m.id, m.data.type, m.data.qty, m.data.fromLocation, m.data.toLocation])).toEqual([
+    expect(
+      plan.map((m) => [m.id, m.data.type, m.data.qty, m.data.fromLocation, m.data.toLocation]),
+    ).toEqual([
       ['grn_g1_in_0', 'grn_in', 7, 'transit_g1', 'dist_d1'],
       ['grn_g1_sh_0', 'return', 3, 'transit_g1', 'store_s1'],
     ]);

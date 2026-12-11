@@ -11,7 +11,10 @@ let rep: BlockRequester;
 
 const device = (name: string) => `device-${name}-12345678`;
 
-async function seedRep(repId: string, fields: Record<string, unknown> = {}): Promise<BlockRequester> {
+async function seedRep(
+  repId: string,
+  fields: Record<string, unknown> = {},
+): Promise<BlockRequester> {
   await db.doc(`companies/${companyId}/users/${repId}`).set({
     role: 'rep',
     active: true,
@@ -85,7 +88,9 @@ describe('reserveBlock (Firestore emulator)', () => {
     expect(counter.get('blockCount')).toBe(24);
     expect(await storedBlocks('rep-1')).toHaveLength(24);
 
-    const deviceDocs = await db.collection(`companies/${companyId}/repCounters/rep-1/devices`).get();
+    const deviceDocs = await db
+      .collection(`companies/${companyId}/repCounters/rep-1/devices`)
+      .get();
     expect(deviceDocs.size).toBe(4);
     for (const doc of deviceDocs.docs) expect(doc.get('blockCount')).toBe(6);
   });
@@ -103,9 +108,9 @@ describe('reserveBlock (Firestore emulator)', () => {
   it('rejects an inactive rep, a missing rep and a user who is not a rep', async () => {
     const inactive = await seedRep('rep-off', { active: false });
     expect(await code(reserveBlock(db, inactive, device('a')))).toBe('permission-denied');
-    expect(
-      await code(reserveBlock(db, { ...rep, repId: 'nobody' }, device('a'))),
-    ).toBe('permission-denied');
+    expect(await code(reserveBlock(db, { ...rep, repId: 'nobody' }, device('a')))).toBe(
+      'permission-denied',
+    );
     const manager = await seedRep('mgr', { role: 'manager' });
     expect(await code(reserveBlock(db, manager, device('a')))).toBe('permission-denied');
     expect(await storedBlocks('rep-off')).toHaveLength(0);

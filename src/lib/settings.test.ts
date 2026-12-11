@@ -121,6 +121,7 @@ describe('messagingSchema', () => {
     const result = messagingSchema.safeParse({
       smsEnabled: false,
       smsGrnSent: false,
+      orderEmailEnabled: false,
       smsTemplate: 'Hi {name}',
     });
     expect(result.success).toBe(false);
@@ -128,10 +129,20 @@ describe('messagingSchema', () => {
 
   it('needs a template only when SMS is on', () => {
     expect(
-      messagingSchema.safeParse({ smsEnabled: false, smsGrnSent: false, smsTemplate: '' }).success,
+      messagingSchema.safeParse({
+        smsEnabled: false,
+        smsGrnSent: false,
+        orderEmailEnabled: false,
+        smsTemplate: '',
+      }).success,
     ).toBe(true);
     expect(
-      messagingSchema.safeParse({ smsEnabled: true, smsGrnSent: false, smsTemplate: '  ' }).success,
+      messagingSchema.safeParse({
+        smsEnabled: true,
+        smsGrnSent: false,
+        orderEmailEnabled: false,
+        smsTemplate: '  ',
+      }).success,
     ).toBe(false);
   });
 });

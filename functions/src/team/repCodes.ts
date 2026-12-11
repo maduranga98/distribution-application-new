@@ -69,11 +69,7 @@ export async function isRepCodeLocked(
   repId: string,
 ): Promise<boolean> {
   const [invoices, counter] = await Promise.all([
-    db
-      .collection(`companies/${companyId}/invoices`)
-      .where('repId', '==', repId)
-      .limit(1)
-      .get(),
+    db.collection(`companies/${companyId}/invoices`).where('repId', '==', repId).limit(1).get(),
     db.doc(`companies/${companyId}/repCounters/${repId}`).get(),
   ]);
   const blocks: unknown = counter.get('blockCount');

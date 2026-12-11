@@ -79,7 +79,9 @@ export function UsersTab({ data }: Props) {
         id: 'distributor',
         header: t('team.users.col.distributor'),
         accessorFn: (row) =>
-          row.distributorId ? (data.distributors.names.get(row.distributorId) ?? row.distributorId) : '',
+          row.distributorId
+            ? (data.distributors.names.get(row.distributorId) ?? row.distributorId)
+            : '',
         cell: ({ getValue }) => getValue<string>() || '—',
       },
       {
@@ -102,7 +104,10 @@ export function UsersTab({ data }: Props) {
           const at = signIns.signIns.get(row.original.uid);
           return at ? formatDateTime(at) : t('team.users.never');
         },
-        meta: { exportValue: (row) => signIns.status === 'ready' ? (signIns.signIns.get(row.uid)?.toISOString() ?? '') : '' },
+        meta: {
+          exportValue: (row) =>
+            signIns.status === 'ready' ? (signIns.signIns.get(row.uid)?.toISOString() ?? '') : '',
+        },
       },
       {
         id: 'status',
