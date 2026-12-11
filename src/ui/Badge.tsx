@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-type Tone = 'neutral' | 'accent' | 'warning' | 'danger';
+type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 
 type BadgeProps = {
   tone?: Tone;
@@ -11,6 +11,7 @@ type BadgeProps = {
 const TONES: Record<Tone, string> = {
   neutral: 'bg-neutral-100 text-neutral-700',
   accent: 'bg-accent-100 text-accent-700',
+  success: 'bg-green-100 text-green-800',
   warning: 'bg-amber-100 text-amber-800',
   danger: 'bg-red-100 text-red-700',
 };

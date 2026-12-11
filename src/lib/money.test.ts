@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { add, formatLkr, multiplyQty, percentOf, toCents } from './money';
+import { add, centsToDecimal, formatLkr, percentOf, toCents, vat } from './money';
 
 describe('toCents', () => {
   it('parses whole and decimal amounts', () => {
@@ -58,9 +58,23 @@ describe('formatLkr', () => {
   it('rejects non-integer cents', () => {
     expect(() => formatLkr(10.5)).toThrow(RangeError);
   });
+});
+
+describe('centsToDecimal', () => {
+  it('returns a plain decimal string', () => {
+    expect(centsToDecimal(0)).toBe('0.00');
+    expect(centsToDecimal(123456)).toBe('1234.56');
+    expect(centsToDecimal(-5)).toBe('-0.05');
+  });
+
+  it('can group thousands', () => {
+    expect(centsToDecimal(123456789, true)).toBe('1,234,567.89');
+  });
 
   it('round-trips with toCents', () => {
-    expect(toCents(formatLkr(123456).replace('Rs. ', ''))).toBe(123456);
+    for (const cents of [0, 1, 99, 100, 123456, -250]) {
+      expect(toCents(centsToDecimal(cents))).toBe(cents);
+    }
   });
 });
 
@@ -76,56 +90,53 @@ describe('add', () => {
   });
 });
 
-describe('multiplyQty', () => {
-  it('multiplies by whole quantities exactly', () => {
-    expect(multiplyQty(1999, 3)).toBe(5997);
-    expect(multiplyQty(1999, 0)).toBe(0);
+describe('percentOf', () => {
+  it('computes basis points of an amount', () => {
+    expect(percentOf(10000, 1000)).toBe(1000); // 10%
+    expect(percentOf(10000, 0)).toBe(0);
+    expect(percentOf(10000, 10000)).toBe(10000);
+    expect(percentOf(10000, 750)).toBe(750); // 7.5%
   });
 
   it('rounds half up on cents', () => {
-    expect(multiplyQty(1999, 2.5)).toBe(4998); // 4997.5
-    expect(multiplyQty(1001, 0.5)).toBe(501); // 500.5
-    expect(multiplyQty(1000, 0.4)).toBe(400);
-    expect(multiplyQty(1, 0.499)).toBe(0);
-    expect(multiplyQty(1, 0.5)).toBe(1);
+    expect(percentOf(1005, 1000)).toBe(101); // 100.5
+    expect(percentOf(1004, 1000)).toBe(100); // 100.4
+    expect(percentOf(1006, 1000)).toBe(101); // 100.6
+    expect(percentOf(5, 1000)).toBe(1); // 0.5
+    expect(percentOf(4, 1000)).toBe(0); // 0.4
+    expect(percentOf(999, 1225)).toBe(122); // 122.3775
   });
 
   it('rounds negative amounts symmetrically', () => {
-    expect(multiplyQty(-1001, 0.5)).toBe(-501);
+    expect(percentOf(-1005, 1000)).toBe(-101);
   });
 
-  it('rejects quantities with more than 3 decimals', () => {
-    expect(() => multiplyQty(100, 1.0001)).toThrow(RangeError);
-    expect(() => multiplyQty(100, Number.NaN)).toThrow(RangeError);
+  it('rejects fractional basis points', () => {
+    expect(() => percentOf(100, 12.5)).toThrow(RangeError);
   });
 });
 
-describe('percentOf', () => {
-  it('computes whole percentages', () => {
-    expect(percentOf(10000, 10)).toBe(1000);
-    expect(percentOf(10000, 0)).toBe(0);
-    expect(percentOf(10000, 100)).toBe(10000);
+describe('vat', () => {
+  it('applies a whole-percent rate', () => {
+    expect(vat(10000, 18)).toBe(1800);
+    expect(vat(0, 18)).toBe(0);
+    expect(vat(10000, 0)).toBe(0);
   });
 
   it('rounds half up on cents', () => {
-    expect(percentOf(1005, 10)).toBe(101); // 100.5
-    expect(percentOf(1004, 10)).toBe(100); // 100.4
-    expect(percentOf(1006, 10)).toBe(101); // 100.6
-    expect(percentOf(5, 10)).toBe(1); // 0.5
-    expect(percentOf(4, 10)).toBe(0); // 0.4
+    expect(vat(2500, 18)).toBe(450); // 450.0
+    expect(vat(1003, 18)).toBe(181); // 180.54
+    expect(vat(1002, 18)).toBe(180); // 180.36
+    expect(vat(25, 18)).toBe(5); // 4.5
+    expect(vat(24, 18)).toBe(4); // 4.32
+    expect(vat(1, 50)).toBe(1); // 0.5
   });
 
-  it('supports fractional percentages', () => {
-    expect(percentOf(10000, 7.5)).toBe(750);
-    expect(percentOf(999, 12.25)).toBe(122); // 122.3775
-    expect(percentOf(1000, 0.05)).toBe(1); // 0.5
+  it('rounds negative subtotals symmetrically', () => {
+    expect(vat(-25, 18)).toBe(-5);
   });
 
-  it('rounds negative amounts symmetrically', () => {
-    expect(percentOf(-1005, 10)).toBe(-101);
-  });
-
-  it('rejects percentages with more than 2 decimals', () => {
-    expect(() => percentOf(100, 1.005)).toThrow(RangeError);
+  it('rejects fractional rates', () => {
+    expect(() => vat(1000, 17.5)).toThrow(RangeError);
   });
 });

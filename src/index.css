@@ -20,9 +20,7 @@
   }
 
   body {
-    @apply bg-white text-neutral-900 antialiased;
-    -webkit-tap-highlight-color: transparent;
-    overscroll-behavior-y: none;
+    @apply bg-neutral-50 text-neutral-900 antialiased;
   }
 
   :focus-visible {

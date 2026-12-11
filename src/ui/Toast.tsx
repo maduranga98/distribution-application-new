@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../lib/i18n';
-import { ToastContext, type ToastApi, type ToastOptions } from './toast-context';
+import { IconButton } from './IconButton';
+import { CloseIcon } from './icons';
+import { ToastContext, type ToastApi, type ToastOptions, type ToastTone } from './toast-context';
 
 type ToastItem = { id: number; message: string; options: ToastOptions };
 
 const DEFAULT_DURATION_MS = 4000;
+
+const TONE_BAR: Record<ToastTone, string> = {
+  neutral: 'bg-neutral-400',
+  success: 'bg-green-500',
+  error: 'bg-red-500',
+};
 
 function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) => void }) {
   const { id, message, options } = item;
@@ -17,28 +25,15 @@ function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
   }, [id, duration, onDismiss]);
 
   return (
-    <div className="pointer-events-auto flex items-center gap-1 rounded-xl bg-neutral-900 py-1 pl-4 pr-1 text-sm text-white shadow-lg">
-      <span className="flex-1 py-2">{message}</span>
-      {options.action && (
-        <button
-          type="button"
-          onClick={() => {
-            options.action?.onClick();
-            onDismiss(id);
-          }}
-          className="min-h-11 rounded-lg px-3 font-semibold text-accent-100 hover:bg-white/10"
-        >
-          {options.action.label}
-        </button>
-      )}
-      <button
-        type="button"
+    <div className="pointer-events-auto flex items-stretch overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-lg">
+      <span className={`w-1 ${TONE_BAR[options.tone ?? 'neutral']}`} aria-hidden="true" />
+      <p className="flex-1 px-3 py-3 text-sm text-neutral-900">{message}</p>
+      <IconButton
+        label={t('common.dismiss')}
+        icon={<CloseIcon className="size-4" />}
         onClick={() => onDismiss(id)}
-        aria-label={t('common.dismiss')}
-        className="min-h-11 min-w-11 rounded-lg text-lg leading-none text-neutral-300 hover:bg-white/10"
-      >
-        ×
-      </button>
+        className="m-1"
+      />
     </div>
   );
 }
@@ -65,7 +60,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex w-full max-w-md flex-col gap-2 px-3"
+        className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
       >
         {items.map((item) => (
           <ToastView key={item.id} item={item} onDismiss={dismiss} />

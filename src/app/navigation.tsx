@@ -1,46 +1,184 @@
-import type { ComponentType, SVGProps } from 'react';
+import type { ComponentType } from 'react';
+import { canAccess, type Access, type CompanyMode, type Role } from '../lib/access';
 import type { MessageKey } from '../lib/i18n';
-import { BillsIcon, CustomersIcon, HomeIcon, MoreIcon } from '../ui/icons';
+import {
+  BalancesIcon,
+  BillsIcon,
+  CustomersIcon,
+  DistributorsIcon,
+  GrnIcon,
+  OrdersIcon,
+  OverviewIcon,
+  PaymentsIcon,
+  ProductsIcon,
+  RepsIcon,
+  ReportsIcon,
+  SettingsIcon,
+  StoresIcon,
+  type IconProps,
+} from '../ui/icons';
 
-export type ModuleLink = { to: string; labelKey: MessageKey };
-
-/** Modules reachable from the More tab and the top-bar menu. */
-export const MODULE_LINKS: readonly ModuleLink[] = [
-  { to: '/payments', labelKey: 'nav.payments' },
-  { to: '/attendance', labelKey: 'nav.attendance' },
-  { to: '/stock', labelKey: 'nav.stock' },
-  { to: '/closing', labelKey: 'nav.closing' },
-];
-
-export type Tab = {
+export type NavItem = Access & {
   to: string;
-  labelKey: MessageKey;
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
-  isActive: (pathname: string) => boolean;
+  titleKey: MessageKey;
+  icon: ComponentType<IconProps>;
 };
 
-const startsWithPath = (pathname: string, base: string) =>
-  pathname === base || pathname.startsWith(`${base}/`);
+export type NavGroup = {
+  /** Groups without a label are rendered as a single stand-alone item. */
+  labelKey?: MessageKey;
+  items: readonly NavItem[];
+};
 
-export const TABS: readonly Tab[] = [
-  { to: '/', labelKey: 'nav.home', icon: HomeIcon, isActive: (p) => p === '/' },
+const ALL_MODES = ['principal', 'direct'] as const;
+// Principal-only: in direct mode (a single distributor) orders, company bills and
+// the distributors list do not exist.
+const PRINCIPAL_ONLY = ['principal'] as const;
+
+const COMPANY_STAFF = ['owner', 'manager'] as const;
+
+/** The single source of truth for navigation, page titles and route access. */
+export const NAV_GROUPS: readonly NavGroup[] = [
   {
-    to: '/customers',
-    labelKey: 'nav.customers',
-    icon: CustomersIcon,
-    isActive: (p) => startsWithPath(p, '/customers'),
+    items: [
+      {
+        to: '/',
+        titleKey: 'nav.overview',
+        icon: OverviewIcon,
+        roles: ['owner', 'manager', 'store', 'distributor'],
+        modes: ALL_MODES,
+      },
+    ],
   },
   {
-    to: '/bills',
-    labelKey: 'nav.bills',
-    icon: BillsIcon,
-    isActive: (p) => startsWithPath(p, '/bills'),
+    labelKey: 'nav.group.operations',
+    items: [
+      {
+        to: '/orders',
+        titleKey: 'nav.orders',
+        icon: OrdersIcon,
+        roles: ['owner', 'manager', 'store', 'distributor'],
+        modes: PRINCIPAL_ONLY,
+      },
+      {
+        to: '/grn',
+        titleKey: 'nav.grn',
+        icon: GrnIcon,
+        roles: ['owner', 'manager', 'store', 'distributor'],
+        modes: ALL_MODES,
+      },
+      {
+        to: '/bills',
+        titleKey: 'nav.bills',
+        icon: BillsIcon,
+        roles: [...COMPANY_STAFF, 'distributor'],
+        modes: PRINCIPAL_ONLY,
+      },
+    ],
   },
   {
-    to: '/more',
-    labelKey: 'nav.more',
-    icon: MoreIcon,
-    isActive: (p) =>
-      startsWithPath(p, '/more') || MODULE_LINKS.some((link) => startsWithPath(p, link.to)),
+    labelKey: 'nav.group.masterData',
+    items: [
+      {
+        to: '/distributors',
+        titleKey: 'nav.distributors',
+        icon: DistributorsIcon,
+        roles: COMPANY_STAFF,
+        modes: PRINCIPAL_ONLY,
+      },
+      {
+        to: '/products',
+        titleKey: 'nav.products',
+        icon: ProductsIcon,
+        roles: [...COMPANY_STAFF, 'store'],
+        modes: ALL_MODES,
+      },
+      {
+        to: '/stores',
+        titleKey: 'nav.stores',
+        icon: StoresIcon,
+        roles: [...COMPANY_STAFF, 'store'],
+        modes: ALL_MODES,
+      },
+      {
+        to: '/customers',
+        titleKey: 'nav.customers',
+        icon: CustomersIcon,
+        roles: [...COMPANY_STAFF, 'distributor'],
+        modes: ALL_MODES,
+      },
+      {
+        to: '/reps',
+        titleKey: 'nav.reps',
+        icon: RepsIcon,
+        roles: [...COMPANY_STAFF, 'distributor'],
+        modes: ALL_MODES,
+      },
+    ],
+  },
+  {
+    labelKey: 'nav.group.finance',
+    items: [
+      {
+        to: '/payments',
+        titleKey: 'nav.payments',
+        icon: PaymentsIcon,
+        roles: [...COMPANY_STAFF, 'distributor'],
+        modes: ALL_MODES,
+      },
+      {
+        to: '/balances',
+        titleKey: 'nav.balances',
+        icon: BalancesIcon,
+        roles: [...COMPANY_STAFF, 'distributor'],
+        modes: ALL_MODES,
+      },
+    ],
+  },
+  {
+    items: [
+      {
+        to: '/reports',
+        titleKey: 'nav.reports',
+        icon: ReportsIcon,
+        roles: [...COMPANY_STAFF, 'distributor'],
+        modes: ALL_MODES,
+      },
+    ],
+  },
+  {
+    items: [
+      {
+        to: '/settings',
+        titleKey: 'nav.settings',
+        icon: SettingsIcon,
+        roles: ['owner'],
+        modes: ALL_MODES,
+      },
+    ],
   },
 ];
+
+/** Groups with only the items this role may see in this company mode. */
+export function visibleGroups(role: Role, mode: CompanyMode): NavGroup[] {
+  return NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => canAccess(item, role, mode)),
+  })).filter((group) => group.items.length > 0);
+}
+
+/** The nav item whose page contains `pathname`, if any. */
+export function findNavItem(pathname: string): NavItem | undefined {
+  for (const group of NAV_GROUPS) {
+    for (const item of group.items) {
+      if (
+        item.to === '/'
+          ? pathname === '/'
+          : pathname === item.to || pathname.startsWith(`${item.to}/`)
+      ) {
+        return item;
+      }
+    }
+  }
+  return undefined;
+}
