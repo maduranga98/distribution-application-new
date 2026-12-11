@@ -93,6 +93,12 @@ export function SalesTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Compan
             label={t('settings.sales.attendance')}
             description={t('settings.sales.attendanceHint')}
           />
+          <ToggleRow
+            control={control}
+            name="companySeesShopData"
+            label={t('settings.sales.shopData')}
+            description={t('settings.sales.shopDataHint')}
+          />
         </fieldset>
       </Card>
       <SectionFooter

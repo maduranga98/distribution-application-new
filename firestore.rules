@@ -104,7 +104,7 @@ service cloud.firestore {
         'orderPrefix', 'billPrefix', 'grnPrefix',
         'allowNegativeStock', 'lowStockThreshold',
         'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
-        'allowFreeReturns', 'attendanceRequired',
+        'allowFreeReturns', 'attendanceRequired', 'companySeesShopData',
         'smsEnabled', 'smsTemplate'
       ];
     }
@@ -176,9 +176,14 @@ service cloud.firestore {
         allow create: if sameCompany(companyId)
           && isAnyRole(['owner', 'manager'])
           && !hasAnyKey(request.resource.data, ['balance']);
+        // A distributor with a non-zero balance cannot be deactivated. (Open
+        // orders are checked by the dashboard; rules cannot query them.)
         allow update: if sameCompany(companyId)
           && isAnyRole(['owner', 'manager'])
-          && !changesAny(['balance']);
+          && !changesAny(['balance'])
+          && !(resource.data.get('active', true) != false
+            && request.resource.data.get('active', true) == false
+            && resource.data.get('balance', 0) != 0);
         allow delete: if false;
       }
 

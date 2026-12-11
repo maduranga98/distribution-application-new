@@ -1,0 +1,100 @@
+import { useDistributorDocs } from '../../data/useDistributorDocs';
+import { useReadySession } from '../../app/session-context';
+import { parseBill, parseOrder } from '../../lib/distributorDocs';
+import { toLocalMobile, type Distributor } from '../../lib/distributors';
+import { t } from '../../lib/i18n';
+import { formatLkr } from '../../lib/money';
+import { Card, StatCard } from '../../ui';
+import { formatWhen } from './format';
+
+type DetailProps = { label: string; children: string };
+
+function Detail({ label, children }: DetailProps) {
+  return (
+    <div>
+      <dt className="text-sm text-neutral-500">{label}</dt>
+      <dd className="mt-0.5 whitespace-pre-line text-sm text-neutral-900">
+        {children || t('distributors.overview.notSet')}
+      </dd>
+    </div>
+  );
+}
+
+const LATEST = { max: 1, newestBy: 'createdAt' } as const;
+
+export function OverviewTab({ distributor }: { distributor: Distributor }) {
+  const { companyId } = useReadySession();
+  const orders = useDistributorDocs(companyId, 'orders', distributor.id, parseOrder, LATEST);
+  const bills = useDistributorDocs(companyId, 'bills', distributor.id, parseBill, LATEST);
+
+  const { balance, creditLimit } = distributor;
+  const hasLimit = creditLimit > 0;
+  const over = hasLimit && balance > creditLimit;
+
+  const lastOrder = orders.status === 'ready' ? orders.rows[0] : undefined;
+  const lastBill = bills.status === 'ready' ? bills.rows[0] : undefined;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label={t('distributors.overview.balance')}
+          value={formatLkr(balance)}
+          hint={t('distributors.overview.balanceHint')}
+        />
+        <StatCard
+          label={t('distributors.overview.creditLimit')}
+          value={hasLimit ? formatLkr(creditLimit) : t('distributors.noLimit')}
+          hint={
+            hasLimit
+              ? over
+                ? t('distributors.overview.overLimit', { amount: formatLkr(balance - creditLimit) })
+                : `${t('distributors.overview.available')}: ${formatLkr(creditLimit - balance)}`
+              : undefined
+          }
+        />
+        <StatCard
+          label={t('distributors.overview.lastOrder')}
+          loading={orders.status === 'loading'}
+          value={lastOrder ? lastOrder.number : t('distributors.overview.none')}
+          hint={
+            lastOrder
+              ? `${formatWhen(lastOrder.createdAt)} · ${formatLkr(lastOrder.total)}`
+              : undefined
+          }
+        />
+        <StatCard
+          label={t('distributors.overview.lastBill')}
+          loading={bills.status === 'loading'}
+          value={lastBill ? lastBill.number : t('distributors.overview.none')}
+          hint={
+            lastBill
+              ? `${formatWhen(lastBill.createdAt)} · ${formatLkr(lastBill.total)}`
+              : undefined
+          }
+        />
+      </div>
+
+      <Card title={t('distributors.overview.details')}>
+        <dl className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <Detail label={t('distributors.form.ownerName')}>{distributor.ownerName}</Detail>
+          <Detail label={t('distributors.form.phone')}>{toLocalMobile(distributor.phone)}</Detail>
+          <Detail label={t('distributors.form.smsNumber')}>
+            {toLocalMobile(distributor.smsNumber)}
+          </Detail>
+          <Detail label={t('distributors.form.email')}>{distributor.email}</Detail>
+          <Detail label={t('distributors.form.area')}>{distributor.area}</Detail>
+          <Detail label={t('distributors.form.vatNumber')}>{distributor.vatNumber}</Detail>
+          <Detail label={t('distributors.form.address')}>{distributor.address}</Detail>
+          <Detail label={t('distributors.overview.terms')}>
+            {t('distributors.overview.discountValue', {
+              percent: distributor.tradeDiscountPercent,
+              days: distributor.paymentTermsDays,
+            })}
+          </Detail>
+          <Detail label={t('distributors.overview.notes')}>{distributor.notes}</Detail>
+        </dl>
+      </Card>
+    </div>
+  );
+}
