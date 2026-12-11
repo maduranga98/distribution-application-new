@@ -1,4 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom';
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
+import { LoginPage } from '../features/auth/LoginPage';
+import { RepAppPage } from '../features/auth/RepAppPage';
 import { BalancesPage } from '../features/balances/BalancesPage';
 import { BillsPage } from '../features/bills/BillsPage';
 import { CustomersPage } from '../features/customers/CustomersPage';
@@ -12,27 +15,51 @@ import { RepsPage } from '../features/reps/RepsPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { StoresPage } from '../features/stores/StoresPage';
+import { DASHBOARD_ROLES } from '../lib/permissions';
 import { Layout } from './Layout';
 import { NotFoundPage } from './NotFoundPage';
+import { GuestOnly, RequireAuth } from './RequireAuth';
+import { RequireRole } from './RequireRole';
 
 export const router = createBrowserRouter([
   {
-    element: <Layout />,
+    element: <GuestOnly />,
     children: [
-      { index: true, element: <OverviewPage /> },
-      { path: 'orders', element: <OrdersPage /> },
-      { path: 'grn', element: <GrnPage /> },
-      { path: 'bills', element: <BillsPage /> },
-      { path: 'distributors', element: <DistributorsPage /> },
-      { path: 'products', element: <ProductsPage /> },
-      { path: 'stores', element: <StoresPage /> },
-      { path: 'customers', element: <CustomersPage /> },
-      { path: 'reps', element: <RepsPage /> },
-      { path: 'payments', element: <PaymentsPage /> },
-      { path: 'balances', element: <BalancesPage /> },
-      { path: 'reports', element: <ReportsPage /> },
-      { path: 'settings', element: <SettingsPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      { path: 'login', element: <LoginPage /> },
+      { path: 'forgot-password', element: <ForgotPasswordPage /> },
+    ],
+  },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <RequireRole roles={['rep']} redirectTo="/" />,
+        children: [{ path: 'rep-app', element: <RepAppPage /> }],
+      },
+      {
+        element: <RequireRole roles={DASHBOARD_ROLES} />,
+        children: [
+          {
+            element: <Layout />,
+            children: [
+              { index: true, element: <OverviewPage /> },
+              { path: 'orders', element: <OrdersPage /> },
+              { path: 'grn', element: <GrnPage /> },
+              { path: 'bills', element: <BillsPage /> },
+              { path: 'distributors', element: <DistributorsPage /> },
+              { path: 'products', element: <ProductsPage /> },
+              { path: 'stores', element: <StoresPage /> },
+              { path: 'customers', element: <CustomersPage /> },
+              { path: 'reps', element: <RepsPage /> },
+              { path: 'payments', element: <PaymentsPage /> },
+              { path: 'balances', element: <BalancesPage /> },
+              { path: 'reports', element: <ReportsPage /> },
+              { path: 'settings', element: <SettingsPage /> },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
+        ],
+      },
     ],
   },
 ]);

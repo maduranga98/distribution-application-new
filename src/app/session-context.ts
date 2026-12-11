@@ -1,11 +1,8 @@
 import { createContext, useContext } from 'react';
 import type { CompanyMode, Role } from '../lib/access';
+import type { AuthUser } from './auth-context';
 
-export type SessionUser = {
-  uid: string;
-  email: string | null;
-  displayName: string | null;
-};
+export type SessionUser = AuthUser;
 
 export type Session =
   | { status: 'loading' }

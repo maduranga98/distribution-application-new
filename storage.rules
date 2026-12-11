@@ -1,8 +1,68 @@
 rules_version = '2';
 
-// Placeholder: deny everything until tenant-scoped rules are written.
+// Files live under companies/{companyId}/... and are visible only to that
+// company's signed-in users (companyId custom claim).
+//   logo/{file}                         company logo, owner and manager write
+//   attachments/{scope}/{path=**}       scope is 'company' or a distributorId;
+//                                       staff and store reach every scope,
+//                                       distributors and reps their own distributor
 service firebase.storage {
   match /b/{bucket}/o {
+
+    function hasClaim(name) {
+      return request.auth != null && name in request.auth.token;
+    }
+
+    function sameCompany(companyId) {
+      return hasClaim('companyId') && request.auth.token.companyId == companyId;
+    }
+
+    function isAnyRole(roles) {
+      return hasClaim('role') && request.auth.token.role in roles;
+    }
+
+    function isStaff(companyId) {
+      return sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+    }
+
+    // May this user use the attachment scope (a distributorId, or 'company')?
+    function canUseScope(companyId, scope) {
+      return isStaff(companyId)
+        || (sameCompany(companyId) && isAnyRole(['store']))
+        || (sameCompany(companyId)
+            && isAnyRole(['distributor', 'rep'])
+            && hasClaim('distributorId')
+            && scope != 'company'
+            && request.auth.token.distributorId == scope);
+    }
+
+    function isImage() {
+      return request.resource.contentType.matches('image/(png|jpeg|webp)');
+    }
+
+    function isAttachmentType() {
+      return isImage() || request.resource.contentType == 'application/pdf';
+    }
+
+    match /companies/{companyId}/logo/{fileName} {
+      allow read: if sameCompany(companyId);
+      allow create, update: if isStaff(companyId)
+        && isImage()
+        && request.resource.size < 2 * 1024 * 1024;
+      allow delete: if isStaff(companyId);
+    }
+
+    // Attachments are write-once: a file is never replaced, only deleted by staff.
+    match /companies/{companyId}/attachments/{scope}/{fileName=**} {
+      allow read: if canUseScope(companyId, scope);
+      allow create: if resource == null
+        && canUseScope(companyId, scope)
+        && isAttachmentType()
+        && request.resource.size < 10 * 1024 * 1024;
+      allow update: if false;
+      allow delete: if isStaff(companyId);
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

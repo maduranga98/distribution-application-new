@@ -1,14 +1,17 @@
 import { RouterProvider } from 'react-router-dom';
 import { ToastProvider } from '../ui/Toast';
+import { AuthProvider } from './AuthProvider';
 import { SessionProvider } from './SessionProvider';
 import { router } from './routes';
 
 export function App() {
   return (
     <ToastProvider>
-      <SessionProvider>
-        <RouterProvider router={router} />
-      </SessionProvider>
+      <AuthProvider>
+        <SessionProvider>
+          <RouterProvider router={router} />
+        </SessionProvider>
+      </AuthProvider>
     </ToastProvider>
   );
 }
