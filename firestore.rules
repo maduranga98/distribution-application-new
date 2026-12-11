@@ -1,12 +1,79 @@
 rules_version = '2';
 
-// Placeholder: deny everything until tenant-scoped rules are written.
-// All data will live under companies/{companyId}/..., with companyId, role,
-// distributorId and vehicleId taken from Firebase Auth custom claims.
+// Tenant-scoped rules. All data lives under companies/{companyId}/..., and
+// companyId and role come only from Firebase Auth custom claims.
+// Everything not matched below stays denied; each module adds its own rules.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    function isMember(companyId) {
+      return request.auth != null && request.auth.token.companyId == companyId;
+    }
+
+    function isCompanyStaff(companyId) {
+      return isMember(companyId) && request.auth.token.role in ['owner', 'manager'];
+    }
+
+    // Settings the dashboard may edit. settings.mode (changed only by the
+    // setCompanyMode function) and settings.smsSenderId (set by support) are
+    // deliberately absent.
+    function editableSettingKeys() {
+      return [
+        'legalName', 'address', 'phone', 'email', 'vatRegNo', 'logoUrl', 'logoPath',
+        'receiptFooter', 'invoiceFooter',
+        'invoicePrefix', 'orderPrefix', 'billPrefix', 'grnPrefix',
+        'allowNegativeStock', 'lowStockThreshold',
+        'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
+        'allowFreeReturns', 'attendanceRequired',
+        'smsEnabled', 'smsTemplate'
+      ];
+    }
+
+    function validCompanyUpdate() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return after.diff(before).affectedKeys().hasOnly(['name', 'settings'])
+        && after.name is string
+        && after.name.size() > 0
+        && after.name.size() <= 120
+        && after.settings.diff(before.get('settings', {})).affectedKeys().hasOnly(editableSettingKeys());
+    }
+
+    match /companies/{companyId} {
+      allow get: if isMember(companyId);
+      allow update: if isCompanyStaff(companyId) && validCompanyUpdate();
+
+      // Create-only history of who changed what.
+      match /auditLog/{entryId} {
+        allow read: if isCompanyStaff(companyId);
+        allow create: if isCompanyStaff(companyId)
+          && request.resource.data.at == request.time
+          && request.resource.data.who.uid == request.auth.uid
+          && request.resource.data.who.role == request.auth.token.role
+          && request.resource.data.what is string
+          && request.resource.data.old is map
+          && request.resource.data.new is map;
+      }
+
+      // Last issued document numbers; written only by the counter function.
+      match /counters/{counterId} {
+        allow read: if isCompanyStaff(companyId);
+      }
+
+      // Read access for the setup checklist and mode check. The owning modules
+      // add their own write rules.
+      match /distributors/{distributorId} {
+        allow read: if isCompanyStaff(companyId);
+      }
+      match /products/{productId} {
+        allow read: if isCompanyStaff(companyId);
+      }
+      match /stores/{storeId} {
+        allow read: if isCompanyStaff(companyId);
+      }
+      match /reps/{repId} {
+        allow read: if isCompanyStaff(companyId);
+      }
     }
   }
 }

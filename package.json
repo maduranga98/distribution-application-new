@@ -11,17 +11,21 @@
     "emulators": "npm --prefix functions run build && firebase emulators:start",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "deploy": "npm run build && npm --prefix functions ci && firebase deploy"
+    "deploy": "npm run build && npm --prefix functions ci && firebase deploy",
+    "test:emulator": "firebase emulators:exec --only firestore --project demo-company-mode \"vitest run --config vitest.emulator.config.ts\""
   },
   "dependencies": {
     "@tanstack/react-table": "^8.21.3",
     "firebase": "^10.14.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-hook-form": "^7.93.0",
+    "react-router-dom": "^7.18.7",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^3.0.4",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.20.8",
     "@types/react": "^18.3.32",

@@ -1,10 +1,23 @@
 rules_version = '2';
 
-// Placeholder: deny everything until tenant-scoped rules are written.
+// Company branding (logo) is writable by owners and managers of that company.
+// Everything else stays denied until its module adds rules.
 service firebase.storage {
   match /b/{bucket}/o {
-    match /{allPaths=**} {
-      allow read, write: if false;
+    function isMember(companyId) {
+      return request.auth != null && request.auth.token.companyId == companyId;
+    }
+
+    function isCompanyStaff(companyId) {
+      return isMember(companyId) && request.auth.token.role in ['owner', 'manager'];
+    }
+
+    match /companies/{companyId}/branding/{fileName} {
+      allow read: if isMember(companyId);
+      allow create, update: if isCompanyStaff(companyId)
+        && request.resource.size <= 1024 * 1024
+        && request.resource.contentType.matches('image/(png|webp|jpeg)');
+      allow delete: if isCompanyStaff(companyId);
     }
   }
 }
