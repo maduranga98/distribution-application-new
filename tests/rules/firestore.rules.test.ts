@@ -202,13 +202,15 @@ describe('master data', () => {
     await assertFails(as(env, 'ownerA').firestore().doc(`${A}/customers/c1`).delete());
   });
 
-  it('lets only the owner edit settings, never the mode or plan', async () => {
+  it('lets only the owner and manager edit settings, never the mode or plan', async () => {
     const owner = as(env, 'ownerA').firestore();
     await assertSucceeds(owner.doc(A).update({ 'settings.vatRate': 18, name: 'Company A Ltd' }));
     await assertFails(owner.doc(A).update({ 'settings.mode': 'direct' }));
     await assertFails(owner.doc(A).update({ mode: 'direct' }));
     await assertFails(owner.doc(A).update({ plan: 'pro' }));
-    await assertFails(as(env, 'managerA').firestore().doc(A).update({ name: 'x' }));
+    await assertFails(owner.doc(A).update({ invoicePrefix: 'X' }));
+    await assertSucceeds(as(env, 'managerA').firestore().doc(A).update({ name: 'Company A' }));
+    await assertFails(as(env, 'storeA').firestore().doc(A).update({ name: 'x' }));
   });
 });
 
@@ -224,7 +226,9 @@ describe('derived values and workflow status are server-only', () => {
     await assertFails(db.doc(`${A}/distributorBalances/db1`).update({ balance: 1 }));
     await assertFails(db.doc(`${A}/bills/b1`).update({ total: 1 }));
     await assertFails(db.doc(`${A}/counters/order`).update({ value: 1 }));
-    await assertFails(db.doc(`${A}/counters/order`).get());
+    // Staff may read counters (settings shows the next number); nobody may write.
+    await assertSucceeds(db.doc(`${A}/counters/order`).get());
+    await assertFails(as(env, 'storeA').firestore().doc(`${A}/counters/order`).get());
   });
 
   it('still lets a manager edit the other customer fields', async () => {

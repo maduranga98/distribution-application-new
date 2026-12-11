@@ -95,18 +95,50 @@ service cloud.firestore {
       return ['status', 'statusHistory', 'number', 'distributorId', 'repId', 'createdBy', 'createdAt'];
     }
 
+    // Settings the dashboard may edit. settings.mode and settings.smsSenderId are
+    // deliberately absent: the mode changes only through setCompanyMode.
+    function editableSettingKeys() {
+      return [
+        'legalName', 'address', 'phone', 'email', 'vatRegNo', 'logoUrl', 'logoPath',
+        'receiptFooter', 'invoiceFooter',
+        'orderPrefix', 'billPrefix', 'grnPrefix',
+        'allowNegativeStock', 'lowStockThreshold',
+        'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
+        'allowFreeReturns', 'attendanceRequired',
+        'smsEnabled', 'smsTemplate'
+      ];
+    }
+
     // ------------------------------------------------------------ company tree
 
     match /companies/{companyId} {
 
-      // Company profile and settings. Owners edit settings but never the
-      // mode, plan, invoice prefix or timezone.
+      // Company profile and settings. Owners and managers edit the name and the
+      // keys listed in editableSettingKeys(), never the mode, plan, invoice
+      // prefix, timezone or SMS sender ID (those are set by functions or support).
+      // Action: settings.update
       allow read: if sameCompany(companyId);
       allow create, delete: if false;
-      allow update: if sameCompany(companyId)
-        && isRole('owner')
-        && !changesAny(['mode', 'plan', 'invoicePrefix', 'timezone', 'active', 'createdAt', 'createdBy'])
-        && request.resource.data.settings.mode == resource.data.settings.mode;
+      allow update: if isStaff(companyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'settings'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.settings.diff(resource.data.get('settings', {}))
+          .affectedKeys().hasOnly(editableSettingKeys());
+
+      // Create-only history of settings changes: who, what, old, new.
+      match /auditLog/{entryId} {
+        allow read: if isStaff(companyId);
+        allow create: if isStaff(companyId)
+          && request.resource.data.at == request.time
+          && request.resource.data.who.uid == request.auth.uid
+          && request.resource.data.who.role == request.auth.token.role
+          && request.resource.data.what is string
+          && request.resource.data.old is map
+          && request.resource.data.new is map;
+        allow update, delete: if false;
+      }
 
       // Users are created and enabled or disabled by callable functions only.
       // Action: user.read
@@ -281,9 +313,11 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Counters are touched only by nextCounter in Cloud Functions.
+      // Counters are written only by nextCounter in Cloud Functions. Staff may
+      // read them to show the next document number in settings.
       match /counters/{name} {
-        allow read, write: if false;
+        allow read: if isStaff(companyId);
+        allow write: if false;
       }
     }
 

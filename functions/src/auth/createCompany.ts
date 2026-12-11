@@ -8,7 +8,7 @@ import { SELF_DISTRIBUTOR_ID } from './roles';
 import { createCompanySchema, parseInput, type CreateCompanyInput } from './schemas';
 
 const DEFAULT_SMS_TEMPLATE =
-  'Dear {customerName}, thank you for your purchase. Invoice {invoiceNumber}, total {total}. {companyName}';
+  'Hi {distributorName}, order {orderNo} (bill {billNo}, {amount}) leaves on {dispatchDate} in vehicle {vehicleNo}.';
 
 export function companySettings(input: CreateCompanyInput) {
   return {

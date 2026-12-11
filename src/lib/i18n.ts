@@ -2,6 +2,10 @@ import { en, type Dictionary, type MessageKey } from './en';
 
 export type { MessageKey };
 
+export function isMessageKey(value: unknown): value is MessageKey {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(en, value);
+}
+
 export type MessageParams = Record<string, string | number>;
 
 let dictionary: Dictionary = en;

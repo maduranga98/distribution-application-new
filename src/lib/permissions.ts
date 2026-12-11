@@ -36,6 +36,7 @@ export const PERMISSIONS = {
   ],
   manager: [
     'dashboard.open',
+    'settings.update',
     'masterData.read',
     'masterData.write',
     'customer.read',

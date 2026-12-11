@@ -152,7 +152,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         to: '/settings',
         titleKey: 'nav.settings',
         icon: SettingsIcon,
-        roles: ['owner'],
+        roles: COMPANY_STAFF,
         modes: ALL_MODES,
       },
     ],

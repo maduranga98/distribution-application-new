@@ -5,6 +5,7 @@ import { onCall } from 'firebase-functions/v2/https';
 setGlobalOptions({ maxInstances: 10 });
 
 export { createCompany, createUser, setUserActive } from './auth';
+export { setCompanyMode } from './companyMode';
 
 /** Health check callable: confirms the functions backend is deployed and reachable. */
 export const health = onCall(() => ({
