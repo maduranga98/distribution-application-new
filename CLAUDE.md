@@ -1,21 +1,17 @@
-Project: Rep App, a mobile-first offline PWA for field sales reps of Sri Lankan distribution companies. Part of the Distribution System (see the Body-First Spec).
+Project: Company App, the web dashboard of the Distribution System for Sri Lankan distribution companies. One React app for both the company view and, later, the distributor view, chosen by the user's role. Rep field app is a separate PWA built after this.
 
-Stack: Vite, React 18, TypeScript (strict), Tailwind CSS, React Router, Firebase JS SDK v10 modular (Auth, Firestore, Functions), vite-plugin-pwa (Workbox). No other UI or state libraries unless a prompt says so; use React context plus small hooks.
+Stack: Vite, React 18, TypeScript (strict), Tailwind CSS, React Router, Firebase JS SDK v10 modular (Auth, Firestore, Functions, Storage, Hosting), Cloud Functions 2nd gen in TypeScript, xlsx (SheetJS) for imports, TanStack Table for data grids, React Hook Form with Zod for forms, jsPDF for PDFs. No other UI libraries.
 
-UI: minimalist and modern, mobile first (360 px wide), large touch targets (min 44 px), one primary action per screen, neutral palette with one accent colour, no decoration. Light theme only for now. English UI; all text goes through a t() helper so Sinhala can be added later.
+UI: minimalist and modern, desktop first but usable at tablet width, left sidebar navigation, one accent colour, generous spacing, no decoration. Light theme. English UI; all text through a t() helper so Sinhala can be added later. Every list has search, sort, empty state and loading state.
 
-Money: integer LKR cents everywhere. Format only at the edge with one helper. Never use floats for money.
+Money: integer LKR cents everywhere, one formatting helper, no floats. VAT is a fixed 18 percent kept in company settings (vatRate, default 18). Percentages stored as basis points or integers, never floats.
 
-Tenancy: all data lives under companies/{companyId}/... The user's companyId, role, distributorId and vehicleId come from Firebase Auth custom claims. Never take them from user input.
+Tenancy: one Firebase project. All data under companies/{companyId}/... Documents scoped to a distributor carry distributorId. Roles: owner, manager, store, distributor, rep. Claims { companyId, role, distributorId, vehicleId } come from Firebase Auth custom claims and are the only source of identity; never trust ids sent from the client.
 
-Offline rules:
+Company modes: settings.mode is 'principal' (a company with distributors) or 'direct' (a single distributor: distributorId is 'self', and orders, company bills and dispatch are hidden; the distributor creates self-GRNs that are auto-approved).
 
-1. Firestore persistence is on (persistentLocalCache with multi-tab manager). Never block the UI waiting for a server write; call the write and move on. Await only reads from cache.
-2. Show a Pending or Synced badge per document using metadata.hasPendingWrites.
-3. The client only writes append-only facts: invoices, payments, attendance, stock movements of type damage, day closings. Balances, stock balances and daily stats are derived by Cloud Functions; the client only reads them and never edits them.
-4. Invoice number format INV-{repCode}-{000123}; the document ID equals the invoice number, so a retried write cannot create a duplicate. Numbers come from a block of 300 reserved through the reserveInvoiceBlock callable and stored locally.
-5. Every write carries deviceId, createdAtClient (ISO string) and repId.
+Data rules: clients write only master data and append-only facts; derived values (customers.balance, stockBalances, dailyStats, distributor balances) are written only by Cloud Functions. Order and GRN status changes go only through callable functions (advanceOrder, approveGrn). Human-readable numbers (ORD-000123, DB-000045, GRN-000012) come from a counter function; document IDs are random except where a prompt says otherwise.
 
-Code quality: full production-ready files, no pseudocode or TODOs, no any, small components, hooks for data access in src/data, pure functions for money and totals in src/lib with unit tests (Vitest). Handle loading, empty and error states.
+Code quality: full production-ready files, no pseudocode or TODOs, no any, small components, data access in hooks under src/data, pure logic in src/lib with Vitest tests, Cloud Functions with emulator tests, security rules with emulator tests. Handle loading, empty and error states. Every destructive action asks for confirmation; nothing is hard-deleted if it has history (use active=false).
 
-Folders: src/app (routes, layout), src/features/<module>, src/data (Firestore hooks), src/lib (money, totals, ids, print), src/ui (shared components), src/firebase.ts.
+Folders: src/app (routes, layout), src/features/<module>, src/data, src/lib, src/ui, functions/src.
