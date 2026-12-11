@@ -21,11 +21,12 @@ function Detail({ label, children }: DetailProps) {
 }
 
 const LATEST = { max: 1, newestBy: 'createdAt' } as const;
+const LATEST_BILL = { ...LATEST, type: 'distributor_sale' } as const;
 
 export function OverviewTab({ distributor }: { distributor: Distributor }) {
   const { companyId } = useReadySession();
   const orders = useDistributorDocs(companyId, 'orders', distributor.id, parseOrder, LATEST);
-  const bills = useDistributorDocs(companyId, 'bills', distributor.id, parseBill, LATEST);
+  const bills = useDistributorDocs(companyId, 'invoices', distributor.id, parseBill, LATEST_BILL);
 
   const { balance, creditLimit } = distributor;
   const hasLimit = creditLimit > 0;

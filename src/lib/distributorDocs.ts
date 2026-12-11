@@ -55,11 +55,12 @@ export function parseOrder(id: string, raw: unknown): OrderRow {
 
 export function parseBill(id: string, raw: unknown): BillRow {
   const data = isRecord(raw) ? raw : {};
+  const totals = isRecord(data.totals) ? data.totals : {};
   return {
     id,
     number: readText(data, 'billNo') || readText(data, 'number') || id,
     status: readText(data, 'status'),
-    total: readInt(data, 'total'),
+    total: readInt(totals, 'total'),
     dueDate: readText(data, 'dueDate'),
     createdAt: readDate(data, 'createdAt'),
   };

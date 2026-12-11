@@ -448,19 +448,25 @@ describe('the whole workflow', () => {
     const billed = await advance(w.owner, { action: 'bill', orderId: id });
     const bill = (
       await company(w)
-        .collection('bills')
+        .collection('invoices')
         .doc(billed.billId as string)
         .get()
     ).data();
     // p1: 30 x 80.00 = 2,400.00 (VAT applies); p2: 10 x 50.00 = 500.00 (no VAT)
+    expect(billed.billId).toBe('DB-000001');
     expect(bill).toMatchObject({
+      type: 'distributor_sale',
       billNo: 'DB-000001',
       orderId: id,
       distributorId: 'd1',
-      subtotal: 290_000,
-      vatableAmount: 240_000,
-      vatAmount: 43_200,
-      total: 333_200,
+      status: 'issued',
+      totals: {
+        subtotal: 290_000,
+        tradeDiscount: 0,
+        vatableAmount: 240_000,
+        vat: 43_200,
+        total: 333_200,
+      },
     });
 
     const dispatched = await advance(w.store, {
@@ -886,12 +892,12 @@ describe('confirming the set', () => {
     const billed = await advance(w.owner, { action: 'bill', orderId: id });
     const bill = (
       await company(w)
-        .collection('bills')
+        .collection('invoices')
         .doc(billed.billId as string)
         .get()
     ).data();
     expect((bill?.items as unknown[]).length).toBe(1);
-    expect(bill).toMatchObject({ subtotal: 50_000, vatAmount: 0, total: 50_000 });
+    expect(bill?.totals).toMatchObject({ subtotal: 50_000, vat: 0, total: 50_000 });
   });
 
   it('rejects an incomplete, excessive or empty set', async () => {

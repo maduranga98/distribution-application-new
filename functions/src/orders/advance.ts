@@ -9,11 +9,11 @@ import {
 import { HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import { adminDb } from '../admin';
-import { counterRef, formatDocumentNumber, nextCounterValue } from '../auth/counter';
 import type { Caller } from '../auth/policy';
+import type { BillInputLine } from '../billing/calc';
+import { issueBill } from '../billing/issue';
 import { runSendGrn, type SendDeps } from '../grn/handlers';
 import { MAX_QUANTITY } from '../stock/limits';
-import { billFromItems } from './billing';
 import {
   MAX_ORDER_LINES,
   MAX_REASON_LENGTH,
@@ -58,6 +58,7 @@ export type OrderActionResult = {
   /** True when the order was already in this status and nothing was changed. */
   alreadyDone: boolean;
   billId?: string;
+  billNo?: string;
   grnId?: string;
   grnNo?: string;
 };
@@ -86,7 +87,12 @@ const advanceSchema = z.discriminatedUnion('action', [
       .min(1)
       .max(MAX_ORDER_LINES),
   }),
-  z.object({ action: z.literal('bill'), orderId: ID }),
+  z.object({
+    action: z.literal('bill'),
+    orderId: ID,
+    /** Go ahead although the bill takes the distributor over its credit limit. */
+    creditOverride: z.object({ reason: requiredReason }).optional(),
+  }),
   z.object({
     action: z.literal('dispatch'),
     orderId: ID,
@@ -533,40 +539,34 @@ async function confirmSet(ctx: Ctx, input: Input<'confirmSet'>): Promise<Change>
 
 // --------------------------------------------------------------------- bill
 
-async function bill(ctx: Ctx): Promise<Change> {
-  const { tx, db, companyRef, order, orderId, caller } = ctx;
-  const rawRate: unknown = ctx.company.get('settings.vatRate');
-  const vatRate = typeof rawRate === 'number' && Number.isInteger(rawRate) ? rawRate : 18;
-  const built = billFromItems(order.items, vatRate);
-  if (!built || built.lines.length === 0) {
-    throw new HttpsError('failed-precondition', 'There is nothing to bill.', {
-      code: 'nothing_to_bill',
-    });
-  }
-  const counter = counterRef(caller.companyId, 'bill', db);
-  const counterSnap = await tx.get(counter);
-  const rawPrefix: unknown = ctx.company.get('settings.billPrefix');
-  const prefix = typeof rawPrefix === 'string' && rawPrefix !== '' ? rawPrefix : 'DB';
-  const counterValue = nextCounterValue(counterSnap);
-  const billNo = formatDocumentNumber(prefix, counterValue);
-  const billRef = companyRef.collection('bills').doc();
-
-  tx.set(counter, { value: counterValue }, { merge: true });
-  tx.create(billRef, {
-    billNo,
-    orderId,
-    orderNo: order.orderNo,
-    distributorId: order.distributorId,
-    items: built.lines,
-    ...built.totals,
-    status: 'open',
-    createdBy: caller.uid,
-    createdAt: FieldValue.serverTimestamp(),
-  });
+async function bill(ctx: Ctx, input: Input<'bill'>): Promise<Change> {
+  const { tx, db, companyRef, order, orderId, caller, company } = ctx;
+  // Only what the store set goes on the bill; a line set at 0 is left off.
+  const lines: BillInputLine[] = order.items
+    .filter((item) => (item.qtySet ?? 0) > 0)
+    .map((item) => ({
+      productId: item.productId,
+      code: item.code,
+      name: item.name,
+      qty: item.qtySet as number,
+      unitPrice: item.unitPrice,
+      lineDiscount: 0,
+      vatApplicable: item.vatApplicable,
+    }));
+  const issued = await issueBill(
+    { tx, db, companyRef, company, caller },
+    {
+      distributorId: order.distributorId,
+      lines,
+      order: { id: orderId, no: order.orderNo },
+      note: '',
+      override: input.creditOverride ?? null,
+    },
+  );
   return {
-    update: { billId: billRef.id, billTotal: built.totals.total },
-    note: billNo,
-    extra: { billId: billRef.id },
+    update: { billId: issued.billId, billNo: issued.billNo, billTotal: issued.total },
+    note: issued.billNo,
+    extra: { billId: issued.billId, billNo: issued.billNo },
   };
 }
 
@@ -627,7 +627,7 @@ async function runChange(ctx: Ctx, input: AdvanceInput): Promise<Change> {
     case 'confirmSet':
       return confirmSet(ctx, input);
     case 'bill':
-      return bill(ctx);
+      return bill(ctx, input);
     case 'reject':
     case 'cancel':
       return release(ctx, input.reason);

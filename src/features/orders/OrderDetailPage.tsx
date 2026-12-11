@@ -132,6 +132,13 @@ export function OrderDetailPage() {
               {value.driverName !== '' && (
                 <Row label={t('orders.details.driver')}>{value.driverName}</Row>
               )}
+              {value.billId && (
+                <Row label={t('orders.details.bill')}>
+                  <Link to={`/bills/${value.billId}`} className="text-accent-700 hover:underline">
+                    {value.billId}
+                  </Link>
+                </Row>
+              )}
               {value.grnId && (
                 <Row label={t('orders.details.grn')}>
                   <Link to={`/grn/${value.grnId}`} className="text-accent-700 hover:underline">

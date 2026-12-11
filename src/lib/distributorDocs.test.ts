@@ -25,7 +25,8 @@ describe('distributor document readers', () => {
   });
 
   it('ignores floats and wrong types in money fields', () => {
-    expect(parseBill('b1', { total: 10.5 }).total).toBe(0);
+    expect(parseBill('b1', { totals: { total: 10.5 } }).total).toBe(0);
+    expect(parseBill('b2', { totals: { total: 5_000 } }).total).toBe(5_000);
     expect(parsePayment('p1', { amount: '500' }).amount).toBe(0);
     expect(parsePayment('p2', { amount: 500, method: 'cash' })).toMatchObject({
       amount: 500,
