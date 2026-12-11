@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useReadySession } from '../../app/session-context';
+import { creditWarningOf } from '../../data/billApi';
 import { advanceOrder, orderErrorMessage } from '../../data/orderApi';
+import type { CreditWarning } from '../../lib/bills';
 import { t } from '../../lib/i18n';
 import { formatLkr } from '../../lib/money';
 import { orderTotal, type Order } from '../../lib/orders';
 import { allowedActions, type OrderAction } from '../../lib/orderFlow';
 import { Button, ConfirmDialog, useToast } from '../../ui';
+import { CreditOverrideModal } from '../bills/CreditOverrideModal';
 import { ReasonModal } from '../grn/ReasonModal';
 import { AcceptOrderModal } from './AcceptOrderModal';
 import { DispatchModal } from './DispatchModal';
@@ -23,6 +26,7 @@ export function OrderActions({ order }: { order: Order }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [credit, setCredit] = useState<CreditWarning | null>(null);
 
   const own = session.distributorId !== null && session.distributorId === order.distributorId;
   const actions = allowedActions(session.role, order.status, own);
@@ -46,9 +50,28 @@ export function OrderActions({ order }: { order: Order }) {
       setBusy(false);
       done(message);
     } catch (caught) {
-      setError(orderErrorMessage(caught));
+      // Over the credit limit: ask the owner (or a manager, where allowed) before billing anyway.
+      const warning = action === 'bill' ? creditWarningOf(caught) : null;
+      if (warning) {
+        setCredit(warning);
+        setDialog(null);
+        setError(null);
+      } else {
+        setError(orderErrorMessage(caught));
+      }
       setBusy(false);
     }
+  };
+
+  /** Bills the order past the credit limit. The server checks the role and writes the audit entry. */
+  const billAnyway = async (reason: string) => {
+    try {
+      await advanceOrder({ action: 'bill', orderId: order.id, creditOverride: { reason } });
+    } catch (caught) {
+      throw new Error(orderErrorMessage(caught), { cause: caught });
+    }
+    setCredit(null);
+    done(t('orders.toast.billed', { number: order.orderNo }));
   };
 
   const withReason = (action: 'reject' | 'cancel', message: string) => async (reason: string) => {
@@ -138,6 +161,7 @@ export function OrderActions({ order }: { order: Order }) {
         onCancel={close}
         onConfirm={() => void run('bill', t('orders.toast.billed', { number: order.orderNo }))}
       />
+      <CreditOverrideModal warning={credit} onProceed={billAnyway} onClose={() => setCredit(null)} />
       <ReasonModal
         open={dialog === 'reject'}
         title={t('orders.reject.title', { number: order.orderNo })}

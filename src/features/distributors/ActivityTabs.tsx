@@ -22,6 +22,7 @@ import { formatWhen } from './format';
 
 const LATEST = 200;
 const NEWEST = { max: LATEST, newestBy: 'createdAt' } as const;
+const BILLS_NEWEST = { ...NEWEST, type: 'distributor_sale' } as const;
 const SHOPS = { max: 500 } as const;
 
 function dateColumn<T extends { createdAt: Date | null }>(): ColumnDef<T> {
@@ -106,7 +107,7 @@ export function OrdersTab({ distributorId }: TabProps) {
 
 export function BillsTab({ distributorId }: TabProps) {
   const companyId = useCompanyId();
-  const state = useDistributorDocs(companyId, 'bills', distributorId, parseBill, NEWEST);
+  const state = useDistributorDocs(companyId, 'invoices', distributorId, parseBill, BILLS_NEWEST);
   const columns = useMemo<ColumnDef<BillRow>[]>(
     () => [
       {

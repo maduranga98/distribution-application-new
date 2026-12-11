@@ -125,6 +125,7 @@ service cloud.firestore {
       return [
         'legalName', 'address', 'phone', 'email', 'vatRegNo', 'logoUrl', 'logoPath',
         'receiptFooter', 'invoiceFooter',
+        'bankName', 'bankBranch', 'bankAccountName', 'bankAccountNo',
         'orderPrefix', 'billPrefix', 'grnPrefix',
         'allowNegativeStock', 'lowStockThreshold',
         'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
@@ -567,12 +568,17 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Append-only facts: created by a distributor or a rep for their own
-      // distributor, never edited or deleted by any client.
-      // Actions: invoice.read, invoice.create
+      // Invoices are append-only facts: a distributor or a rep creates its own
+      // sales and returns, and no client edits or deletes one. The company's
+      // bills to distributors live here too, as type 'distributor_sale'
+      // (action bill.read). Those are made and changed only by the bill
+      // functions (advanceOrder, createManualBill, cancelBill), so a client may
+      // never create one.
+      // Actions: invoice.read, invoice.create, bill.read
       match /invoices/{id} {
         allow read: if canReadOwnScoped(companyId, resource.data);
-        allow create: if canCreateFact(companyId, request.resource.data);
+        allow create: if canCreateFact(companyId, request.resource.data)
+          && request.resource.data.get('type', '') != 'distributor_sale';
         allow update, delete: if false;
       }
 
@@ -596,9 +602,24 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // Company bills to distributors are written by functions.
-      // Action: bill.read
-      match /bills/{id} {
+      // The cancellation record of a bill (who, why, how much). Written by
+      // cancelBill; the owner and managers read it.
+      match /billCancellations/{id} {
+        allow read: if isStaff(companyId);
+        allow write: if false;
+      }
+
+      // The ledger behind a distributor's outstanding balance: one entry per
+      // bill, and a reversing entry when a bill is cancelled. Append-only and
+      // written by the bill functions only.
+      match /distributorLedger/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // How a payment was shared out over bills, one document per bill and
+      // payment. Written by the payment functions only.
+      match /paymentAllocations/{id} {
         allow read: if canReadScoped(companyId, resource.data);
         allow write: if false;
       }

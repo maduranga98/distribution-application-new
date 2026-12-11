@@ -33,6 +33,11 @@ export type CompanySettings = {
   logoPath: string;
   receiptFooter: string;
   invoiceFooter: string;
+  /** Where distributors pay; printed on bills. */
+  bankName: string;
+  bankBranch: string;
+  bankAccountName: string;
+  bankAccountNo: string;
   // Numbering
   orderPrefix: string;
   billPrefix: string;
@@ -71,6 +76,10 @@ export const SETTINGS_DEFAULTS: CompanySettings = {
   logoPath: '',
   receiptFooter: '',
   invoiceFooter: '',
+  bankName: '',
+  bankBranch: '',
+  bankAccountName: '',
+  bankAccountNo: '',
   orderPrefix: 'ORD',
   billPrefix: 'DB',
   grnPrefix: 'GRN',
@@ -140,6 +149,10 @@ export const companySchema = z.object({
   logoPath: optionalText(300),
   receiptFooter: optionalText(300),
   invoiceFooter: optionalText(300),
+  bankName: optionalText(100),
+  bankBranch: optionalText(100),
+  bankAccountName: optionalText(100),
+  bankAccountNo: optionalText(40),
 });
 
 export const numberingSchema = z
@@ -275,6 +288,10 @@ export function parseCompanyDoc(raw: unknown): CompanyDoc {
       logoPath: pickString(source, 'logoPath'),
       receiptFooter: pickString(source, 'receiptFooter'),
       invoiceFooter: pickString(source, 'invoiceFooter'),
+      bankName: pickString(source, 'bankName'),
+      bankBranch: pickString(source, 'bankBranch'),
+      bankAccountName: pickString(source, 'bankAccountName'),
+      bankAccountNo: pickString(source, 'bankAccountNo'),
       orderPrefix: pickString(source, 'orderPrefix') || SETTINGS_DEFAULTS.orderPrefix,
       billPrefix: pickString(source, 'billPrefix') || SETTINGS_DEFAULTS.billPrefix,
       grnPrefix: pickString(source, 'grnPrefix') || SETTINGS_DEFAULTS.grnPrefix,
@@ -314,6 +331,10 @@ export function sectionValues<S extends SettingsSection>(
       logoPath: s.logoPath,
       receiptFooter: s.receiptFooter,
       invoiceFooter: s.invoiceFooter,
+      bankName: s.bankName,
+      bankBranch: s.bankBranch,
+      bankAccountName: s.bankAccountName,
+      bankAccountNo: s.bankAccountNo,
     },
     numbering: {
       orderPrefix: s.orderPrefix,

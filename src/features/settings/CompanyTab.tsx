@@ -169,6 +169,38 @@ export function CompanyTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Comp
               </FormField>
             </fieldset>
           </Card>
+
+          <Card title={t('settings.company.bank')}>
+            <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-5">
+              <p className="text-sm text-neutral-500">{t('settings.company.bankHint')}</p>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <FormField
+                  label={t('settings.company.bankName')}
+                  error={fieldError(errors.bankName)}
+                >
+                  <Input {...register('bankName')} />
+                </FormField>
+                <FormField
+                  label={t('settings.company.bankBranch')}
+                  error={fieldError(errors.bankBranch)}
+                >
+                  <Input {...register('bankBranch')} />
+                </FormField>
+                <FormField
+                  label={t('settings.company.bankAccountName')}
+                  error={fieldError(errors.bankAccountName)}
+                >
+                  <Input {...register('bankAccountName')} />
+                </FormField>
+                <FormField
+                  label={t('settings.company.bankAccountNo')}
+                  error={fieldError(errors.bankAccountNo)}
+                >
+                  <Input inputMode="numeric" {...register('bankAccountNo')} />
+                </FormField>
+              </div>
+            </fieldset>
+          </Card>
         </div>
         <SectionFooter
           saving={saving}

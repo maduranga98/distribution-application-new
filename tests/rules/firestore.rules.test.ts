@@ -57,7 +57,17 @@ async function seed(): Promise<void> {
     await db
       .doc(`${A}/payments/pay1`)
       .set({ distributorId: 'd1', repId: 'rep1', createdBy: 'rep1' });
-    await db.doc(`${A}/bills/b1`).set({ distributorId: 'd1' });
+    await db
+      .doc(`${A}/invoices/DB-000001`)
+      .set({
+        type: 'distributor_sale',
+        distributorId: 'd1',
+        status: 'issued',
+        totals: { total: 1 },
+      });
+    await db.doc(`${A}/distributorLedger/DB-000001`).set({ distributorId: 'd1', amount: 1 });
+    await db.doc(`${A}/billCancellations/DB-000001`).set({ distributorId: 'd1', reason: 'x' });
+    await db.doc(`${A}/paymentAllocations/pa1`).set({ distributorId: 'd1', billId: 'DB-000001' });
     await db.doc(`${A}/stockBalances/sb1`).set({ distributorId: 'd1', qty: 10 });
     await db.doc(`${A}/dailyStats/ds1`).set({ distributorId: 'd1', sales: 100 });
     await db.doc(`${A}/distributorBalances/db1`).set({ distributorId: 'd1', balance: 0 });
@@ -228,7 +238,15 @@ describe('derived values and workflow status are server-only', () => {
     await assertFails(db.doc(`${A}/stockBalances/new`).set({ distributorId: 'd1', qty: 1 }));
     await assertFails(db.doc(`${A}/dailyStats/ds1`).update({ sales: 1 }));
     await assertFails(db.doc(`${A}/distributorBalances/db1`).update({ balance: 1 }));
-    await assertFails(db.doc(`${A}/bills/b1`).update({ total: 1 }));
+    await assertFails(db.doc(`${A}/invoices/DB-000001`).update({ status: 'paid' }));
+    await assertFails(db.doc(`${A}/invoices/DB-000001`).delete());
+    await assertFails(
+      db.doc(`${A}/invoices/DB-000002`).set({ type: 'distributor_sale', distributorId: 'd1' }),
+    );
+    await assertFails(db.doc(`${A}/distributorLedger/DB-000001`).update({ amount: 0 }));
+    await assertFails(db.doc(`${A}/distributorLedger/x`).set({ distributorId: 'd1', amount: 1 }));
+    await assertFails(db.doc(`${A}/billCancellations/x`).set({ distributorId: 'd1' }));
+    await assertFails(db.doc(`${A}/paymentAllocations/x`).set({ distributorId: 'd1' }));
     await assertFails(db.doc(`${A}/counters/order`).update({ value: 1 }));
     // Staff may read counters (settings shows the next number); nobody may write.
     await assertSucceeds(db.doc(`${A}/counters/order`).get());
@@ -313,7 +331,7 @@ const PROBES: Partial<Record<Action, Probe>> = {
   'payment.read': (db) => db.doc(`${A}/payments/pay1`).get(),
   'payment.create': (db, uid) =>
     db.doc(`${A}/payments/probe`).set({ distributorId: 'd1', repId: 'rep1', createdBy: uid }),
-  'bill.read': (db) => db.doc(`${A}/bills/b1`).get(),
+  'bill.read': (db) => db.doc(`${A}/invoices/DB-000001`).get(),
   'stock.read': (db) => db.doc(`${A}/stockBalances/sb1`).get(),
   'stock.adjust': (db, uid) =>
     db.doc(`${A}/stockMovements/probe`).set({

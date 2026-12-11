@@ -35,7 +35,7 @@ export type AdvancePayload =
       note: string;
       lines: { productId: string; qtySet: number }[];
     }
-  | { action: 'bill'; orderId: string }
+  | { action: 'bill'; orderId: string; creditOverride?: { reason: string } }
   | { action: 'dispatch'; orderId: string; vehicleNo: string; driverName: string }
   | { action: 'reject'; orderId: string; reason: string }
   | { action: 'cancel'; orderId: string; reason: string };
@@ -46,6 +46,7 @@ export type AdvanceResult = {
   status: OrderStatus;
   alreadyDone: boolean;
   billId?: string;
+  billNo?: string;
   grnId?: string;
   grnNo?: string;
 };
@@ -124,6 +125,12 @@ export function orderErrorMessage(error: unknown): string {
       return t('orders.error.nothingSet');
     case 'nothing_to_bill':
       return t('orders.error.nothingToBill');
+    case 'credit_limit_exceeded':
+      return t('bills.error.creditExceeded');
+    case 'credit_override_forbidden':
+      return t('bills.error.overrideForbidden');
+    case 'invalid_bill':
+      return t('bills.error.invalidBill');
     case 'damaged_order':
       return t('orders.error.damaged');
     case 'transit_mismatch':

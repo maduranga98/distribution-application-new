@@ -3,7 +3,9 @@ import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RepAppPage } from '../features/auth/RepAppPage';
 import { BalancesPage } from '../features/balances/BalancesPage';
+import { BillDetailPage } from '../features/bills/BillDetailPage';
 import { BillsPage } from '../features/bills/BillsPage';
+import { ManualBillPage } from '../features/bills/ManualBillPage';
 import { CustomerDetailPage } from '../features/customers/CustomerDetailPage';
 import { CustomerImportPage } from '../features/customers/CustomerImportPage';
 import { CustomersPage } from '../features/customers/CustomersPage';
@@ -70,6 +72,11 @@ export const router = createBrowserRouter([
               { path: 'grn/:id/edit', element: <GrnFormPage /> },
               { path: 'grn/:id/receive', element: <ReceiveGrnPage /> },
               { path: 'bills', element: <BillsPage /> },
+              {
+                element: <RequireRole roles={['owner', 'manager']} redirectTo="/bills" />,
+                children: [{ path: 'bills/new', element: <ManualBillPage /> }],
+              },
+              { path: 'bills/:id', element: <BillDetailPage /> },
               { path: 'distributors', element: <DistributorsPage /> },
               { path: 'distributors/import', element: <DistributorImportPage /> },
               { path: 'distributors/:id', element: <DistributorDetailPage /> },

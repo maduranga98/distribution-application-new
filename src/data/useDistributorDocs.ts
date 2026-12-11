@@ -22,6 +22,8 @@ type Options = {
   max: number;
   /** Newest first by this field. Needs a composite index with distributorId. */
   newestBy?: string;
+  /** Only documents whose `type` field equals this (e.g. 'distributor_sale' invoices). */
+  type?: string;
 };
 
 /**
@@ -37,15 +39,16 @@ export function useDistributorDocs<T>(
   options: Options,
 ): DocsState<T> {
   const [stored, setStored] = useState<Stored<DocsState<T>> | null>(null);
-  const { max, newestBy } = options;
+  const { max, newestBy, type } = options;
   const key =
     companyId && distributorId
-      ? `${companyId}/${collectionName}/${distributorId}/${newestBy ?? ''}/${max}`
+      ? `${companyId}/${collectionName}/${distributorId}/${type ?? ''}/${newestBy ?? ''}/${max}`
       : null;
 
   useEffect(() => {
     if (!companyId || !distributorId || !key) return;
     const constraints: QueryConstraint[] = [where('distributorId', '==', distributorId)];
+    if (type) constraints.push(where('type', '==', type));
     if (newestBy) constraints.push(orderBy(newestBy, 'desc'));
     constraints.push(limit(max));
     return onSnapshot(
@@ -60,7 +63,7 @@ export function useDistributorDocs<T>(
         }),
       (error) => setStored({ key, result: { status: 'error', message: error.message } }),
     );
-  }, [companyId, collectionName, distributorId, parse, max, newestBy, key]);
+  }, [companyId, collectionName, distributorId, parse, max, newestBy, type, key]);
 
   if (!key || stored?.key !== key) return { status: 'loading' };
   return stored.result;
