@@ -60,6 +60,14 @@ type DataTableProps<T> = {
     selectedIds: ReadonlySet<string>;
     onChange: (ids: Set<string>) => void;
   };
+  /**
+   * Replaces the built-in page controls, for lists paged by the server. The
+   * table then shows every row it is given (search and sort stay local).
+   */
+  footer?: ReactNode;
+  /** Replaces the built-in CSV export (for example, to export every page). */
+  onExport?: () => void;
+  exporting?: boolean;
 };
 
 function columnLabel<T>(column: Column<T, unknown>): string {
@@ -90,6 +98,9 @@ export function DataTable<T>({
   onRowClick,
   toolbar,
   selection,
+  footer,
+  onExport,
+  exporting = false,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
@@ -155,7 +166,7 @@ export function DataTable<T>({
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
+    getPaginationRowModel: footer === undefined ? getPaginationRowModel() : undefined,
     initialState: { pagination: { pageSize } },
   });
 
@@ -297,7 +308,7 @@ export function DataTable<T>({
     );
   }
 
-  const showFooter = !error && !loading && data.length > 0;
+  const showFooter = !error && !loading && data.length > 0 && footer === undefined;
 
   return (
     <div className="rounded-xl border border-neutral-200 bg-white">
@@ -341,8 +352,9 @@ export function DataTable<T>({
           </Popover>
           <Button
             variant="secondary"
-            onClick={exportCsv}
-            disabled={loading || Boolean(error) || filteredCount === 0}
+            onClick={onExport ?? exportCsv}
+            loading={exporting}
+            disabled={loading || Boolean(error) || (onExport === undefined && filteredCount === 0)}
           >
             <DownloadIcon className="size-4" />
             {t('table.exportCsv')}
@@ -351,6 +363,10 @@ export function DataTable<T>({
       </div>
 
       {body}
+
+      {footer !== undefined && !error && !loading && data.length > 0 && (
+        <div className="border-t border-neutral-100 p-3 text-sm text-neutral-600">{footer}</div>
+      )}
 
       {showFooter && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 p-3 text-sm text-neutral-600">

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { CompanyMode, Role } from '../lib/access';
+import type { Company } from '../data/useCompany';
+import type { Role } from '../lib/access';
 import type { AuthUser } from './auth-context';
 
 export type SessionUser = AuthUser;
@@ -15,7 +16,7 @@ export type Session =
       companyId: string;
       role: Role;
       distributorId: string | null;
-      company: { name: string; mode: CompanyMode };
+      company: Company;
       signOut: () => Promise<void>;
     };
 

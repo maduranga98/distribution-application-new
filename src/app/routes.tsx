@@ -4,6 +4,8 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { RepAppPage } from '../features/auth/RepAppPage';
 import { BalancesPage } from '../features/balances/BalancesPage';
 import { BillsPage } from '../features/bills/BillsPage';
+import { CustomerDetailPage } from '../features/customers/CustomerDetailPage';
+import { CustomerImportPage } from '../features/customers/CustomerImportPage';
 import { CustomersPage } from '../features/customers/CustomersPage';
 import { DistributorDetailPage } from '../features/distributors/DistributorDetailPage';
 import { DistributorImportPage } from '../features/distributors/DistributorImportPage';
@@ -71,6 +73,8 @@ export const router = createBrowserRouter([
                 children: [{ path: 'stock/opening-import', element: <OpeningImportPage /> }],
               },
               { path: 'customers', element: <CustomersPage /> },
+              { path: 'customers/import', element: <CustomerImportPage /> },
+              { path: 'customers/:id', element: <CustomerDetailPage /> },
               { path: 'team', element: <TeamPage /> },
               { path: 'reps', element: <Navigate to="/team" replace /> },
               { path: 'payments', element: <PaymentsPage /> },

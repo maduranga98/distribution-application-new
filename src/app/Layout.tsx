@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { canAccess } from '../lib/access';
 import { t } from '../lib/i18n';
 import { Button } from '../ui/Button';
 import { Drawer } from '../ui/Drawer';
@@ -8,7 +7,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { Sidebar, SidebarNav } from './Sidebar';
 import { StatusScreen } from './StatusScreen';
 import { TopBar } from './TopBar';
-import { findNavItem } from './navigation';
+import { findNavItem, isNavItemVisible } from './navigation';
 import { useReadySession, useSession } from './session-context';
 import { useMediaQuery } from './useMediaQuery';
 
@@ -22,7 +21,11 @@ function Shell() {
   const collapsed = collapsedChoice ?? !isDesktop;
 
   const item = findNavItem(pathname);
-  const allowed = !item || canAccess(item, role, company.mode);
+  const allowed =
+    !item ||
+    isNavItemVisible(item, role, company.mode, {
+      companySeesShopData: company.companySeesShopData,
+    });
 
   return (
     <div className="flex h-dvh bg-neutral-50">
