@@ -3,6 +3,7 @@ rules_version = '2';
 // Files live under companies/{companyId}/... and are visible only to that
 // company's signed-in users (companyId custom claim).
 //   logo/{file}                         company logo, owner and manager write
+//   products/{file}                     product images, owner and manager write
 //   attachments/{scope}/{path=**}       scope is 'company' or a distributorId;
 //                                       staff and store reach every scope,
 //                                       distributors and reps their own distributor
@@ -49,6 +50,18 @@ service firebase.storage {
       allow create, update: if isStaff(companyId)
         && isImage()
         && request.resource.size < 2 * 1024 * 1024;
+      allow delete: if isStaff(companyId);
+    }
+
+    // Product images are small compressed pictures named {productId}-{time}.{ext};
+    // a replacement is a new file, and the old one is deleted by the dashboard.
+    match /companies/{companyId}/products/{fileName} {
+      allow read: if sameCompany(companyId);
+      allow create: if isStaff(companyId)
+        && resource == null
+        && isImage()
+        && request.resource.size < 2 * 1024 * 1024;
+      allow update: if false;
       allow delete: if isStaff(companyId);
     }
 

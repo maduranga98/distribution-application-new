@@ -109,6 +109,16 @@ service cloud.firestore {
       ];
     }
 
+    // A price history entry: created now, by the caller, with old and new prices.
+    function validPriceHistory() {
+      return request.resource.data.at == request.time
+        && request.resource.data.by.uid == request.auth.uid
+        && request.resource.data.by.role == request.auth.token.role
+        && request.resource.data.source in ['form', 'import', 'bulk', 'priceList']
+        && request.resource.data.old is map
+        && request.resource.data.new is map;
+    }
+
     // ------------------------------------------------------------ company tree
 
     match /companies/{companyId} {
@@ -158,6 +168,49 @@ service cloud.firestore {
         allow read: if sameCompany(companyId);
         allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
         allow delete: if false;
+
+        // Create-only price history: who changed which prices, and when.
+        // `old` and `new` hold only the prices that changed. Staff only.
+        match /priceHistory/{entryId} {
+          allow read: if isStaff(companyId);
+          allow create: if isStaff(companyId) && validPriceHistory();
+          allow update, delete: if false;
+        }
+      }
+
+      // Categories, brands and price lists are master data like products:
+      // read by everyone in the company, written by owner and manager, never
+      // deleted (use active = false). Actions: masterData.read, masterData.write
+      match /categories/{id} {
+        allow read: if sameCompany(companyId);
+        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow delete: if false;
+      }
+
+      match /brands/{id} {
+        allow read: if sameCompany(companyId);
+        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow delete: if false;
+      }
+
+      // A price list, its per-product overrides (items; a removed override
+      // stays with active = false) and its create-only price history.
+      match /priceLists/{id} {
+        allow read: if sameCompany(companyId);
+        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow delete: if false;
+
+        match /items/{itemId} {
+          allow read: if sameCompany(companyId);
+          allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+          allow delete: if false;
+        }
+
+        match /priceHistory/{entryId} {
+          allow read: if isStaff(companyId);
+          allow create: if isStaff(companyId) && validPriceHistory();
+          allow update, delete: if false;
+        }
       }
 
       match /stores/{id} {
@@ -301,6 +354,15 @@ service cloud.firestore {
       // Derived data: read-only for clients.
       // Action: stock.read
       match /stockBalances/{id} {
+        allow read: if canReadScoped(companyId, resource.data)
+          || (sameCompany(companyId) && isRole('store'))
+          || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
+        allow write: if false;
+      }
+
+      // Every stock change is written by functions; clients only read.
+      // Action: stock.read
+      match /stockMovements/{id} {
         allow read: if canReadScoped(companyId, resource.data)
           || (sameCompany(companyId) && isRole('store'))
           || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));

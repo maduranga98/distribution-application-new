@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   flexRender,
   getCoreRowModel,
@@ -52,6 +52,14 @@ type DataTableProps<T> = {
   onRowClick?: (row: T) => void;
   /** Extra controls (filters, date range) shown beside the search box. */
   toolbar?: ReactNode;
+  /**
+   * Adds a checkbox column. Needs `getRowId`. The header checkbox selects or
+   * clears every row that matches the current search, on all pages.
+   */
+  selection?: {
+    selectedIds: ReadonlySet<string>;
+    onChange: (ids: Set<string>) => void;
+  };
 };
 
 function columnLabel<T>(column: Column<T, unknown>): string {
@@ -81,16 +89,64 @@ export function DataTable<T>({
   getRowId,
   onRowClick,
   toolbar,
+  selection,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
+  const selectedIds = selection?.selectedIds;
+  const onSelectionChange = selection?.onChange;
+  const allColumns = useMemo<ColumnDef<T>[]>(() => {
+    if (!selectedIds || !onSelectionChange) return columns;
+    const toggle = (ids: readonly string[], on: boolean) => {
+      const next = new Set(selectedIds);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      onSelectionChange(next);
+    };
+    const selectColumn: ColumnDef<T> = {
+      id: '__select',
+      enableSorting: false,
+      enableHiding: false,
+      header: ({ table: current }) => {
+        const ids = current.getFilteredRowModel().rows.map((row) => row.id);
+        const chosen = ids.filter((id) => selectedIds.has(id)).length;
+        return (
+          <input
+            type="checkbox"
+            aria-label={t('table.selectAll')}
+            checked={ids.length > 0 && chosen === ids.length}
+            ref={(node) => {
+              if (node) node.indeterminate = chosen > 0 && chosen < ids.length;
+            }}
+            onChange={(event) => toggle(ids, event.target.checked)}
+            className="size-4 cursor-pointer rounded border-neutral-300 accent-accent-600"
+          />
+        );
+      },
+      cell: ({ row }) => (
+        <input
+          type="checkbox"
+          aria-label={t('table.selectRow')}
+          checked={selectedIds.has(row.id)}
+          onChange={(event) => toggle([row.id], event.target.checked)}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+          className="size-4 cursor-pointer rounded border-neutral-300 accent-accent-600"
+        />
+      ),
+    };
+    return [selectColumn, ...columns];
+  }, [columns, selectedIds, onSelectionChange]);
+
   // TanStack Table returns unmemoizable functions; this app does not use React Compiler.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable<T>({
     data: data as T[],
-    columns,
+    columns: allColumns,
     getRowId,
     state: { sorting, globalFilter, columnVisibility },
     onSortingChange: setSorting,

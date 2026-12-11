@@ -63,6 +63,40 @@ describe('logos', () => {
   });
 });
 
+describe('product images', () => {
+  const image = (name: string) => `companies/${COMPANY_A}/products/${name}`;
+
+  it('are readable by everyone in the company, not by another company', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await context.storage().ref(image('p1-1.webp')).put(bytes(10), { contentType: 'image/webp' });
+    });
+    for (const key of ['ownerA', 'storeA', 'distributorA1', 'repA1'] as const) {
+      await assertSucceeds(as(env, key).storage().ref(image('p1-1.webp')).getMetadata());
+    }
+    await assertFails(as(env, 'ownerB').storage().ref(image('p1-1.webp')).getMetadata());
+  });
+
+  it('are uploaded by owner and manager as small images, never replaced', async () => {
+    await assertSucceeds(upload('ownerA', image('p1-2.png'), 100, PNG));
+    await assertSucceeds(upload('managerA', image('p2-1.png'), 100, PNG));
+    await assertFails(upload('ownerA', image('p1-2.png'), 100, PNG));
+    await assertFails(upload('storeA', image('p3-1.png'), 100, PNG));
+    await assertFails(upload('distributorA1', image('p3-2.png'), 100, PNG));
+    await assertFails(upload('ownerA', image('p4.svg'), 10, { contentType: 'image/svg+xml' }));
+    await assertFails(upload('ownerA', image('p4.pdf'), 10, PDF));
+    await assertFails(upload('ownerA', image('big.png'), 3 * 1024 * 1024, PNG));
+    await assertFails(upload('ownerB', image('p5.png'), 10, PNG));
+  });
+
+  it('are deleted by staff only', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await context.storage().ref(image('p9.png')).put(bytes(10), PNG);
+    });
+    await assertFails(as(env, 'storeA').storage().ref(image('p9.png')).delete());
+    await assertSucceeds(as(env, 'managerA').storage().ref(image('p9.png')).delete());
+  });
+});
+
 describe('attachments', () => {
   const file = (scope: string, name: string) =>
     `companies/${COMPANY_A}/attachments/${scope}/${name}`;
