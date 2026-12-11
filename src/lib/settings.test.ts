@@ -105,6 +105,7 @@ describe('stockSchema and salesSchema', () => {
       creditLimitMode: 'warn',
       allowFreeReturns: false,
       attendanceRequired: true,
+      companySeesShopData: true,
     };
     expect(salesSchema.safeParse(base).success).toBe(true);
     expect(salesSchema.safeParse({ ...base, vatRate: 101 }).success).toBe(false);
@@ -151,5 +152,14 @@ describe('formatDocumentNumber', () => {
   it('pads to six digits', () => {
     expect(formatDocumentNumber('ORD', 123)).toBe('ORD-000123');
     expect(formatDocumentNumber('DB', 1)).toBe('DB-000001');
+  });
+});
+
+describe('companySeesShopData', () => {
+  it('defaults to true and reads a stored false', () => {
+    expect(parseCompanyDoc({ settings: {} }).settings.companySeesShopData).toBe(true);
+    expect(
+      parseCompanyDoc({ settings: { companySeesShopData: false } }).settings.companySeesShopData,
+    ).toBe(false);
   });
 });

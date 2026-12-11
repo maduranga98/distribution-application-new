@@ -5,6 +5,8 @@ import { RepAppPage } from '../features/auth/RepAppPage';
 import { BalancesPage } from '../features/balances/BalancesPage';
 import { BillsPage } from '../features/bills/BillsPage';
 import { CustomersPage } from '../features/customers/CustomersPage';
+import { DistributorDetailPage } from '../features/distributors/DistributorDetailPage';
+import { DistributorImportPage } from '../features/distributors/DistributorImportPage';
 import { DistributorsPage } from '../features/distributors/DistributorsPage';
 import { GrnPage } from '../features/grn/GrnPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
@@ -47,6 +49,8 @@ export const router = createBrowserRouter([
               { path: 'grn', element: <GrnPage /> },
               { path: 'bills', element: <BillsPage /> },
               { path: 'distributors', element: <DistributorsPage /> },
+              { path: 'distributors/import', element: <DistributorImportPage /> },
+              { path: 'distributors/:id', element: <DistributorDetailPage /> },
               { path: 'products', element: <ProductsPage /> },
               { path: 'stores', element: <StoresPage /> },
               { path: 'customers', element: <CustomersPage /> },

@@ -47,6 +47,8 @@ export type CompanySettings = {
   creditLimitMode: CreditLimitMode;
   allowFreeReturns: boolean;
   attendanceRequired: boolean;
+  /** Whether the company may see each distributor's shops (read-only) on its page. */
+  companySeesShopData: boolean;
   // Messaging
   smsEnabled: boolean;
   smsTemplate: string;
@@ -76,6 +78,7 @@ export const SETTINGS_DEFAULTS: CompanySettings = {
   creditLimitMode: 'warn',
   allowFreeReturns: false,
   attendanceRequired: false,
+  companySeesShopData: true,
   smsEnabled: false,
   smsTemplate: DEFAULT_SMS_TEMPLATE,
   smsSenderId: '',
@@ -165,6 +168,7 @@ export const salesSchema = z.object({
   creditLimitMode: z.enum(CREDIT_LIMIT_MODES, { error: 'settings.error.required' }),
   allowFreeReturns: z.boolean(),
   attendanceRequired: z.boolean(),
+  companySeesShopData: z.boolean(),
 });
 
 export const SMS_TEMPLATE_MAX = 480;
@@ -274,6 +278,7 @@ export function parseCompanyDoc(raw: unknown): CompanyDoc {
       creditLimitMode: creditMode === 'block' || creditMode === 'warn' ? creditMode : 'warn',
       allowFreeReturns: pickBoolean(source, 'allowFreeReturns'),
       attendanceRequired: pickBoolean(source, 'attendanceRequired'),
+      companySeesShopData: pickBoolean(source, 'companySeesShopData'),
       smsEnabled: pickBoolean(source, 'smsEnabled'),
       smsTemplate: pickString(source, 'smsTemplate'),
       smsSenderId: pickString(source, 'smsSenderId'),
@@ -313,6 +318,7 @@ export function sectionValues<S extends SettingsSection>(
       creditLimitMode: s.creditLimitMode,
       allowFreeReturns: s.allowFreeReturns,
       attendanceRequired: s.attendanceRequired,
+      companySeesShopData: s.companySeesShopData,
     },
     messaging: { smsEnabled: s.smsEnabled, smsTemplate: s.smsTemplate },
   };
