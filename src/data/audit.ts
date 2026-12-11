@@ -19,6 +19,21 @@ export type AuditEntry = {
   extra?: Record<string, string>;
 };
 
+/** The `who` record stored on audit and price history entries. */
+export function actorRecord(actor: AuditActor): {
+  uid: string;
+  email: string;
+  name: string;
+  role: Role;
+} {
+  return {
+    uid: actor.uid,
+    email: actor.email ?? '',
+    name: actor.displayName ?? '',
+    role: actor.role,
+  };
+}
+
 /**
  * Adds a create-only audit entry (who, what, old, new) at
  * companies/{companyId}/auditLog to a batch, so it commits atomically with the
@@ -34,12 +49,7 @@ export function addAuditEntry(
     ...entry.extra,
     at: serverTimestamp(),
     what: entry.what,
-    who: {
-      uid: actor.uid,
-      email: actor.email ?? '',
-      name: actor.displayName ?? '',
-      role: actor.role,
-    },
+    who: actorRecord(actor),
     old: entry.old,
     new: entry.new,
   });

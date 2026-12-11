@@ -14,6 +14,7 @@ export { Modal, type ModalProps } from './Modal';
 export { MoneyInput } from './MoneyInput';
 export { PageHeader } from './PageHeader';
 export { Popover } from './Popover';
+export { QuantityInput } from './QuantityInput';
 export { Select, type SelectOption, type SelectProps } from './Select';
 export { Spinner } from './Spinner';
 export { StatCard } from './StatCard';

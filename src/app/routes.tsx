@@ -12,6 +12,10 @@ import { GrnPage } from '../features/grn/GrnPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
 import { OverviewPage } from '../features/overview/OverviewPage';
 import { PaymentsPage } from '../features/payments/PaymentsPage';
+import { PriceListDetailPage } from '../features/products/PriceListDetailPage';
+import { PriceListsPage } from '../features/products/PriceListsPage';
+import { ProductDetailPage } from '../features/products/ProductDetailPage';
+import { ProductImportPage } from '../features/products/ProductImportPage';
 import { ProductsPage } from '../features/products/ProductsPage';
 import { RepsPage } from '../features/reps/RepsPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
@@ -52,6 +56,10 @@ export const router = createBrowserRouter([
               { path: 'distributors/import', element: <DistributorImportPage /> },
               { path: 'distributors/:id', element: <DistributorDetailPage /> },
               { path: 'products', element: <ProductsPage /> },
+              { path: 'products/import', element: <ProductImportPage /> },
+              { path: 'products/price-lists', element: <PriceListsPage /> },
+              { path: 'products/price-lists/:id', element: <PriceListDetailPage /> },
+              { path: 'products/:id', element: <ProductDetailPage /> },
               { path: 'stores', element: <StoresPage /> },
               { path: 'customers', element: <CustomersPage /> },
               { path: 'reps', element: <RepsPage /> },
