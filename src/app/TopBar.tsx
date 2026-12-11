@@ -3,6 +3,7 @@ import { Badge } from '../ui/Badge';
 import { IconButton } from '../ui/IconButton';
 import { MenuIcon, PanelIcon } from '../ui/icons';
 import { useReadySession } from './session-context';
+import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
 
 type TopBarProps = {
@@ -16,7 +17,7 @@ export function TopBar({ sidebarCollapsed, onToggleSidebar, onOpenNav }: TopBarP
   const modeLabel = t(`mode.${company.mode}`);
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-neutral-200 bg-white px-4">
+    <header className="print:hidden flex h-14 shrink-0 items-center gap-2 border-b border-neutral-200 bg-white px-4">
       <IconButton
         label={t('nav.openMenu')}
         icon={<MenuIcon />}
@@ -33,6 +34,7 @@ export function TopBar({ sidebarCollapsed, onToggleSidebar, onOpenNav }: TopBarP
       <Badge tone="accent" className="shrink-0">
         <span aria-label={t('mode.label', { mode: modeLabel })}>{modeLabel}</span>
       </Badge>
+      <NotificationBell />
       <UserMenu />
     </header>
   );

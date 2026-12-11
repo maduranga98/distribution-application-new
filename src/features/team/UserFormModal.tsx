@@ -95,10 +95,15 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
 
   const roleOptions = useMemo(() => {
     const allowed: CreatableRole[] = [...assignableRoles(actor.role)];
-    const base = user ? (editingRep ? ['rep' as const] : allowed.filter((r) => r !== 'rep')) : allowed;
-    const list: CreatableRole[] = user && !base.includes(user.role as CreatableRole)
-      ? [...base, user.role as CreatableRole]
-      : base;
+    const base = user
+      ? editingRep
+        ? ['rep' as const]
+        : allowed.filter((r) => r !== 'rep')
+      : allowed;
+    const list: CreatableRole[] =
+      user && !base.includes(user.role as CreatableRole)
+        ? [...base, user.role as CreatableRole]
+        : base;
     return list.map((value) => ({ value, label: roleLabel(value) }));
   }, [actor.role, user, editingRep]);
 
@@ -110,7 +115,9 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
         (vehicle.repId === null || vehicle.repId === user?.uid),
     )
     .map((vehicle) => ({ value: vehicle.id, label: vehicle.registrationNo }));
-  const routeOptions = routes.filter((route) => route.active && route.distributorId === distributorId);
+  const routeOptions = routes.filter(
+    (route) => route.active && route.distributorId === distributorId,
+  );
 
   const close = () => {
     if (isDirty && !saving) setConfirmDiscard(true);
@@ -212,11 +219,7 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
                 {...register('role')}
               />
             </FormField>
-            <FormField
-              label={t('team.form.name')}
-              error={fieldError(errors.displayName)}
-              required
-            >
+            <FormField label={t('team.form.name')} error={fieldError(errors.displayName)} required>
               <Input autoComplete="off" {...register('displayName')} />
             </FormField>
 

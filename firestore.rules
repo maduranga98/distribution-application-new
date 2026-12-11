@@ -7,7 +7,7 @@ rules_version = '2';
 // two in step.
 //
 // Clients write only master data and append-only facts. Derived values
-// (balances, stockBalances, dailyStats, counters) and the status of orders and
+// (balances, stockBalances, dailyStats, counters), orders and the status of
 // GRNs are written by Cloud Functions (Admin SDK), which bypass these rules.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -84,16 +84,6 @@ service cloud.firestore {
       );
     }
 
-    // Initial workflow status for orders. Later changes go through advanceOrder only.
-    function isInitialStatus(data) {
-      return data.status == 'pending';
-    }
-
-    // Fields clients may never change on an order after creation.
-    function workflowKeys() {
-      return ['status', 'statusHistory', 'number', 'distributorId', 'repId', 'createdBy', 'createdAt'];
-    }
-
     // The company runs in direct mode (one distributor, 'self'). One document read.
     function isDirectMode(companyId) {
       return get(/databases/$(database)/documents/companies/$(companyId)).data.settings.get('mode', 'principal') == 'direct';
@@ -139,7 +129,7 @@ service cloud.firestore {
         'allowNegativeStock', 'lowStockThreshold',
         'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
         'allowFreeReturns', 'attendanceRequired', 'companySeesShopData',
-        'smsEnabled', 'smsTemplate', 'smsGrnSent'
+        'smsEnabled', 'smsTemplate', 'smsGrnSent', 'orderEmailEnabled'
       ];
     }
 
@@ -499,29 +489,49 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // Orders: created as 'pending'; status moves only through advanceOrder.
-      // While pending, owner, manager and the owning distributor may edit
-      // lines and notes. Reps create only.
-      // Actions: order.read, order.create
+      // Orders are written only by Cloud Functions: placeOrder creates one (with
+      // its number, its prices and its first history entry) and advanceOrder
+      // moves it. A client reads them: owner and manager see every order, a
+      // distributor its own, a rep the ones it took, the store role all of them
+      // (it picks them).
+      // Action: order.read (order.create and order.advance are enforced by the functions)
       match /orders/{id} {
         allow read: if canReadOwnScoped(companyId, resource.data)
           || (sameCompany(companyId) && isRole('store'));
-        allow create: if sameCompany(companyId)
-          && isInitialStatus(request.resource.data)
-          && isCreator()
-          && (
-            isAnyRole(['owner', 'manager'])
-            || (isRole('distributor') && sameDistributor(request.resource.data))
-            || (sameDistributor(request.resource.data) && repOwns(request.resource.data))
-          );
-        allow update: if sameCompany(companyId)
-          && resource.data.status == 'pending'
-          && !changesAny(workflowKeys())
-          && (
-            isAnyRole(['owner', 'manager'])
-            || (isRole('distributor') && sameDistributor(resource.data))
-          );
-        allow delete: if false;
+        allow write: if false;
+      }
+
+      // The store's pick list for an order, written by advanceOrder.
+      match /pickLists/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow write: if false;
+      }
+
+      // Stock held for accepted orders (one per order and product) and the
+      // running total held per store and product. Available stock is on hand
+      // less the total. Derived data: written by advanceOrder only.
+      match /reservations/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow write: if false;
+      }
+
+      match /reservedTotals/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow write: if false;
+      }
+
+      // The in-app bell. Each order event writes one document per audience
+      // ('company' for owner and manager, 'store', 'distributor'); a user reads
+      // only the audience that is theirs, so queries must filter on it (and a
+      // distributor also on its own distributorId). Written by functions only.
+      match /notifications/{id} {
+        allow read: if sameCompany(companyId) && (
+          (isAnyRole(['owner', 'manager']) && resource.data.audience == 'company')
+          || (isRole('store') && resource.data.audience == 'store')
+          || (isRole('distributor') && resource.data.audience == 'distributor'
+            && sameDistributor(resource.data))
+        );
+        allow write: if false;
       }
 
       // GRNs. A client writes only drafts: it creates one and edits it while its

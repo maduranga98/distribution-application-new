@@ -41,7 +41,8 @@ export function BlocksTab({ data }: Props) {
     [counters],
   );
   const reservedRepIds = useMemo(
-    () => reps.filter((rep) => (counterByRep.get(rep.uid)?.blockCount ?? 0) > 0).map((rep) => rep.uid),
+    () =>
+      reps.filter((rep) => (counterByRep.get(rep.uid)?.blockCount ?? 0) > 0).map((rep) => rep.uid),
     [reps, counterByRep],
   );
 
@@ -61,7 +62,11 @@ export function BlocksTab({ data }: Props) {
       const counter = counterByRep.get(rep.uid);
       const repBlocks = byRep.get(rep.uid) ?? [];
       const reserved = (counter?.blockCount ?? 0) > 0;
-      const used = !reserved ? 0 : counts.status === 'ready' ? (counts.counts.get(rep.uid) ?? 0) : null;
+      const used = !reserved
+        ? 0
+        : counts.status === 'ready'
+          ? (counts.counts.get(rep.uid) ?? 0)
+          : null;
       const usage = repUsage(repBlocks, used ?? 0);
       return {
         rep,

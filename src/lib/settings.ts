@@ -54,6 +54,8 @@ export type CompanySettings = {
   smsTemplate: string;
   /** Text the distributor when a GRN is sent ("GRN GRN-000012 sent, 3 items"). Needs smsEnabled. */
   smsGrnSent: boolean;
+  /** Email the company owners when a distributor places an order (Trigger Email extension). */
+  orderEmailEnabled: boolean;
   /** Set by support only; never written from the dashboard. */
   smsSenderId: string;
 };
@@ -84,6 +86,7 @@ export const SETTINGS_DEFAULTS: CompanySettings = {
   smsEnabled: false,
   smsTemplate: DEFAULT_SMS_TEMPLATE,
   smsGrnSent: false,
+  orderEmailEnabled: false,
   smsSenderId: '',
 };
 
@@ -180,6 +183,7 @@ export const messagingSchema = z
   .object({
     smsEnabled: z.boolean(),
     smsGrnSent: z.boolean(),
+    orderEmailEnabled: z.boolean(),
     smsTemplate: z
       .string({ error: 'settings.error.required' })
       .trim()
@@ -286,6 +290,7 @@ export function parseCompanyDoc(raw: unknown): CompanyDoc {
       smsEnabled: pickBoolean(source, 'smsEnabled'),
       smsTemplate: pickString(source, 'smsTemplate'),
       smsGrnSent: pickBoolean(source, 'smsGrnSent'),
+      orderEmailEnabled: pickBoolean(source, 'orderEmailEnabled'),
       smsSenderId: pickString(source, 'smsSenderId'),
     },
   };
@@ -328,6 +333,7 @@ export function sectionValues<S extends SettingsSection>(
     messaging: {
       smsEnabled: s.smsEnabled,
       smsGrnSent: s.smsGrnSent,
+      orderEmailEnabled: s.orderEmailEnabled,
       smsTemplate: s.smsTemplate,
     },
   };

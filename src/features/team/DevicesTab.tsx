@@ -73,7 +73,8 @@ export function DevicesTab({ data }: Props) {
         id: 'lastSeen',
         header: t('team.devices.col.lastSeen'),
         accessorFn: (row) => row.lastSeenAt?.toISOString() ?? '',
-        cell: ({ row }) => (row.original.lastSeenAt ? formatDateTime(row.original.lastSeenAt) : '—'),
+        cell: ({ row }) =>
+          row.original.lastSeenAt ? formatDateTime(row.original.lastSeenAt) : '—',
       },
       {
         id: 'blocks',
@@ -118,9 +119,12 @@ export function DevicesTab({ data }: Props) {
     setBusy(true);
     try {
       await setDeviceRevoked(pending.device.repId, pending.device.deviceId, pending.revoke);
-      toast.show(pending.revoke ? t('team.devices.revokedToast') : t('team.devices.restoredToast'), {
-        tone: 'success',
-      });
+      toast.show(
+        pending.revoke ? t('team.devices.revokedToast') : t('team.devices.restoredToast'),
+        {
+          tone: 'success',
+        },
+      );
       setPending(null);
     } catch (caught) {
       toast.show(teamErrorMessage(caught, t('team.error.action')), { tone: 'error' });

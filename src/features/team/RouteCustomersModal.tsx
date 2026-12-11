@@ -3,15 +3,7 @@ import { saveRouteOrder } from '../../data/routesWrite';
 import { useRouteCustomers } from '../../data/useRouteCustomers';
 import { t } from '../../lib/i18n';
 import { moveItem, routeOrderUpdates, type Route, type RouteCustomer } from '../../lib/routes';
-import {
-  Button,
-  ConfirmDialog,
-  EmptyState,
-  IconButton,
-  Modal,
-  Spinner,
-  useToast,
-} from '../../ui';
+import { Button, ConfirmDialog, EmptyState, IconButton, Modal, Spinner, useToast } from '../../ui';
 import { ArrowDownIcon, ArrowUpIcon } from '../../ui/icons';
 import { teamErrorMessage } from './errors';
 import { useTeamContext } from './useTeamContext';

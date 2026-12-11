@@ -179,7 +179,8 @@ export async function runSendGrn(
     const [grnSnap, companySnap] = await Promise.all([tx.get(grnRef), tx.get(companyRef)]);
     if (!grnSnap.exists) throw new HttpsError('not-found', 'GRN not found.');
     const stored = readStored(grnSnap);
-    const mode: CompanyMode = companySnap.get('settings.mode') === 'direct' ? 'direct' : 'principal';
+    const mode: CompanyMode =
+      companySnap.get('settings.mode') === 'direct' ? 'direct' : 'principal';
     authorizeSend(caller, stored.distributorId, mode);
 
     if (stored.status === 'sent' || stored.status === 'approved') {
@@ -356,7 +357,8 @@ export async function runApproveGrn(
 ): Promise<GrnActionResult> {
   const grnId = readGrnId(data);
   const lines = readReceiptLines(dataOf(data).lines);
-  if (lines === null) throw new HttpsError('invalid-argument', 'The received quantities are not valid.');
+  if (lines === null)
+    throw new HttpsError('invalid-argument', 'The received quantities are not valid.');
   if (caller.role !== 'distributor') {
     throw new HttpsError('permission-denied', 'Only the distributor can approve a GRN.');
   }

@@ -11,7 +11,17 @@ import {
   type Route,
   type RouteFormValues,
 } from '../../lib/routes';
-import { Button, Checkbox, ConfirmDialog, FormField, Input, Modal, Select, Switch, useToast } from '../../ui';
+import {
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  FormField,
+  Input,
+  Modal,
+  Select,
+  Switch,
+  useToast,
+} from '../../ui';
 import { fieldError } from '../settings/fieldError';
 import { teamErrorMessage } from './errors';
 import { weekdayLabel } from './labels';
@@ -178,7 +188,9 @@ function FormModal({ onClose, route, data }: Props) {
             </legend>
             {repOptions.length === 0 ? (
               <p className="text-sm text-neutral-500">
-                {distributorId === '' ? t('team.form.routesChooseDistributor') : t('team.routes.noReps')}
+                {distributorId === ''
+                  ? t('team.form.routesChooseDistributor')
+                  : t('team.routes.noReps')}
               </p>
             ) : (
               <Controller

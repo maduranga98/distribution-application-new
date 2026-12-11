@@ -7,6 +7,7 @@ setGlobalOptions({ maxInstances: 10 });
 export { createCompany, createUser, setUserActive } from './auth';
 export { approveGrn, cancelGrn, rejectGrn, sendGrn } from './grn';
 export { setCompanyMode } from './companyMode';
+export { advanceOrder, onOrderGrnApproved, placeOrder } from './orders';
 export { revokeRepDevice, reserveInvoiceBlock, voidInvoiceBlock } from './numbering';
 export { assignVehicle, listUserSignIns, resetUserPassword, updateUser } from './team';
 export { onInvoiceCreated, onStockMovementCreated, recalcBalances } from './stock';

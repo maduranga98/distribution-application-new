@@ -12,7 +12,7 @@ import { readBool, readDate, readInt, readText, isRecord } from './readers';
 import { diffValues, type Scalar, type ValueChanges } from './settings';
 
 /** Order statuses that no longer count as open. Keep in step with advanceOrder. */
-export const CLOSED_ORDER_STATUSES = ['delivered', 'completed', 'cancelled', 'rejected'] as const;
+export const CLOSED_ORDER_STATUSES = ['grn_approved', 'cancelled', 'rejected'] as const;
 
 /** Highest credit limit accepted: Rs. 1,000,000,000.00 in cents. */
 export const MAX_CREDIT_LIMIT_CENTS = 100_000_000_000;

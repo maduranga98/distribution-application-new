@@ -34,7 +34,8 @@ function Body({ rep, data, onClose, onVoided }: Props & { rep: TeamUser }) {
 
   const list = useMemo(() => (blocks.status === 'ready' ? blocks.rows : []), [blocks]);
   const specs = useMemo<InvoiceCountSpec[]>(
-    () => list.map((block) => ({ key: block.id, repId: rep.uid, start: block.start, end: block.end })),
+    () =>
+      list.map((block) => ({ key: block.id, repId: rep.uid, start: block.start, end: block.end })),
     [list, rep.uid],
   );
   const counts = useInvoiceCounts(data.companyId, data.scope, specs, version);
@@ -153,7 +154,11 @@ function Body({ rep, data, onClose, onVoided }: Props & { rep: TeamUser }) {
         size="lg"
         title={t('team.blocks.detail.title', { name: rep.displayName, code: rep.repCode })}
         description={t('team.blocks.detail.description')}
-        footer={<Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>}
+        footer={
+          <Button variant="secondary" onClick={onClose}>
+            {t('common.close')}
+          </Button>
+        }
       >
         <div className="pb-2">
           <DataTable

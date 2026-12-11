@@ -28,15 +28,15 @@ function Shell() {
     });
 
   return (
-    <div className="flex h-dvh bg-neutral-50">
+    <div className="flex h-dvh bg-neutral-50 print:block print:h-auto">
       <Sidebar collapsed={collapsed} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col print:block">
         <TopBar
           sidebarCollapsed={collapsed}
           onToggleSidebar={() => setCollapsedChoice(!collapsed)}
           onOpenNav={() => setNavOpen(true)}
         />
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6 print:overflow-visible print:p-0">
           {allowed ? (
             <Outlet />
           ) : (

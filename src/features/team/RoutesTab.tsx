@@ -29,7 +29,9 @@ export function RoutesTab({ data }: Props) {
         id: 'name',
         header: t('team.routes.col.name'),
         accessorFn: (row) => row.name,
-        cell: ({ row }) => <span className="font-medium text-neutral-900">{row.original.name}</span>,
+        cell: ({ row }) => (
+          <span className="font-medium text-neutral-900">{row.original.name}</span>
+        ),
       },
       {
         id: 'code',
@@ -41,7 +43,9 @@ export function RoutesTab({ data }: Props) {
         id: 'distributor',
         header: t('team.routes.col.distributor'),
         accessorFn: (row) =>
-          row.distributorId ? (data.distributors.names.get(row.distributorId) ?? row.distributorId) : '',
+          row.distributorId
+            ? (data.distributors.names.get(row.distributorId) ?? row.distributorId)
+            : '',
       },
       { id: 'area', header: t('team.routes.col.area'), accessorFn: (row) => row.area },
       {

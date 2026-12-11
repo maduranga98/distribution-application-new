@@ -75,7 +75,7 @@ export function Brand({ collapsed }: { collapsed: boolean }) {
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
-      className={`hidden shrink-0 flex-col border-r border-neutral-200 bg-white transition-[width] duration-200 md:flex ${
+      className={`hidden print:hidden shrink-0 flex-col border-r border-neutral-200 bg-white transition-[width] duration-200 md:flex ${
         collapsed ? 'w-16' : 'w-64'
       }`}
     >
