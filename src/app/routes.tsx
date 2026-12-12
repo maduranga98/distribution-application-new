@@ -7,6 +7,7 @@ import { t } from '../lib/i18n';
 import { DASHBOARD_ROLES } from '../lib/permissions';
 import { Layout } from './Layout';
 import { NotFoundPage } from './NotFoundPage';
+import { PlaceholderPage } from './PlaceholderPage';
 import { GuestOnly, RequireAuth } from './RequireAuth';
 import { RequirePlatformAdmin } from './RequirePlatformAdmin';
 import { RequireRole } from './RequireRole';
@@ -248,6 +249,13 @@ export const router = createBrowserRouter([
                   { path: 'grn/:id', element: <GrnDetailPage /> },
                   { path: 'grn/:id/edit', element: <GrnFormPage /> },
                   { path: 'grn/:id/receive', element: <ReceiveGrnPage /> },
+                  { path: 'loading', element: <PlaceholderPage titleKey="nav.loading" /> },
+                  { path: 'closings', element: <PlaceholderPage titleKey="nav.closings" /> },
+                  {
+                    path: 'market-returns',
+                    element: <PlaceholderPage titleKey="nav.marketReturns" />,
+                  },
+                  { path: 'cashbook', element: <PlaceholderPage titleKey="nav.cashbook" /> },
                   { path: 'bills', element: <BillsPage /> },
                   {
                     element: <RequireRole roles={['owner', 'manager']} redirectTo="/bills" />,

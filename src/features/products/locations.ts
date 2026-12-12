@@ -19,7 +19,7 @@ export function locationName(item: Located, names: LocationNames): string {
 }
 
 export function locationTypeLabel(type: string): string {
-  return type === 'store' || type === 'distributor' || type === 'vehicle'
+  return type === 'store' || type === 'distributor' || type === 'vehicle' || type === 'returns'
     ? t(`products.stock.type.${type}` as MessageKey)
     : type;
 }

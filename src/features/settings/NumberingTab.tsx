@@ -3,6 +3,7 @@ import { useCounters, type CountersState } from '../../data/useCounters';
 import { t, type MessageKey } from '../../lib/i18n';
 import {
   COUNTER_KEYS,
+  FIXED_NUMBERING,
   formatDocumentNumber,
   type CompanyDoc,
   type SectionValues,
@@ -14,7 +15,6 @@ import type { SectionTabProps } from './types';
 import { useSectionForm } from './useSectionForm';
 
 type PrefixField = keyof SectionValues['numbering'];
-type CounterField = keyof typeof COUNTER_KEYS;
 
 const ROWS: readonly { field: PrefixField; labelKey: MessageKey; hintKey: MessageKey }[] = [
   {
@@ -30,10 +30,10 @@ const ROWS: readonly { field: PrefixField; labelKey: MessageKey; hintKey: Messag
   { field: 'grnPrefix', labelKey: 'settings.numbering.grn', hintKey: 'settings.numbering.grnHint' },
 ];
 
-function nextNumber(counters: CountersState, field: CounterField, prefix: string): string {
+function nextNumber(counters: CountersState, counter: string, prefix: string): string {
   if (counters.status === 'loading') return t('common.loading');
   if (counters.status === 'error') return t('settings.numbering.nextUnavailable');
-  const last = counters.last[COUNTER_KEYS[field]] ?? 0;
+  const last = counters.last[counter] ?? 0;
   return formatDocumentNumber(prefix, last + 1);
 }
 
@@ -78,7 +78,7 @@ export function NumberingTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Co
                 <div className="sm:pt-[1.625rem]">
                   <p className="text-xs text-neutral-500">{t('settings.numbering.next')}</p>
                   <p className="font-mono text-sm text-neutral-900">
-                    {nextNumber(counters, field, prefix)}
+                    {nextNumber(counters, COUNTER_KEYS[field], prefix)}
                   </p>
                 </div>
               </div>
@@ -96,9 +96,31 @@ export function NumberingTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Co
           <div>
             <p className="text-xs text-neutral-500">{t('settings.numbering.next')}</p>
             <p className="font-mono text-sm text-neutral-900">
-              {nextNumber(counters, 'invoicePrefix', doc.invoicePrefix)}
+              {nextNumber(counters, COUNTER_KEYS.invoicePrefix, doc.invoicePrefix)}
             </p>
           </div>
+        </div>
+        <div className="mt-5 border-t border-neutral-100 pt-5">
+          <p className="text-sm font-medium text-neutral-700">
+            {t('settings.numbering.fixedTitle')}
+          </p>
+          <p className="mt-1 text-sm text-neutral-500">{t('settings.numbering.fixedHint')}</p>
+          <dl className="mt-4 flex flex-col gap-3">
+            {FIXED_NUMBERING.map(({ counter, prefix, labelKey }) => (
+              <div key={counter} className="grid items-baseline gap-3 sm:grid-cols-[1fr_auto]">
+                <div>
+                  <dt className="text-sm text-neutral-700">{t(labelKey)}</dt>
+                  <dd className="font-mono text-sm text-neutral-900">{prefix}</dd>
+                </div>
+                <div>
+                  <p className="text-xs text-neutral-500">{t('settings.numbering.next')}</p>
+                  <p className="font-mono text-sm text-neutral-900">
+                    {nextNumber(counters, counter, prefix)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </dl>
         </div>
       </Card>
       <SectionFooter

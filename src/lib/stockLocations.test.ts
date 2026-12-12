@@ -5,6 +5,7 @@ import {
   locationLabel,
   locationOptions,
   parseLocation,
+  returnsLocation,
   storeLocation,
   type LocationNames,
 } from './stockLocations';
@@ -28,6 +29,23 @@ describe('transit locations', () => {
     expect(locationLabel('transit_g1', names)).toBe('In transit');
     const options = locationOptions(names, ['transit_g1', 'store_s1']);
     expect(options.map((option) => option.value)).not.toContain('transit_g1');
+  });
+});
+
+describe('returns locations', () => {
+  it('are parsed, labelled and offered only when they hold stock', () => {
+    expect(returnsLocation('d1')).toBe('ret_d1');
+    expect(parseLocation('ret_d1')).toEqual({ location: 'ret_d1', kind: 'returns', id: 'd1' });
+    expect(parseLocation('ret_')).toBeNull();
+    expect(locationLabel('ret_d1', names)).toBe('Market returns');
+    expect(locationOptions(names).map((o) => o.value)).not.toContain('ret_d1');
+    const options = locationOptions(names, ['ret_d1']);
+    expect(options.find((o) => o.value === 'ret_d1')).toMatchObject({
+      kind: 'returns',
+      label: 'Market returns',
+    });
+    // after the vehicles, before nothing else that can be picked
+    expect(options[options.length - 1]?.value).toBe('ret_d1');
   });
 });
 

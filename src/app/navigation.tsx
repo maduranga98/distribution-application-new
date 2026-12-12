@@ -5,9 +5,13 @@ import type { MessageKey } from '../lib/i18n';
 import {
   BalancesIcon,
   BillsIcon,
+  CashbookIcon,
+  ClosingsIcon,
   CustomersIcon,
   DistributorsIcon,
   GrnIcon,
+  LoadingIcon,
+  MarketReturnsIcon,
   MessageIcon,
   OrdersIcon,
   OverviewIcon,
@@ -44,6 +48,8 @@ const ALL_MODES = ['principal', 'direct'] as const;
 const PRINCIPAL_ONLY = ['principal'] as const;
 
 const COMPANY_STAFF = ['owner', 'manager'] as const;
+// The distributor operations screens: staff oversee, the distributor works in them.
+const STAFF_AND_DISTRIBUTOR = [...COMPANY_STAFF, 'distributor'] as const;
 
 /** The single source of truth for navigation, page titles and route access. */
 export const NAV_GROUPS: readonly NavGroup[] = [
@@ -80,6 +86,27 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         titleKey: 'nav.stock',
         icon: StockIcon,
         roles: [...COMPANY_STAFF, 'store', 'distributor'],
+        modes: ALL_MODES,
+      },
+      {
+        to: '/loading',
+        titleKey: 'nav.loading',
+        icon: LoadingIcon,
+        roles: STAFF_AND_DISTRIBUTOR,
+        modes: ALL_MODES,
+      },
+      {
+        to: '/closings',
+        titleKey: 'nav.closings',
+        icon: ClosingsIcon,
+        roles: STAFF_AND_DISTRIBUTOR,
+        modes: ALL_MODES,
+      },
+      {
+        to: '/market-returns',
+        titleKey: 'nav.marketReturns',
+        icon: MarketReturnsIcon,
+        roles: STAFF_AND_DISTRIBUTOR,
         modes: ALL_MODES,
       },
       {
@@ -156,6 +183,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         titleKey: 'nav.balances',
         icon: BalancesIcon,
         roles: [...COMPANY_STAFF, 'distributor'],
+        modes: ALL_MODES,
+      },
+      {
+        to: '/cashbook',
+        titleKey: 'nav.cashbook',
+        icon: CashbookIcon,
+        roles: STAFF_AND_DISTRIBUTOR,
         modes: ALL_MODES,
       },
     ],

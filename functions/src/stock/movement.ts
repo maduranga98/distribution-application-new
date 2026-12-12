@@ -9,6 +9,7 @@ export const MOVEMENT_TYPES = [
   'sale',
   'return',
   'damage',
+  'writeoff',
   'adjustment',
   'opening',
 ] as const;
@@ -78,6 +79,14 @@ export function checkMovement(data: unknown): MovementCheck {
   if (type === 'damage' && (from === null || to !== null)) {
     return { ok: false, reason: 'A damage movement has only a from location.' };
   }
+  // Destroyed or expired goods leave a tracked location for the outside world.
+  if (type === 'writeoff' && (from === null || to !== null)) {
+    return { ok: false, reason: 'A write-off has only a from location.' };
+  }
+  // A market returns area is never sellable: goods leave it by inspection, not by sale.
+  if (type === 'sale' && from?.kind === 'returns') {
+    return { ok: false, reason: 'Stock in a returns area cannot be sold.' };
+  }
   if (type === 'adjustment' && (from === null) === (to === null)) {
     return { ok: false, reason: 'An adjustment has exactly one of from and to.' };
   }
@@ -98,4 +107,28 @@ export function legsOf(movement: Movement): { location: ParsedLocation; delta: n
     legs.push({ location: movement.to, delta: movement.qty });
   }
   return legs;
+}
+
+/** The types a distributor may post by hand from the dashboard (the rules allow adjustment today). */
+const DISTRIBUTOR_MANUAL_TYPES: readonly MovementType[] = ['adjustment', 'damage', 'writeoff'];
+
+/**
+ * The vehicles whose ownership must be checked before a movement is applied.
+ * A distributor posts manual movements from the dashboard; the rules cannot look
+ * a vehicle up, so they require the movement to name the distributor and this
+ * check (run by applyMovement, from onStockMovementCreated) confirms every
+ * vehicle on it belongs to that distributor. Movements written by functions
+ * (GRN, sale, load) are not client-made and are not checked here.
+ */
+export function vehiclesToVerify(movement: Movement, refType: unknown): string[] {
+  if (
+    refType !== 'manual' ||
+    movement.distributorId === null ||
+    !DISTRIBUTOR_MANUAL_TYPES.includes(movement.type)
+  ) {
+    return [];
+  }
+  return [movement.from, movement.to]
+    .filter((leg): leg is ParsedLocation => leg !== null && leg.kind === 'vehicle')
+    .map((leg) => leg.id);
 }

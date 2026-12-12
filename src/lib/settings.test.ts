@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FIXED_NUMBERING,
   SECTION_SCHEMAS,
   SETTINGS_DEFAULTS,
   buildUpdate,
@@ -80,6 +81,40 @@ describe('numberingSchema', () => {
     expect(result.success).toBe(false);
     const fields = result.error?.issues.map((issue) => issue.path[0]);
     expect(fields).toEqual(expect.arrayContaining(['billPrefix', 'grnPrefix']));
+  });
+
+  it('refuses an editable prefix that a fixed one already uses', () => {
+    for (const prefix of ['LD', 'CL', 'CN', 'CCN', 'DEP', 'EXP']) {
+      const result = numberingSchema.safeParse({ ...valid, orderPrefix: prefix });
+      expect(result.success, prefix).toBe(false);
+    }
+  });
+});
+
+describe('FIXED_NUMBERING', () => {
+  it('lists the six fixed prefixes with distinct counters and prefixes', () => {
+    expect(FIXED_NUMBERING.map((entry) => [entry.counter, entry.prefix])).toEqual([
+      ['loading', 'LD'],
+      ['claim', 'CL'],
+      ['creditNote', 'CN'],
+      ['shopCreditNote', 'CCN'],
+      ['deposit', 'DEP'],
+      ['expense', 'EXP'],
+    ]);
+    expect(new Set(FIXED_NUMBERING.map((entry) => entry.prefix)).size).toBe(6);
+  });
+
+  it('formats the next number like the editable prefixes', () => {
+    expect(formatDocumentNumber('CCN', 1)).toBe('CCN-000001');
+  });
+
+  it('never collides with the default editable prefixes', () => {
+    const defaults = [
+      SETTINGS_DEFAULTS.orderPrefix,
+      SETTINGS_DEFAULTS.billPrefix,
+      SETTINGS_DEFAULTS.grnPrefix,
+    ];
+    for (const entry of FIXED_NUMBERING) expect(defaults).not.toContain(entry.prefix);
   });
 });
 

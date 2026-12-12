@@ -3,6 +3,7 @@
  *   store_{storeId}              a company store
  *   dist_{distributorId}         a distributor's warehouse (dist_self in direct mode)
  *   transit_{grnId}              goods on the road between a store and a distributor (GRN)
+ *   ret_{distributorId}          a distributor's market returns area: tracked, never sellable
  *   {vehicleId}                  a vehicle (any id without a known prefix)
  *   cust_{customerId}            a customer: the far end of a sale or a return
  *
@@ -11,7 +12,7 @@
  * system: movements to or from it change only the tracked side.
  */
 
-export type LocationKind = 'store' | 'distributor' | 'vehicle' | 'transit' | 'customer';
+export type LocationKind = 'store' | 'distributor' | 'vehicle' | 'transit' | 'customer' | 'returns';
 
 export type ParsedLocation = {
   /** The full location string, e.g. 'store_abc'. */
@@ -36,6 +37,11 @@ export function transitLocation(grnId: string): string {
   return `transit_${grnId}`;
 }
 
+/** A distributor's market returns area: goods back from the market, not yet resolved. */
+export function returnsLocation(distributorId: string): string {
+  return `ret_${distributorId}`;
+}
+
 export function customerLocation(customerId: string): string {
   return `cust_${customerId}`;
 }
@@ -48,6 +54,7 @@ export function parseLocation(value: unknown): ParsedLocation | null {
     ['dist_', 'distributor'],
     ['transit_', 'transit'],
     ['cust_', 'customer'],
+    ['ret_', 'returns'],
   ];
   for (const [prefix, kind] of prefixes) {
     if (value.startsWith(prefix)) {
@@ -72,13 +79,14 @@ export function balanceId(location: string, productId: string): string {
  * The distributor a balance belongs to, used to scope who may read it.
  * A store belongs to none, a distributor warehouse to itself, and a vehicle to
  * the distributor named on the movement (or looked up from the vehicle). Goods
- * in transit belong to the distributor named on the GRN's movements.
+ * in transit belong to the distributor named on the GRN's movements. A returns
+ * area belongs to the distributor in its id.
  */
 export function balanceDistributorId(
   location: ParsedLocation,
   movementDistributorId: string | null,
 ): string | null {
   if (location.kind === 'store') return null;
-  if (location.kind === 'distributor') return location.id;
+  if (location.kind === 'distributor' || location.kind === 'returns') return location.id;
   return movementDistributorId;
 }

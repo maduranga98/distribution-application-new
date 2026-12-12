@@ -246,6 +246,33 @@ const MATRIX: Entry[] = [
     readers: OF_D1,
     clientWritable: false,
   },
+  // Distributor operations: read-only for every client, scoped to one distributor.
+  // Later prompts loosen only the collection they own.
+  ...[
+    'loadings',
+    'cashHandovers',
+    'repShortages',
+    'stocktakes',
+    'followUps',
+    'chequeDeposits',
+    'cashbook',
+    'expenses',
+    'marketReturns',
+    'marketClaims',
+    'targets',
+  ].map((name): Entry => ({
+    path: `/${name}/x1`,
+    data: { distributorId: 'd1' },
+    readers: OF_D1,
+    clientWritable: false,
+  })),
+  // A rep creates its own closing (see 'day closings' below); nobody updates it.
+  {
+    path: '/dayClosings/dc1',
+    data: { distributorId: 'd1', repId: 'rep1', status: 'submitted' },
+    readers: [...OF_D1, 'repA1'],
+    clientWritable: true,
+  },
   { path: '/counters/order', data: { value: 4 }, readers: STAFF, clientWritable: false },
   { path: '/auditLog/au1', data: { what: 'x' }, readers: STAFF, clientWritable: true },
   // Never reachable by any client:
@@ -370,6 +397,60 @@ describe('cross-distributor writes', () => {
         createdAt: stamp(),
       }),
     );
+  });
+});
+
+describe('day closings', () => {
+  const closing = (extra: Record<string, unknown> = {}) => ({
+    distributorId: 'd1',
+    repId: USERS.repA1.uid,
+    status: 'submitted',
+    createdBy: USERS.repA1.uid,
+    createdAt: stamp(),
+    ...extra,
+  });
+
+  it('lets a rep create its own submitted closing', async () => {
+    const db = as(env, 'repA1').firestore();
+    await assertSucceeds(db.doc(`${A}/dayClosings/new1`).set(closing()));
+  });
+
+  it('refuses a closing for another rep, another distributor, or in another status', async () => {
+    const db = as(env, 'repA1').firestore();
+    await assertFails(db.doc(`${A}/dayClosings/n1`).set(closing({ repId: 'rep2' })));
+    await assertFails(db.doc(`${A}/dayClosings/n2`).set(closing({ createdBy: 'rep2' })));
+    await assertFails(db.doc(`${A}/dayClosings/n3`).set(closing({ distributorId: 'd2' })));
+    await assertFails(db.doc(`${A}/dayClosings/n4`).set(closing({ status: 'reviewed' })));
+    await assertFails(db.doc(`${A}/dayClosings/n5`).set(closing({ reviewedBy: 'x' })));
+    await assertFails(db.doc(`${A}/dayClosings/n6`).set(closing({ createdAt: new Date() })));
+  });
+
+  it('refuses every other role, and every update or status change', async () => {
+    for (const key of ['ownerA', 'managerA', 'storeA', 'distributorA1', 'distributorA2'] as const) {
+      const db = as(env, key).firestore();
+      await assertFails(
+        db.doc(`${A}/dayClosings/by-${key}`).set(closing({ createdBy: USERS[key].uid })),
+      );
+    }
+    for (const key of EVERYONE_A) {
+      const db = as(env, key).firestore();
+      await assertFails(db.doc(`${A}/dayClosings/dc1`).update({ status: 'reviewed' }));
+    }
+  });
+
+  it('shows a rep only its own closing, and not another distributor to anyone', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await context
+        .firestore()
+        .doc(`${A}/dayClosings/other-rep`)
+        .set({ distributorId: 'd1', repId: 'rep9', status: 'submitted' });
+    });
+    await assertSucceeds(as(env, 'repA1').firestore().doc(`${A}/dayClosings/dc1`).get());
+    await assertFails(as(env, 'repA1').firestore().doc(`${A}/dayClosings/other-rep`).get());
+    await assertSucceeds(
+      as(env, 'distributorA1').firestore().doc(`${A}/dayClosings/other-rep`).get(),
+    );
+    await assertFails(as(env, 'distributorA2').firestore().doc(`${A}/dayClosings/dc1`).get());
   });
 });
 
@@ -543,6 +624,18 @@ it('the matrix covers a sample of every collection in the rules file', () => {
     'dailyStats',
     'statsTotals',
     'distributorBalances',
+    'loadings',
+    'dayClosings',
+    'cashHandovers',
+    'repShortages',
+    'stocktakes',
+    'followUps',
+    'chequeDeposits',
+    'cashbook',
+    'expenses',
+    'marketReturns',
+    'marketClaims',
+    'targets',
     'counters',
     'auditLog',
   ]) {

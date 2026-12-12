@@ -206,6 +206,36 @@ describe('applyMovement (Firestore emulator)', () => {
     expect(error.get('reason')).toBe('negative_stock');
   });
 
+  it("applies a distributor's manual adjustment on its own vehicle", async () => {
+    const companyId = await newCompany();
+    await adminDb().doc(`companies/${companyId}/vehicles/veh1`).set({ distributorId: 'd1' });
+    const id = await addMovement(companyId, {
+      qty: 3,
+      fromLocation: null,
+      toLocation: 'veh1',
+      distributorId: 'd1',
+    });
+    await applyWithRetry(companyId, id);
+    await waitForQty(companyId, 'veh1', 3);
+  });
+
+  it("refuses a distributor's manual adjustment on another distributor's vehicle", async () => {
+    const companyId = await newCompany();
+    await adminDb().doc(`companies/${companyId}/vehicles/veh2`).set({ distributorId: 'd2' });
+    for (const location of ['veh2', 'ghost']) {
+      const id = await addMovement(companyId, {
+        qty: 3,
+        fromLocation: null,
+        toLocation: location,
+        distributorId: 'd1',
+      });
+      await applyWithRetry(companyId, id);
+      expect(await qtyOf(companyId, location)).toBeNull();
+      const error = await adminDb().doc(`companies/${companyId}/stockErrors/${id}`).get();
+      expect(error.data()).toMatchObject({ reason: 'vehicle_not_owned', status: 'open' });
+    }
+  });
+
   it('records an invalid movement instead of applying it', async () => {
     const companyId = await newCompany();
     const id = await addMovement(companyId, { qty: 0, fromLocation: null, toLocation: 'store_s1' });

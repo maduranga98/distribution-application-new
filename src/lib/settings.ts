@@ -161,6 +161,22 @@ export const companySchema = z.object({
   bankAccountNo: optionalText(40),
 });
 
+/**
+ * Prefixes that are fixed for every company and shown read-only in Settings >
+ * Numbering. Each has its own counter (companies/{id}/counters/{counter});
+ * functions/src/auth/counter.ts holds the same table.
+ */
+export const FIXED_NUMBERING = [
+  { counter: 'loading', prefix: 'LD', labelKey: 'settings.numbering.loading' },
+  { counter: 'claim', prefix: 'CL', labelKey: 'settings.numbering.claim' },
+  { counter: 'creditNote', prefix: 'CN', labelKey: 'settings.numbering.creditNote' },
+  { counter: 'shopCreditNote', prefix: 'CCN', labelKey: 'settings.numbering.shopCreditNote' },
+  { counter: 'deposit', prefix: 'DEP', labelKey: 'settings.numbering.deposit' },
+  { counter: 'expense', prefix: 'EXP', labelKey: 'settings.numbering.expense' },
+] as const;
+
+const FIXED_PREFIXES: readonly string[] = FIXED_NUMBERING.map((entry) => entry.prefix);
+
 export const numberingSchema = z
   .object({
     orderPrefix: prefix,
@@ -170,7 +186,9 @@ export const numberingSchema = z
   .superRefine((value, context) => {
     const fields = ['orderPrefix', 'billPrefix', 'grnPrefix'] as const;
     for (const field of fields) {
-      const duplicate = fields.some((other) => other !== field && value[other] === value[field]);
+      const duplicate =
+        FIXED_PREFIXES.includes(value[field]) ||
+        fields.some((other) => other !== field && value[other] === value[field]);
       if (duplicate) {
         context.addIssue({
           code: 'custom',
