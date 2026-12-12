@@ -1,0 +1,52 @@
+import { useAuth } from '../../app/auth-context';
+import { t } from '../../lib/i18n';
+import { Popover } from '../../ui/Popover';
+
+function initials(name: string): string {
+  const letter = name.trim().charAt(0).toUpperCase();
+  return letter || '?';
+}
+
+/** The signed-in platform admin: who they are and sign out. */
+export function PlatformUserMenu() {
+  const { user, signOut } = useAuth();
+  const name = user?.displayName ?? user?.email ?? '';
+
+  return (
+    <Popover
+      trigger={(props) => (
+        <button
+          type="button"
+          aria-label={t('user.menu')}
+          className="flex size-10 items-center justify-center rounded-full bg-accent-100 text-sm font-semibold text-accent-700 hover:bg-accent-50"
+          {...props}
+        >
+          {initials(name)}
+        </button>
+      )}
+    >
+      {(close) => (
+        <div className="flex flex-col">
+          <div className="px-3 py-2">
+            {user?.displayName && (
+              <p className="truncate text-sm font-medium">{user.displayName}</p>
+            )}
+            {user?.email && <p className="truncate text-sm text-neutral-500">{user.email}</p>}
+            <p className="mt-1 text-xs text-neutral-500">{t('platform.signedInAs')}</p>
+          </div>
+          <div className="my-1 border-t border-neutral-100" />
+          <button
+            type="button"
+            onClick={() => {
+              close();
+              void signOut();
+            }}
+            className="h-10 rounded-lg px-3 text-left text-sm hover:bg-neutral-100"
+          >
+            {t('user.signOut')}
+          </button>
+        </div>
+      )}
+    </Popover>
+  );
+}

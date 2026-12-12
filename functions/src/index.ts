@@ -8,6 +8,21 @@ export { createCompany, createUser, setUserActive } from './auth';
 export { cancelBill, createManualBill, resendBillNotice } from './billing';
 export { approveGrn, cancelGrn, rejectGrn, sendGrn } from './grn';
 export { setCompanyMode } from './companyMode';
+export {
+  checkCompanyAvailability,
+  createPlatformUser,
+  exportCompanyData,
+  nightlyCompanyStats,
+  onCompanyDistributorWritten,
+  onCompanyInvoiceCreated,
+  onCompanyUserWritten,
+  platformSupportRead,
+  refreshCompanyStatsNow,
+  resetOwnerPassword,
+  setCompanyPlan,
+  setCompanyStatus,
+  setPlatformUserActive,
+} from './platform';
 export { advanceOrder, onOrderGrnApproved, placeOrder } from './orders';
 export {
   onDispatch,

@@ -13,6 +13,8 @@ export type Claims = {
   role: Role | null;
   distributorId: string | null;
   vehicleId: string | null;
+  /** The product owner. Has no company; uses the platform console at /platform. */
+  platformAdmin: boolean;
 };
 
 export type AuthValue = {

@@ -43,6 +43,7 @@ import { DASHBOARD_ROLES } from '../lib/permissions';
 import { Layout } from './Layout';
 import { NotFoundPage } from './NotFoundPage';
 import { GuestOnly, RequireAuth } from './RequireAuth';
+import { RequirePlatformAdmin } from './RequirePlatformAdmin';
 import { RequireRole } from './RequireRole';
 
 export const router = createBrowserRouter([
@@ -56,6 +57,54 @@ export const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
+      {
+        // The product owner's console. Code-split: company users never download it.
+        element: <RequirePlatformAdmin />,
+        children: [
+          {
+            path: 'platform',
+            lazy: async () => ({
+              Component: (await import('../features/platform/PlatformLayout')).PlatformLayout,
+            }),
+            children: [
+              {
+                index: true,
+                lazy: async () => ({
+                  Component: (await import('../features/platform/CompaniesPage')).CompaniesPage,
+                }),
+              },
+              {
+                path: 'companies/new',
+                lazy: async () => ({
+                  Component: (await import('../features/platform/CreateCompanyPage'))
+                    .CreateCompanyPage,
+                }),
+              },
+              {
+                path: 'companies/:companyId',
+                lazy: async () => ({
+                  Component: (await import('../features/platform/CompanyDetailPage'))
+                    .CompanyDetailPage,
+                }),
+              },
+              {
+                path: 'users',
+                lazy: async () => ({
+                  Component: (await import('../features/platform/PlatformUsersPage'))
+                    .PlatformUsersPage,
+                }),
+              },
+              {
+                path: 'support/:companyId',
+                lazy: async () => ({
+                  Component: (await import('../features/platform/SupportPage')).SupportPage,
+                }),
+              },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
+        ],
+      },
       {
         element: <RequireRole roles={['rep']} redirectTo="/" />,
         children: [{ path: 'rep-app', element: <RepAppPage /> }],
