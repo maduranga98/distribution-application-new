@@ -6,7 +6,7 @@ import {
 } from 'firebase-admin/firestore';
 import { balanceDistributorId, balanceId, type ParsedLocation } from '../stock/locations';
 import { checkMovement, legsOf, type Movement } from '../stock/movement';
-import type { PlannedMovement } from './plan';
+import { breaksZeroFloor } from '../stock/applyMovement';
 
 /**
  * Posts stock movements inside the caller's transaction.
@@ -19,6 +19,12 @@ import type { PlannedMovement } from './plan';
  */
 
 export type Leg = { location: ParsedLocation; delta: number };
+
+/**
+ * A movement to post: its document id and its data. The GRN and loading plans
+ * both produce this shape; checkMovement validates the data before it is used.
+ */
+export type PlannedMovement = { readonly id: string; readonly data: object };
 
 type Checked = { planned: PlannedMovement; movement: Movement; legs: Leg[] };
 
@@ -89,7 +95,7 @@ export function simulate(
       const before = next.get(key) ?? 0;
       const after = before + leg.delta;
       const mayGoNegative = allowNegative && leg.location.kind !== 'transit';
-      if (leg.delta < 0 && after < 0 && !mayGoNegative) {
+      if (breaksZeroFloor(before, leg.delta, mayGoNegative)) {
         return {
           failure: {
             location: leg.location.location,

@@ -387,6 +387,22 @@ const PROBES: Partial<Record<Action, Probe>> = {
     }
   },
   'loading.read': (db) => db.doc(`${A}/loadings/x1`).get(),
+  // A distributor's own draft; every other role is refused by the same document.
+  'loading.write': (db, uid) =>
+    db.doc(`${A}/loadings/probe`).set({
+      date: '2026-12-12',
+      distributorId: 'd1',
+      vehicleId: 'v1',
+      repId: 'rep1',
+      status: 'draft',
+      loadingNo: '',
+      lines: [{ productId: 'p1', name: 'Tea', qty: 12, unitPrice: 1000 }],
+      totalValue: 12_000,
+      note: '',
+      createdBy: uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }),
   'closing.read': (db) => db.doc(`${A}/repShortages/x1`).get(),
   'cashbook.read': (db) => db.doc(`${A}/cashbook/x1`).get(),
   'marketReturn.read': (db) => db.doc(`${A}/marketReturns/x1`).get(),
@@ -423,6 +439,7 @@ const NOT_IN_RULES: readonly Action[] = [
   'repBlock.void',
   'repDevice.revoke',
   'loading.post',
+  'loading.cancel',
   'closing.review',
   'credit.manage',
   'cheque.deposit',

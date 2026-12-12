@@ -15,6 +15,17 @@ export type ApplyStatus =
 
 export type ApplyResult = { status: ApplyStatus };
 
+/**
+ * The negative-stock rule, in one place. A change of `delta` on a balance of
+ * `before` is refused when it takes the balance below zero and the company does
+ * not allow negative stock. applyMovement uses it for every movement the stock
+ * trigger applies; the GRN ledger and postLoading use it to check a whole batch
+ * before anything is written, so they refuse exactly what the trigger would.
+ */
+export function breaksZeroFloor(before: number, delta: number, allowNegative: boolean): boolean {
+  return !allowNegative && delta < 0 && before + delta < 0;
+}
+
 /** Where processed movement ids are kept, so a retry cannot count twice. */
 export function processedPath(companyId: string, id: string): string {
   return `companies/${companyId}/stockProcessed/${id}`;
@@ -111,26 +122,23 @@ export async function applyMovement(
       return typeof value === 'number' && Number.isSafeInteger(value) ? value : 0;
     });
 
-    if (!allowNegative) {
-      for (const [index, leg] of legs.entries()) {
-        const next = (current[index] ?? 0) + leg.delta;
-        if (leg.delta < 0 && next < 0) {
-          tx.create(markerRef, { status: 'rejected', at: FieldValue.serverTimestamp() });
-          tx.create(errorRef, {
-            movementId,
-            reason: 'negative_stock',
-            message: `Would take ${leg.location.location} below zero.`,
-            productId: movement.productId,
-            type: movement.type,
-            qty: movement.qty,
-            location: leg.location.location,
-            available: current[index] ?? 0,
-            distributorId: movement.distributorId,
-            status: 'open',
-            createdAt: FieldValue.serverTimestamp(),
-          });
-          return { status: 'rejected' };
-        }
+    for (const [index, leg] of legs.entries()) {
+      if (breaksZeroFloor(current[index] ?? 0, leg.delta, allowNegative)) {
+        tx.create(markerRef, { status: 'rejected', at: FieldValue.serverTimestamp() });
+        tx.create(errorRef, {
+          movementId,
+          reason: 'negative_stock',
+          message: `Would take ${leg.location.location} below zero.`,
+          productId: movement.productId,
+          type: movement.type,
+          qty: movement.qty,
+          location: leg.location.location,
+          available: current[index] ?? 0,
+          distributorId: movement.distributorId,
+          status: 'open',
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        return { status: 'rejected' };
       }
     }
 
