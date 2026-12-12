@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { t, type MessageKey } from './i18n';
 import { parseProduct } from './products';
 import { parseStockBalance, parseStockMovement } from './productHistory';
 import {
@@ -11,6 +12,8 @@ import {
   filterMovements,
   filterStockRows,
   isLow,
+  isMovementType,
+  MOVEMENT_TYPES,
   NO_MOVEMENT_FILTERS,
   referencePath,
   stockValue,
@@ -146,6 +149,32 @@ describe('adjustments', () => {
     expect(distributorOfLocation('dist_d1', '')).toBe('d1');
     expect(distributorOfLocation('v1', 'd2')).toBe('d2');
     expect(distributorOfLocation('v1', '')).toBeNull();
+    expect(distributorOfLocation('ret_d1', '')).toBe('d1');
+  });
+});
+
+describe('movement types', () => {
+  it('keeps the nine existing types and adds writeoff', () => {
+    expect(MOVEMENT_TYPES).toEqual([
+      'grn_out',
+      'grn_in',
+      'load',
+      'unload',
+      'sale',
+      'return',
+      'damage',
+      'writeoff',
+      'adjustment',
+      'opening',
+    ]);
+    expect(isMovementType('writeoff')).toBe(true);
+    expect(isMovementType('gift')).toBe(false);
+  });
+
+  it('has an English label for every type', () => {
+    for (const type of MOVEMENT_TYPES) {
+      expect(t(`stock.type.${type}` as MessageKey)).not.toBe(`stock.type.${type}`);
+    }
   });
 });
 

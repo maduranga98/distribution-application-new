@@ -38,3 +38,28 @@ export async function nextCounter(
 export function formatDocumentNumber(prefix: string, value: number): string {
   return `${prefix}-${String(value).padStart(6, '0')}`;
 }
+
+/**
+ * Counters whose prefix is fixed for every company (Settings > Numbering shows
+ * them read-only). Mirrors FIXED_NUMBERING in src/lib/settings.ts. The orders,
+ * bills and GRNs keep their editable prefix in company settings.
+ */
+export const FIXED_NUMBERING = {
+  loading: 'LD',
+  claim: 'CL',
+  creditNote: 'CN',
+  shopCreditNote: 'CCN',
+  deposit: 'DEP',
+  expense: 'EXP',
+} as const;
+
+export type FixedCounter = keyof typeof FIXED_NUMBERING;
+
+/** The next document number of a fixed-prefix counter, e.g. 'LD-000001'. */
+export async function nextFixedNumber(
+  companyId: string,
+  counter: FixedCounter,
+  db: Firestore = adminDb(),
+): Promise<string> {
+  return formatDocumentNumber(FIXED_NUMBERING[counter], await nextCounter(companyId, counter, db));
+}

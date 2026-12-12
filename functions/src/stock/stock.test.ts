@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planInvoiceMovements } from './invoices';
 import { balanceDistributorId, balanceId, isTracked, parseLocation } from './locations';
-import { checkMovement, legsOf } from './movement';
+import { checkMovement, legsOf, vehiclesToVerify } from './movement';
 
 describe('parseLocation', () => {
   it('reads stores, distributors, customers and vehicles', () => {
@@ -23,8 +23,28 @@ describe('parseLocation', () => {
     expect(parseLocation('transit_')).toBeNull();
   });
 
+  it('reads a market returns area as a tracked place that belongs to its distributor', () => {
+    const returns = parseLocation('ret_d1');
+    expect(returns).toEqual({ location: 'ret_d1', kind: 'returns', id: 'd1' });
+    expect(isTracked(returns!)).toBe(true);
+    expect(balanceDistributorId(returns!, null)).toBe('d1');
+    expect(balanceDistributorId(returns!, 'd2')).toBe('d1');
+    expect(parseLocation('ret_')).toBeNull();
+  });
+
   it('rejects empty ids, unsafe characters and non-strings', () => {
-    for (const bad of ['', 'store_', 'dist_', 'a/b', 'a b', 'x'.repeat(101), 5, null, undefined]) {
+    for (const bad of [
+      '',
+      'store_',
+      'dist_',
+      'ret_',
+      'a/b',
+      'a b',
+      'x'.repeat(101),
+      5,
+      null,
+      undefined,
+    ]) {
       expect(parseLocation(bad)).toBeNull();
     }
   });
@@ -84,6 +104,38 @@ describe('checkMovement', () => {
     ['adjustment with both sides', { type: 'adjustment' }],
   ])('rejects %s', (_name, patch) => {
     expect(checkMovement({ ...base, ...patch }).ok).toBe(false);
+  });
+
+  it('accepts a write-off only as stock leaving a tracked location', () => {
+    expect(checkMovement({ ...base, type: 'writeoff', toLocation: null }).ok).toBe(true);
+    expect(
+      checkMovement({ ...base, type: 'writeoff', fromLocation: 'ret_d1', toLocation: null }).ok,
+    ).toBe(true);
+    expect(checkMovement({ ...base, type: 'writeoff' }).ok).toBe(false);
+    expect(
+      checkMovement({ ...base, type: 'writeoff', fromLocation: null, toLocation: 'v1' }).ok,
+    ).toBe(false);
+    const checked = checkMovement({ ...base, type: 'writeoff', toLocation: null });
+    if (!checked.ok) throw new Error('expected ok');
+    expect(legsOf(checked.movement).map((l) => [l.location.location, l.delta])).toEqual([
+      ['store_a', -5],
+    ]);
+  });
+
+  it('tracks a returns area and never sells from it', () => {
+    const into = checkMovement({
+      ...base,
+      type: 'return',
+      fromLocation: 'cust_c1',
+      toLocation: 'ret_d1',
+    });
+    if (!into.ok) throw new Error('expected ok');
+    expect(legsOf(into.movement).map((l) => [l.location.location, l.delta])).toEqual([
+      ['ret_d1', 5],
+    ]);
+    expect(
+      checkMovement({ ...base, type: 'sale', fromLocation: 'ret_d1', toLocation: 'cust_c1' }).ok,
+    ).toBe(false);
   });
 
   it('accepts opening, damage and one-sided adjustments', () => {
@@ -155,5 +207,41 @@ describe('planInvoiceMovements', () => {
   it('ignores other invoice types and junk', () => {
     expect(planInvoiceMovements('i5', { ...sale, type: 'quote' })).toEqual({ kind: 'ignored' });
     expect(planInvoiceMovements('i6', null)).toEqual({ kind: 'ignored' });
+  });
+});
+
+describe('vehiclesToVerify', () => {
+  const moved = (patch: Record<string, unknown>) => {
+    const checked = checkMovement({
+      type: 'adjustment',
+      productId: 'p1',
+      qty: 2,
+      fromLocation: null,
+      toLocation: 'veh1',
+      distributorId: 'd1',
+      ...patch,
+    });
+    if (!checked.ok) throw new Error('expected ok');
+    return checked.movement;
+  };
+
+  it('names the vehicle of a manual adjustment that carries a distributor', () => {
+    expect(vehiclesToVerify(moved({}), 'manual')).toEqual(['veh1']);
+    expect(
+      vehiclesToVerify(
+        moved({ type: 'writeoff', fromLocation: 'veh1', toLocation: null }),
+        'manual',
+      ),
+    ).toEqual(['veh1']);
+  });
+
+  it('skips warehouses, stores, function-made movements and movements without a distributor', () => {
+    expect(vehiclesToVerify(moved({ toLocation: 'dist_d1' }), 'manual')).toEqual([]);
+    expect(vehiclesToVerify(moved({ toLocation: 'store_s1' }), 'manual')).toEqual([]);
+    expect(vehiclesToVerify(moved({}), 'invoice')).toEqual([]);
+    expect(vehiclesToVerify(moved({ distributorId: null }), 'manual')).toEqual([]);
+    expect(vehiclesToVerify(moved({ type: 'load', fromLocation: 'store_a' }), 'manual')).toEqual(
+      [],
+    );
   });
 });

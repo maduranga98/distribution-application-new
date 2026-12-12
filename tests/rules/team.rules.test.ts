@@ -183,6 +183,17 @@ describe('vehicles', () => {
     );
   });
 
+  it('are refused an id that starts with ret_, which names a market returns area', async () => {
+    for (const key of ['ownerA', 'managerA', 'distributorA1'] as UserKey[]) {
+      const db = as(env, key).firestore();
+      await assertFails(db.doc(`${A}/vehicles/ret_d1`).set(vehicle('d1', 'ret_d1')));
+      await assertFails(db.doc(`${A}/vehicles/ret_x`).set(vehicle('d1', 'ret_x')));
+    }
+    await assertSucceeds(
+      as(env, 'ownerA').firestore().doc(`${A}/vehicles/retail`).set(vehicle('d1', 'retail')),
+    );
+  });
+
   it('let a distributor create and edit its own only', async () => {
     const db = as(env, 'distributorA1').firestore();
     await assertSucceeds(db.doc(`${A}/vehicles/mine`).set(vehicle('d1', 'mine')));

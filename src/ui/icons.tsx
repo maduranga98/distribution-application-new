@@ -106,6 +106,31 @@ export const BalancesIcon = make(
     <path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z" />
   </>,
 );
+export const LoadingIcon = make(
+  <>
+    <path d="M2 6h12v10H2zM14 10h4l4 3v3h-8" />
+    <circle cx="7" cy="18" r="2" />
+    <circle cx="18" cy="18" r="2" />
+  </>,
+);
+export const ClosingsIcon = make(
+  <>
+    <rect x="4" y="4" width="16" height="17" rx="2" />
+    <path d="M8 2v4M16 2v4M8.5 13.5l2.5 2.5 4.5-5" />
+  </>,
+);
+export const MarketReturnsIcon = make(
+  <>
+    <path d="M9 14L4 9l5-5" />
+    <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+  </>,
+);
+export const CashbookIcon = make(
+  <>
+    <path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z" />
+    <path d="M5 18a2 2 0 0 1 2-2h12M10 8h5" />
+  </>,
+);
 export const ReportsIcon = make(<path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />);
 export const SettingsIcon = make(
   <>

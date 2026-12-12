@@ -35,6 +35,10 @@ async function seed(): Promise<void> {
     await db.doc(`${A}/distributors/d2`).set({ name: 'Dist 2', active: true });
     await db.doc(`${A}/vehicles/v1`).set({ distributorId: 'd1', active: true });
     await db.doc(`${A}/repCounters/rep1`).set({ distributorId: 'd1', repId: 'rep1', lastEnd: 300 });
+    // Distributor operations: one sample each, for the read probes below.
+    for (const name of ['loadings', 'repShortages', 'cashbook', 'marketReturns']) {
+      await db.doc(`${A}/${name}/x1`).set({ distributorId: 'd1' });
+    }
     await db.doc(`${A}/customers/c1`).set({ distributorId: 'd1', name: 'Shop 1', balance: 500 });
     await db.doc(`${A}/customers/c2`).set({ distributorId: 'd2', name: 'Shop 2', balance: 0 });
     await db.doc(`${B}/customers/cb1`).set({ distributorId: 'd1', name: 'Other tenant shop' });
@@ -358,19 +362,34 @@ const PROBES: Partial<Record<Action, Probe>> = {
   },
   'bill.read': (db) => db.doc(`${A}/invoices/DB-000001`).get(),
   'stock.read': (db) => db.doc(`${A}/stockBalances/sb1`).get(),
-  'stock.adjust': (db, uid) =>
-    db.doc(`${A}/stockMovements/probe`).set({
+  // Staff and store adjust a store; a distributor adjusts its own warehouse and must
+  // carry its distributorId. One probe serves every role by trying each shape.
+  'stock.adjust': async (db, uid) => {
+    const movement = {
       type: 'adjustment',
       productId: 'p1',
       qty: 3,
       fromLocation: null,
-      toLocation: 'store_s1',
       refType: 'manual',
       refId: '',
       note: 'probe',
       createdBy: uid,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-    }),
+    };
+    try {
+      return await db
+        .doc(`${A}/stockMovements/probe-store`)
+        .set({ ...movement, toLocation: 'store_s1' });
+    } catch {
+      return db
+        .doc(`${A}/stockMovements/probe-own`)
+        .set({ ...movement, toLocation: 'dist_d1', distributorId: 'd1' });
+    }
+  },
+  'loading.read': (db) => db.doc(`${A}/loadings/x1`).get(),
+  'closing.read': (db) => db.doc(`${A}/repShortages/x1`).get(),
+  'cashbook.read': (db) => db.doc(`${A}/cashbook/x1`).get(),
+  'marketReturn.read': (db) => db.doc(`${A}/marketReturns/x1`).get(),
   'report.read': (db) => db.doc(`${A}/dailyStats/ds1`).get(),
   'user.read': (db) => db.doc(`${A}/users/user-rep`).get(),
   'vehicle.write': (db) =>
@@ -382,7 +401,12 @@ const PROBES: Partial<Record<Action, Probe>> = {
   'repBlock.read': (db) => db.doc(`${A}/repCounters/rep1`).get(),
 };
 
-/** Enforced by callable functions or the UI, covered by the function tests. */
+/**
+ * Enforced by callable functions or the UI, covered by the function tests. The
+ * distributor-operations writes at the end are functions-only for now (the rules
+ * keep those collections read-only); the prompt that adds each screen opens its
+ * collection in the rules and moves the action into PROBES.
+ */
 const NOT_IN_RULES: readonly Action[] = [
   'dashboard.open',
   'order.create',
@@ -398,6 +422,15 @@ const NOT_IN_RULES: readonly Action[] = [
   'user.resetPassword',
   'repBlock.void',
   'repDevice.revoke',
+  'loading.post',
+  'closing.review',
+  'credit.manage',
+  'cheque.deposit',
+  'marketReturn.inspect',
+  'claim.submit',
+  'claim.decide',
+  'cashbook.write',
+  'target.write',
 ];
 
 const ROLE_USER: Record<Role, UserKey> = {

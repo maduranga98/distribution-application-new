@@ -185,11 +185,11 @@ export function toManualMovement(values: AdjustmentValues): ManualMovement {
   };
 }
 
-/** The distributor a location belongs to, for read scoping: dist_{id} names it; a store has none. */
+/** The distributor a location belongs to, for read scoping: dist_{id} and ret_{id} name it; a store has none. */
 export function distributorOfLocation(location: string, vehicleDistributor: string): string | null {
   const parsed = parseLocation(location);
   if (!parsed) return null;
-  if (parsed.kind === 'distributor') return parsed.id;
+  if (parsed.kind === 'distributor' || parsed.kind === 'returns') return parsed.id;
   if (parsed.kind === 'vehicle') return vehicleDistributor === '' ? null : vehicleDistributor;
   return null;
 }
@@ -204,6 +204,7 @@ export const MOVEMENT_TYPES = [
   'sale',
   'return',
   'damage',
+  'writeoff',
   'adjustment',
   'opening',
 ] as const;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROLES } from './access';
-import { ALL_ACTIONS, DASHBOARD_ROLES, PERMISSIONS, can } from './permissions';
+import { ALL_ACTIONS, DASHBOARD_ROLES, PERMISSIONS, can, type Action } from './permissions';
 
 describe('permissions table', () => {
   it('has an entry for every role', () => {
@@ -38,6 +38,48 @@ describe('permissions table', () => {
     expect(ROLES.filter((role) => can(role, 'grn.cancel'))).toEqual(['owner', 'manager', 'store']);
     expect(ROLES.filter((role) => can(role, 'grn.approve'))).toEqual(['distributor']);
     expect(ROLES.filter((role) => can(role, 'grn.reject'))).toEqual(['distributor']);
+  });
+
+  describe('distributor operations', () => {
+    const whoCan = (action: Action) => ROLES.filter((role) => can(role, action));
+
+    it('lets owner, manager and distributor adjust stock, with store as before', () => {
+      expect(whoCan('stock.adjust')).toEqual(['owner', 'manager', 'store', 'distributor']);
+    });
+
+    it.each([
+      ['loading.read', ['owner', 'manager', 'distributor']],
+      ['loading.post', ['distributor']],
+      ['closing.read', ['owner', 'manager', 'distributor']],
+      ['closing.review', ['distributor']],
+      ['credit.manage', ['owner', 'manager', 'distributor']],
+      ['cheque.deposit', ['owner', 'manager', 'distributor']],
+      ['marketReturn.read', ['owner', 'manager', 'distributor']],
+      ['marketReturn.inspect', ['distributor']],
+      ['claim.submit', ['distributor']],
+      ['claim.decide', ['owner', 'manager']],
+      ['cashbook.read', ['owner', 'manager', 'distributor']],
+      ['cashbook.write', ['distributor']],
+      ['target.write', ['distributor']],
+    ] as const)('grants %s to %j only', (action, roles) => {
+      expect(whoCan(action)).toEqual(roles);
+    });
+
+    it('keeps reps and store users out of all of them', () => {
+      for (const action of [
+        'loading.read',
+        'closing.read',
+        'credit.manage',
+        'cheque.deposit',
+        'marketReturn.read',
+        'cashbook.read',
+        'claim.submit',
+        'target.write',
+      ] as const) {
+        expect(can('rep', action)).toBe(false);
+        expect(can('store', action)).toBe(false);
+      }
+    });
   });
 
   it('denies everything without a role', () => {

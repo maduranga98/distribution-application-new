@@ -175,18 +175,33 @@ service cloud.firestore {
         && settings.get('allowNegativeStock', false) is bool;
     }
 
-    // A stock location a client may name: store_{id}, dist_{id} or a vehicle id.
-    // Customers (cust_) are never a place where stock is kept.
+    // A stock location a client may name: store_{id}, dist_{id}, ret_{id} (a
+    // distributor's market returns area) or a vehicle id. Customers (cust_) are
+    // never a place where stock is kept. Mirrors parseLocation in
+    // functions/src/stock/locations.ts.
     function validStockLocation(value) {
       return value is string
         && value.matches('^[A-Za-z0-9_-]{1,100}$')
         && !value.matches('^cust_.*');
     }
 
+    // A location a distributor may post to: its own warehouse, or a vehicle. The
+    // rules cannot look a vehicle up, so any id without a location prefix passes
+    // here; the movement must carry the distributor's id and onStockMovementCreated
+    // checks that the vehicle really belongs to it (a failed check is refused and
+    // recorded in stockErrors). A null side is fine: an adjustment has only one.
+    function distributorOwnLocation(value) {
+      return value == null
+        || value == 'dist_' + request.auth.token.distributorId
+        || (value is string && !value.matches('^(store|dist|transit|cust|ret)_.*'));
+    }
+
     // A manual stock movement posted from the dashboard: an adjustment (stock
     // goes in or out of one location) or opening stock (stock comes in). A
     // reason is mandatory. Everything else about a movement (applying it to
     // balances, sales and returns from invoices) is done by Cloud Functions.
+    // The other types ('damage', 'writeoff', loads, sales, returns, GRN) are never
+    // written by a client yet; a later prompt adds each one to the rule that owns it.
     function validManualMovement(data) {
       return data.keys().hasOnly([
           'type', 'productId', 'qty', 'fromLocation', 'toLocation', 'refType', 'refId',
@@ -219,6 +234,20 @@ service cloud.firestore {
             && validStockLocation(data.get('fromLocation', null))
             && data.get('toLocation', null) == null)
         );
+    }
+
+    // A distributor's own manual movement: an adjustment, as above, but only on
+    // its own warehouse or vehicles, and it must carry its own distributorId so
+    // the vehicle check in onStockMovementCreated knows whose vehicle to expect.
+    // Action: stock.adjust
+    function validDistributorMovement(data) {
+      return validManualMovement(data)
+        && hasClaim('distributorId')
+        && data.type == 'adjustment'
+        && data.refType == 'manual'
+        && data.get('distributorId', null) == request.auth.token.distributorId
+        && distributorOwnLocation(data.get('fromLocation', null))
+        && distributorOwnLocation(data.get('toLocation', null));
     }
 
     // An opening balance adjustment: integer cents the customer owes (negative when
@@ -476,6 +505,7 @@ service cloud.firestore {
       // Vehicles are also stock locations (locationType 'vehicle', locationId = the
       // document id). Staff write any; a distributor writes its own. The assigned
       // rep (repId) is kept by the assignVehicle function, never by a client.
+      // A vehicle id never starts with ret_: that prefix is a market returns area.
       // Actions: vehicle.write
       match /vehicles/{id} {
         allow read: if canReadScoped(companyId, resource.data)
@@ -484,6 +514,7 @@ service cloud.firestore {
         allow create: if sameCompany(companyId)
           && request.resource.data.locationType == 'vehicle'
           && request.resource.data.locationId == id
+          && !id.matches('^ret_.*')
           && !hasAnyKey(request.resource.data, ['repId'])
           && (
             isAnyRole(['owner', 'manager'])
@@ -798,17 +829,19 @@ service cloud.firestore {
       }
 
       // Append-only. Owner, manager and store post adjustments and opening stock
-      // (with a reason); every other movement (loads, GRNs, sales, returns) is
-      // written by Cloud Functions. A function applies each new movement to
+      // (with a reason); a distributor posts adjustments on its own warehouse and
+      // vehicles only. Every other movement (loads, GRNs, sales, returns, write-offs)
+      // is written by Cloud Functions. A function applies each new movement to
       // stockBalances. Nobody edits or deletes a movement.
       // Actions: stock.read, stock.adjust
       match /stockMovements/{id} {
         allow read: if canReadScoped(companyId, resource.data)
           || (sameCompany(companyId) && isRole('store'))
           || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
-        allow create: if sameCompany(companyId)
-          && isAnyRole(['owner', 'manager', 'store'])
-          && validManualMovement(request.resource.data);
+        allow create: if sameCompany(companyId) && (
+          (isAnyRole(['owner', 'manager', 'store']) && validManualMovement(request.resource.data))
+          || (isRole('distributor') && validDistributorMovement(request.resource.data))
+        );
         allow update, delete: if false;
       }
 
@@ -840,6 +873,106 @@ service cloud.firestore {
       match /distributorBalances/{id} {
         allow read: if canReadScoped(companyId, resource.data);
         allow write: if false;
+      }
+
+      // ---- Distributor operations (groundwork). Every collection below is
+      // scoped to one distributor: owner and manager read all, a distributor reads
+      // its own. Clients write none of them yet; a later prompt loosens only the
+      // collection it owns. dayClosings is the one exception, last in the list.
+
+      // Loading sheets: what a distributor puts on a vehicle for the day. Functions write it.
+      // Action: loading.read
+      match /loadings/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Cash a rep hands to the distributor at day end. Functions write it.
+      // Action: cashbook.read
+      match /cashHandovers/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Shortages found when a rep's day is closed. Functions write it.
+      // Action: closing.read
+      match /repShortages/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Stock counts of a distributor's warehouse and vehicles. Functions write it.
+      // Action: stock.read
+      match /stocktakes/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Follow-ups on overdue shop credit. Functions write it.
+      // Action: credit.manage
+      match /followUps/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Deposit slips for cheques banked. Functions write it.
+      // Action: cheque.deposit
+      match /chequeDeposits/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // The distributor's cash book, one entry per cash movement. Functions write it.
+      // Action: cashbook.read
+      match /cashbook/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Expenses a distributor records. Functions write it.
+      // Action: cashbook.read
+      match /expenses/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Goods back from the market, waiting for inspection. Functions write it.
+      // Action: marketReturn.read
+      match /marketReturns/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Claims a distributor makes to the company for returned goods. Functions write it.
+      // Action: claim.submit
+      match /marketClaims/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Sales targets of a distributor and its reps. Functions write it.
+      // Action: target.write
+      match /targets/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // A rep's day closing: counted cash and stock at the end of the day. A rep
+      // creates its own as 'submitted'; the distributor reviews it, and status
+      // changes (reviewed, reopened) happen only through functions. The rep who
+      // made it, its distributor and staff read it.
+      // Actions: closing.read, closing.review
+      match /dayClosings/{id} {
+        allow read: if canReadOwnScoped(companyId, resource.data);
+        allow create: if sameCompany(companyId)
+          && isRole('rep')
+          && sameDistributor(request.resource.data)
+          && repOwns(request.resource.data)
+          && isCreator()
+          && request.resource.data.status == 'submitted'
+          && !hasAnyKey(request.resource.data, ['reviewedBy', 'reviewedAt', 'reviewNote'])
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
       }
 
       // Counters are written only by nextCounter in Cloud Functions. Staff may

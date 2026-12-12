@@ -1,7 +1,7 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { adminDb } from '../admin';
 import { balanceDistributorId, balanceId } from './locations';
-import { checkMovement, legsOf } from './movement';
+import { checkMovement, legsOf, vehiclesToVerify } from './movement';
 
 export type ApplyStatus =
   /** The balances were changed. */
@@ -71,6 +71,32 @@ export async function applyMovement(
     }
 
     const { movement } = checked;
+
+    // A distributor's manual movement may name only its own vehicles. Reads come
+    // before any write in a transaction, so the vehicles are read here.
+    const vehicleIds = vehiclesToVerify(movement, raw?.refType);
+    const vehicleSnaps = await Promise.all(
+      vehicleIds.map((id) => tx.get(companyRef.collection('vehicles').doc(id))),
+    );
+    const foreign = vehicleSnaps.find(
+      (snap) => !snap.exists || snap.get('distributorId') !== movement.distributorId,
+    );
+    if (foreign) {
+      tx.create(markerRef, { status: 'rejected', at: FieldValue.serverTimestamp() });
+      tx.create(errorRef, {
+        movementId,
+        reason: 'vehicle_not_owned',
+        message: `Vehicle ${foreign.id} does not belong to distributor ${movement.distributorId ?? ''}.`,
+        productId: movement.productId,
+        type: movement.type,
+        qty: movement.qty,
+        distributorId: movement.distributorId,
+        status: 'open',
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return { status: 'rejected' };
+    }
+
     const allowNegative = company.get('settings.allowNegativeStock') === true;
     const legs = legsOf(movement);
 

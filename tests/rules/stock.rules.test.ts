@@ -75,7 +75,7 @@ describe('manual stock movements', () => {
     }
   });
 
-  it('stops distributors and reps', async () => {
+  it('stops distributors and reps from posting to a store, and reps from posting at all', async () => {
     for (const key of others) {
       await assertFails(movement(key, `adj-${key}`).set(adjustment(USERS[key].uid)));
     }
@@ -93,6 +93,13 @@ describe('manual stock movements', () => {
     );
   });
 
+  it('lets staff adjust a distributor market returns area', async () => {
+    const uid = USERS.ownerA.uid;
+    await assertSucceeds(
+      movement('ownerA', 'ret').set(adjustment(uid, { toLocation: 'ret_d1', distributorId: 'd1' })),
+    );
+  });
+
   it('requires a reason', async () => {
     const uid = USERS.ownerA.uid;
     await assertFails(movement('ownerA', 'a').set(adjustment(uid, { note: '' })));
@@ -105,7 +112,16 @@ describe('manual stock movements', () => {
 
   it('only allows the manual types, as the caller, stamped by the server', async () => {
     const uid = USERS.ownerA.uid;
-    for (const type of ['sale', 'return', 'load', 'unload', 'grn_in', 'grn_out', 'damage']) {
+    for (const type of [
+      'sale',
+      'return',
+      'load',
+      'unload',
+      'grn_in',
+      'grn_out',
+      'damage',
+      'writeoff',
+    ]) {
       await assertFails(movement('ownerA', `t-${type}`).set(adjustment(uid, { type })));
     }
     await assertFails(movement('ownerA', 'who').set(adjustment('someone-else')));
@@ -152,6 +168,81 @@ describe('manual stock movements', () => {
     await assertFails(
       as(env, 'ownerB').firestore().doc(`${A}/stockMovements/x`).set(adjustment(USERS.ownerB.uid)),
     );
+  });
+});
+
+describe('distributor manual movements', () => {
+  const uid = USERS.distributorA1.uid;
+  const own = (extra: Record<string, unknown> = {}) =>
+    adjustment(uid, { toLocation: 'dist_d1', distributorId: 'd1', ...extra });
+
+  it('lets a distributor adjust its own warehouse and vehicles, up or down', async () => {
+    await assertSucceeds(movement('distributorA1', 'up').set(own()));
+    await assertSucceeds(
+      movement('distributorA1', 'down').set(own({ toLocation: null, fromLocation: 'dist_d1' })),
+    );
+    await assertSucceeds(movement('distributorA1', 'veh').set(own({ toLocation: 'v1' })));
+    await assertSucceeds(
+      movement('distributorA1', 'veh-down').set(own({ toLocation: null, fromLocation: 'v1' })),
+    );
+  });
+
+  it('requires the movement to carry its own distributorId', async () => {
+    await assertFails(movement('distributorA1', 'none').set(own({ distributorId: null })));
+    await assertFails(movement('distributorA1', 'other').set(own({ distributorId: 'd2' })));
+    const { distributorId: _id, ...without } = own();
+    void _id;
+    await assertFails(movement('distributorA1', 'missing').set(without));
+  });
+
+  it('refuses every location that is not its own warehouse or a vehicle', async () => {
+    for (const location of ['dist_d2', 'store_s1', 'ret_d1', 'transit_g1', 'cust_c1', 'a/b']) {
+      await assertFails(
+        movement('distributorA1', `to-${location.replace('/', '-')}`).set(
+          own({ toLocation: location }),
+        ),
+      );
+      await assertFails(
+        movement('distributorA1', `from-${location.replace('/', '-')}`).set(
+          own({ toLocation: null, fromLocation: location }),
+        ),
+      );
+    }
+    await assertFails(
+      movement('distributorA1', 'between').set(
+        own({ fromLocation: 'store_s1', toLocation: 'dist_d1' }),
+      ),
+    );
+  });
+
+  it('allows only a manual adjustment, with a reason, as itself', async () => {
+    for (const type of ['opening', 'damage', 'writeoff', 'sale', 'return', 'load', 'grn_in']) {
+      await assertFails(movement('distributorA1', `t-${type}`).set(own({ type })));
+    }
+    await assertFails(movement('distributorA1', 'import').set(own({ refType: 'import' })));
+    await assertFails(movement('distributorA1', 'noreason').set(own({ note: '' })));
+    await assertFails(movement('distributorA1', 'who').set(own({ createdBy: 'someone-else' })));
+    await assertFails(movement('distributorA1', 'extra').set(own({ approved: true })));
+  });
+
+  it("never lets another distributor, a rep or another company post on d1's behalf", async () => {
+    const mine = own();
+    await assertFails(
+      movement('distributorA2', 'x2').set({ ...mine, createdBy: USERS.distributorA2.uid }),
+    );
+    await assertFails(movement('repA1', 'xr').set({ ...mine, createdBy: USERS.repA1.uid }));
+    await assertFails(
+      as(env, 'ownerB')
+        .firestore()
+        .doc(`${A}/stockMovements/xb`)
+        .set({ ...mine, createdBy: USERS.ownerB.uid }),
+    );
+  });
+
+  it('cannot be edited or deleted afterwards', async () => {
+    await assertSucceeds(movement('distributorA1', 'keep').set(own()));
+    await assertFails(movement('distributorA1', 'keep').update({ note: 'changed' }));
+    await assertFails(movement('distributorA1', 'keep').delete());
   });
 });
 
