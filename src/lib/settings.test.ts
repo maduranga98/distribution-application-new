@@ -123,6 +123,7 @@ describe('messagingSchema', () => {
       smsEnabled: false,
       smsGrnSent: false,
       orderEmailEnabled: false,
+      dailySummaryEmail: false,
       smsCostPerPart: 58,
       smsTemplate: 'Hi {name}',
     });
@@ -134,6 +135,7 @@ describe('messagingSchema', () => {
       smsEnabled: false,
       smsGrnSent: false,
       orderEmailEnabled: false,
+      dailySummaryEmail: false,
       smsTemplate: '',
     };
     expect(messagingSchema.safeParse({ ...base, smsCostPerPart: 58 }).success).toBe(true);
@@ -147,6 +149,7 @@ describe('messagingSchema', () => {
         smsEnabled: false,
         smsGrnSent: false,
         orderEmailEnabled: false,
+        dailySummaryEmail: false,
         smsCostPerPart: 58,
         smsTemplate: '',
       }).success,
@@ -156,6 +159,7 @@ describe('messagingSchema', () => {
         smsEnabled: true,
         smsGrnSent: false,
         orderEmailEnabled: false,
+        dailySummaryEmail: false,
         smsCostPerPart: 58,
         smsTemplate: '  ',
       }).success,

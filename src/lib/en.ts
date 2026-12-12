@@ -1,5 +1,8 @@
+import { reportsEn } from './en.reports';
+
 /** English dictionary. Add new languages as sibling files with the same keys. */
 export const en = {
+  ...reportsEn,
   'app.name': 'Company Dashboard',
 
   'nav.overview': 'Overview',

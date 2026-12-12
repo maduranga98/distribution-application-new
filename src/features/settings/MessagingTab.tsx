@@ -94,6 +94,12 @@ export function MessagingTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Co
                 label={t('settings.messaging.orderEmail')}
                 description={t('settings.messaging.orderEmailHint')}
               />
+              <ToggleRow
+                control={control}
+                name="dailySummaryEmail"
+                label={t('settings.messaging.dailySummary')}
+                description={t('settings.messaging.dailySummaryHint')}
+              />
               <FormField
                 label={t('settings.messaging.costPerPart')}
                 hint={t('settings.messaging.costPerPartHint')}

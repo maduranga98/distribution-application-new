@@ -21,6 +21,19 @@ export { revokeRepDevice, reserveInvoiceBlock, voidInvoiceBlock } from './number
 export { assignVehicle, listUserSignIns, resetUserPassword, updateUser } from './team';
 export { onInvoiceCreated, onStockMovementCreated, recalcBalances } from './stock';
 export {
+  dailySummaryEmail,
+  onAttendanceCreatedStats,
+  onCustomerBalanceStats,
+  onDistributorBalanceStats,
+  onInvoiceCancelledStats,
+  onInvoiceCreatedStats,
+  onPaymentCreatedStats,
+  onPaymentStatusChangedStats,
+  onSmsLogWrittenStats,
+  onStockMovementCreatedStats,
+  rebuildStatsTotals,
+} from './stats';
+export {
   nightlyBalanceCheck,
   onBalanceAdjustmentCreated,
   onInvoiceCreatedBalance,

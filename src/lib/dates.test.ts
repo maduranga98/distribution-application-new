@@ -4,6 +4,7 @@ import {
   endOfDayColombo,
   formatDate,
   formatDateTime,
+  formatShortDate,
   isDateString,
   startOfDayColombo,
   startOfMonth,
@@ -45,5 +46,16 @@ describe('Colombo dates', () => {
     expect(formatDate('2026-12-11')).toBe('11 Dec 2026');
     expect(formatDate('2026-12-10T18:30:00Z')).toBe('11 Dec 2026');
     expect(formatDateTime('2026-12-10T18:30:00Z')).toBe('11 Dec 2026, 00:00');
+  });
+});
+
+describe('formatShortDate', () => {
+  it('writes the day and month', () => {
+    expect(formatShortDate('2026-12-11')).toBe('11 Dec');
+    expect(formatShortDate('2026-01-05')).toBe('5 Jan');
+  });
+
+  it('refuses a bad date', () => {
+    expect(() => formatShortDate('2026-13-01')).toThrow(RangeError);
   });
 });

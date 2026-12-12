@@ -97,6 +97,18 @@ export function formatDate(value: Date | string): string {
   return dateFormat.format(toDate(value));
 }
 
+const shortFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'short',
+});
+
+/** Formats a YYYY-MM-DD date as "11 Dec", for chart axes. */
+export function formatShortDate(date: string): string {
+  assertDateString(date);
+  return shortFormat.format(new Date(`${date}T00:00:00.000Z`));
+}
+
 /** Formats an instant as "11 Dec 2026, 14:05" in Colombo time. */
 export function formatDateTime(value: Date | string): string {
   return dateTimeFormat.format(toDate(value));

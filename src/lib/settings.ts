@@ -61,6 +61,8 @@ export type CompanySettings = {
   smsGrnSent: boolean;
   /** Email the company owners when a distributor places an order (Trigger Email extension). */
   orderEmailEnabled: boolean;
+  /** Email the company owners yesterday's totals every morning (Trigger Email extension). */
+  dailySummaryEmail: boolean;
   /** LKR cents per SMS part (58 means LKR 0.58). */
   smsCostPerPart: number;
   /** Set by support only; never written from the dashboard. */
@@ -98,6 +100,7 @@ export const SETTINGS_DEFAULTS: CompanySettings = {
   smsTemplate: DEFAULT_SMS_TEMPLATE,
   smsGrnSent: false,
   orderEmailEnabled: false,
+  dailySummaryEmail: false,
   smsCostPerPart: 58,
   smsSenderId: '',
 };
@@ -200,6 +203,7 @@ export const messagingSchema = z
     smsEnabled: z.boolean(),
     smsGrnSent: z.boolean(),
     orderEmailEnabled: z.boolean(),
+    dailySummaryEmail: z.boolean(),
     smsCostPerPart: wholeNumber(0, 100_000, 'settings.error.count'),
     smsTemplate: z
       .string({ error: 'settings.error.required' })
@@ -312,6 +316,7 @@ export function parseCompanyDoc(raw: unknown): CompanyDoc {
       smsTemplate: pickString(source, 'smsTemplate'),
       smsGrnSent: pickBoolean(source, 'smsGrnSent'),
       orderEmailEnabled: pickBoolean(source, 'orderEmailEnabled'),
+      dailySummaryEmail: pickBoolean(source, 'dailySummaryEmail'),
       smsCostPerPart: pickInteger(source, 'smsCostPerPart'),
       smsSenderId: pickString(source, 'smsSenderId'),
     },
@@ -360,6 +365,7 @@ export function sectionValues<S extends SettingsSection>(
       smsEnabled: s.smsEnabled,
       smsGrnSent: s.smsGrnSent,
       orderEmailEnabled: s.orderEmailEnabled,
+      dailySummaryEmail: s.dailySummaryEmail,
       smsCostPerPart: s.smsCostPerPart,
       smsTemplate: s.smsTemplate,
     },
