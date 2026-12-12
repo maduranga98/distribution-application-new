@@ -22,9 +22,26 @@ service cloud.firestore {
       return signedIn() && name in request.auth.token;
     }
 
-    // The caller belongs to this company.
+    // The caller is a platform administrator (the product owner). They have no
+    // companyId, so nothing below that checks sameCompany() opens to them: they
+    // see company data only through the platformSupportRead callable.
+    function isPlatformAdmin() {
+      return hasClaim('platformAdmin') && request.auth.token.platformAdmin == true;
+    }
+
+    // The company has not been suspended by the platform. A missing company
+    // document counts as active so that rule tests need not create one; in
+    // production every company has it. One document read per request.
+    function companyActive(companyId) {
+      return !exists(/databases/$(database)/documents/companies/$(companyId))
+        || get(/databases/$(database)/documents/companies/$(companyId)).data.get('status', 'active') != 'suspended';
+    }
+
+    // The caller belongs to this company, and the company is not suspended.
     function sameCompany(companyId) {
-      return hasClaim('companyId') && request.auth.token.companyId == companyId;
+      return hasClaim('companyId')
+        && request.auth.token.companyId == companyId
+        && companyActive(companyId);
     }
 
     function isRole(role) {
@@ -803,7 +820,37 @@ service cloud.firestore {
       }
     }
 
-    // Everything else is closed.
+    // ------------------------------------------------------------ platform
+
+    // The platform console's own data. Only platform administrators read it and
+    // nobody writes it from a client: Cloud Functions keep it up to date.
+
+    // One entry per company: name, mode, owner, plan, status.
+    match /platformCompanies/{companyId} {
+      allow read: if isPlatformAdmin();
+      allow write: if false;
+    }
+
+    // Distributor, rep and invoice counts per company, kept by functions.
+    match /companyStats/{companyId} {
+      allow read: if isPlatformAdmin();
+      allow write: if false;
+    }
+
+    // Create-only history of what platform administrators did.
+    match /platformAuditLog/{entryId} {
+      allow read: if isPlatformAdmin();
+      allow write: if false;
+    }
+
+    // The platform administrators themselves.
+    match /platformUsers/{uid} {
+      allow read: if isPlatformAdmin();
+      allow write: if false;
+    }
+
+    // Everything else is closed. This includes platformCompanyNames (the
+    // company-name uniqueness keys), which only functions use.
     match /{document=**} {
       allow read, write: if false;
     }

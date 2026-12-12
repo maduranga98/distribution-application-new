@@ -147,3 +147,15 @@ export const BellIcon = make(
     <path d="M10 20a2 2 0 0 0 4 0" />
   </>,
 );
+
+export const BuildingIcon = make(
+  <path d="M4 21V4l9-2v19M13 8h7v13M7 8h3M7 12h3M7 16h3M16 12h1M16 16h1M3 21h18" />,
+);
+export const PlusIcon = make(<path d="M12 5v14M5 12h14" />);
+export const SwitchIcon = make(<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" />);
+export const EyeIcon = make(
+  <>
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </>,
+);

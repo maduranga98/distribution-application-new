@@ -3,7 +3,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
 function ensureApp(): void {
-  if (getApps().length === 0) initializeApp();
+  if (!getApps().some((app) => app.name === '[DEFAULT]')) initializeApp();
 }
 
 /** Admin Auth, initialising the default app on first use. */

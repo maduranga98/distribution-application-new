@@ -52,3 +52,75 @@ The overview and every report read **precomputed** data only: one `dailyStats` d
 - **Daily email**: turn on Settings → Messaging → Daily summary email. `dailySummaryEmail` runs at 06:30 Colombo time and writes `mail/summary_{companyId}_{date}` for the Firebase Trigger Email extension to send to the owner.
 - **Reports** live in `src/features/reports/reports`. A report is a query, its columns and its own filters passed to `ReportPage`, which adds the date range, saved filters (kept in `localStorage`), the cached last result, skeletons, totals, and CSV and PDF export. Register new ones in `registry.ts`. Each is a separate chunk.
 - Deploy `firestore.indexes.json` (new composite indexes) with the rules.
+
+## Platform console (`/platform`)
+
+The console for the platform admin (the product owner), who is the only person
+who creates companies. The app never allows self-signup.
+
+- **Access.** Routes under `/platform` open only for users with the
+  `platformAdmin=true` custom claim. A platform admin has no `companyId`, so the
+  company sidebar is replaced by a platform sidebar (Companies, Create company,
+  Platform users). Everyone else is redirected away, and the platform
+  collections (`platformCompanies`, `companyStats`, `platformAuditLog`,
+  `platformUsers`) are readable only with that claim and never client-writable.
+  `platformCompanyNames` (the unique-name keys) is closed to clients entirely.
+- **Companies.** The list reads `platformCompanies` and `companyStats`. Counts of
+  distributors and reps are recounted when one changes; invoices are counted up
+  per created invoice, and a nightly job (`nightlyCompanyStats`) and the
+  `refreshCompanyStatsNow` callable recount everything.
+- **Create company.** A three-step wizard with a review, then the `createCompany`
+  callable (platform admins only). Company names are unique (case, spacing and
+  punctuation ignored) and the owner email must not already have an account. In
+  `direct` mode the wizard also asks for the distributor's name and the function
+  creates the `self` distributor and a default store. The owner gets either a
+  temporary password (shown once) or an invite email.
+- **Invite emails** are queued as a `mail/invite_{companyId}` document for the
+  Trigger Email extension (see above). The reset link is also returned to the
+  console, so the platform admin can send it by hand.
+- **Support mode.** "Switch to company" opens `/platform/support/:companyId`, a
+  read-only view fed by the `platformSupportRead` callable (Admin SDK, a fixed
+  list of collections, audited). The Firestore rules are not relaxed for platform
+  admins.
+- **Suspension.** `setCompanyStatus` writes `companies/{id}.status`, disables every
+  Auth user of the company and revokes their tokens. The Firestore rules refuse
+  every request for a suspended company (`companyActive()` in `sameCompany()`), so
+  an open session stops working at once. Reactivating re-enables only the users
+  the company had not switched off itself. Limit: `storage.rules` do not check
+  the company status, so a file URL held by a signed-in user stops working when
+  their token is revoked or expires (at most an hour).
+- **Export.** "Export all data" streams every document and nested collection of a
+  company to `platformExports/{companyId}/<time>.json` in Cloud Storage
+  (timestamps as ISO strings; Auth accounts and stored files are not included)
+  and returns a 15 minute signed URL. Signing needs the **Service Account Token
+  Creator** role for the functions service account on itself.
+- **TTL.** The invoice counter keeps small markers in `companyStats/{id}/events`
+  with an `expireAt` field. `firestore.indexes.json` declares the TTL policy for
+  that field; deploy it with `firebase deploy --only firestore:indexes`.
+- There is no delete in the UI. Suspend instead.
+
+### First platform admin
+
+Run once, with credentials for the Firebase project (Application Default
+Credentials or `GOOGLE_APPLICATION_CREDENTIALS`):
+
+```bash
+npm run platform-admin -- owner@example.com --name "Product Owner" --project my-project-id
+```
+
+It sets the `platformAdmin` claim for that email, creates the account with a
+generated password (printed once) if it does not exist, and writes
+`platformUsers/{uid}`. It refuses an account that belongs to a company. Use
+`--password` to choose the password and `--yes` to skip the project
+confirmation. Against the emulators (`FIREBASE_AUTH_EMULATOR_HOST` set) no
+confirmation is asked. Further platform admins are created in the console
+(Platform users) or with the `createPlatformUser` callable.
+
+### Platform tests
+
+- `npx vitest run`: unit tests, including `src/lib/platform.test.ts`.
+- `npm run test:emulator`: rules and callable tests, including
+  `tests/rules/platform.rules.test.ts` and `tests/functions/platform.callables.test.ts`
+  (only platform admins can call `createCompany` and `setCompanyStatus`, owners
+  cannot read the platform data, a suspended company cannot sign in, and the
+  wizard result matches the created documents).
