@@ -1,5 +1,6 @@
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { logTrigger } from '../observe/log';
 import { adminDb } from '../admin';
 import { MAX_INVOICE_LINES, MAX_QUANTITY } from './limits';
 import { customerLocation, distributorLocation } from './locations';
@@ -183,6 +184,7 @@ export async function createInvoiceMovements(
 export const onInvoiceCreated = onDocumentCreated(
   { document: 'companies/{companyId}/invoices/{invoiceId}', retry: true },
   async (event) => {
-    await createInvoiceMovements(event.params.companyId, event.params.invoiceId);
+    const result = await createInvoiceMovements(event.params.companyId, event.params.invoiceId);
+    logTrigger('onInvoiceCreated', event.params, result.status);
   },
 );

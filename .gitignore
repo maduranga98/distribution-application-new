@@ -10,3 +10,7 @@ firestore-debug.log
 ui-debug.log
 coverage
 .DS_Store
+!.env.e2e
+!functions/.env.demo-distribution
+e2e/.results
+playwright-report

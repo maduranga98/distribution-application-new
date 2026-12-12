@@ -6,10 +6,11 @@ function current(pathname: string): string[] {
 }
 
 describe('the platform sidebar', () => {
-  it('has Companies, Create company and Platform users, and nothing else', () => {
+  it('has Companies, Create company, Demo data and Platform users, and nothing else', () => {
     expect(PLATFORM_NAV.map((item) => item.titleKey)).toEqual([
       'platform.nav.companies',
       'platform.nav.create',
+      'platform.nav.demo',
       'platform.nav.users',
     ]);
   });

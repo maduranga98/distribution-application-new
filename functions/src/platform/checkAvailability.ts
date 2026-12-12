@@ -1,4 +1,5 @@
 import { onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminAuth, adminDb } from '../admin';
 import { parseInput } from '../auth/schemas';
 import { companyNameKey } from './fields';
@@ -12,7 +13,7 @@ export type AvailabilityResult = { nameTaken: boolean; emailTaken: boolean };
  * so this is a convenience, not the guarantee.
  */
 export const checkCompanyAvailability = onCall<unknown, Promise<AvailabilityResult>>(
-  async (request) => {
+  callable('checkCompanyAvailability', async (request) => {
     await requireActivePlatformAdmin(request);
     const { name, ownerEmail } = parseInput(availabilitySchema, request.data);
 
@@ -32,5 +33,5 @@ export const checkCompanyAvailability = onCall<unknown, Promise<AvailabilityResu
       }
     }
     return { nameTaken, emailTaken };
-  },
+  }),
 );

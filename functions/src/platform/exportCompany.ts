@@ -1,6 +1,7 @@
 import { FieldPath, type CollectionReference } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminDb } from '../admin';
 import { parseInput } from '../auth/schemas';
 import { auditData } from './audit';
@@ -69,7 +70,7 @@ async function writeCollection(sink: Sink, collection: CollectionReference): Pro
  */
 export const exportCompanyData = onCall<unknown, Promise<ExportCompanyResult>>(
   { timeoutSeconds: 540, memory: '1GiB' },
-  async (request) => {
+  callable('exportCompanyData', async (request) => {
     const actor = await requireActivePlatformAdmin(request);
     const { companyId } = parseInput(companyIdSchema, request.data);
 
@@ -125,5 +126,5 @@ export const exportCompanyData = onCall<unknown, Promise<ExportCompanyResult>>(
       }),
     );
     return { url, path, expiresAt: new Date(expires).toISOString(), documents: sink.documents };
-  },
+  }),
 );

@@ -7,7 +7,6 @@ import { SELF_DISTRIBUTOR_ID, type CompanyMode } from '../auth/roles';
 import { balanceId, storeLocation } from '../stock/locations';
 import { loadBalances, simulate, stageMovements } from './ledger';
 import {
-  MAX_REASON_LENGTH,
   isGrnStatus,
   readItems,
   summariseDiscrepancy,
@@ -15,12 +14,13 @@ import {
   type GrnStatus,
 } from './model';
 import { notifyGrnSent, type SmsPort } from './notify';
+import { approveGrnSchema, cancelGrnSchema, rejectGrnSchema, sendGrnSchema } from './schemas';
+import { parseInput } from '../auth/schemas';
 import {
   checkReceipt,
   planReceipt,
   planReturnAll,
   planSend,
-  readReceiptLines,
   stockShortages,
   type GrnForPlan,
   type PlannedMovement,
@@ -49,31 +49,6 @@ export type GrnActionResult = {
 
 const COMPANY_STAFF = ['owner', 'manager', 'store'] as const;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
-
-function dataOf(data: unknown): Record<string, unknown> {
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    throw new HttpsError('invalid-argument', 'The request is not valid.');
-  }
-  return data as Record<string, unknown>;
-}
-
-function readGrnId(data: unknown): string {
-  const grnId = dataOf(data).grnId;
-  if (typeof grnId !== 'string' || !ID_PATTERN.test(grnId)) {
-    throw new HttpsError('invalid-argument', 'Choose a GRN.');
-  }
-  return grnId;
-}
-
-function readReason(data: unknown, required: boolean): string {
-  const raw = dataOf(data).reason;
-  const reason = typeof raw === 'string' ? raw.trim() : '';
-  if (required && reason === '') throw new HttpsError('invalid-argument', 'A reason is required.');
-  if (reason.length > MAX_REASON_LENGTH) {
-    throw new HttpsError('invalid-argument', 'The reason is too long.');
-  }
-  return reason;
-}
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -170,7 +145,7 @@ export async function runSendGrn(
   db: Firestore = adminDb(),
   deps: SendDeps = {},
 ): Promise<GrnActionResult> {
-  const grnId = readGrnId(data);
+  const { grnId } = parseInput(sendGrnSchema, data);
   const companyId = caller.companyId;
   const companyRef = db.doc(`companies/${companyId}`);
   const grnRef = companyRef.collection('grns').doc(grnId);
@@ -355,10 +330,7 @@ export async function runApproveGrn(
   data: unknown,
   db: Firestore = adminDb(),
 ): Promise<GrnActionResult> {
-  const grnId = readGrnId(data);
-  const lines = readReceiptLines(dataOf(data).lines);
-  if (lines === null)
-    throw new HttpsError('invalid-argument', 'The received quantities are not valid.');
+  const { grnId, lines } = parseInput(approveGrnSchema, data);
   if (caller.role !== 'distributor') {
     throw new HttpsError('permission-denied', 'Only the distributor can approve a GRN.');
   }
@@ -420,8 +392,7 @@ export async function runRejectGrn(
   data: unknown,
   db: Firestore = adminDb(),
 ): Promise<GrnActionResult> {
-  const grnId = readGrnId(data);
-  const reason = readReason(data, true);
+  const { grnId, reason } = parseInput(rejectGrnSchema, data);
   if (caller.role !== 'distributor') {
     throw new HttpsError('permission-denied', 'Only the distributor can reject a GRN.');
   }
@@ -479,8 +450,7 @@ export async function runCancelGrn(
   data: unknown,
   db: Firestore = adminDb(),
 ): Promise<GrnActionResult> {
-  const grnId = readGrnId(data);
-  const reason = readReason(data, false);
+  const { grnId, reason } = parseInput(cancelGrnSchema, data);
   if (!(COMPANY_STAFF as readonly string[]).includes(caller.role)) {
     throw new HttpsError('permission-denied', 'Only company staff can cancel a GRN.');
   }

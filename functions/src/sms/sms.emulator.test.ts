@@ -47,7 +47,7 @@ async function world(options: Options = {}): Promise<World> {
   await company
     .collection('invoices')
     .doc('DB-000001')
-    .set({ billNo: 'DB-000001', total: 12_500_000 });
+    .set({ billNo: 'DB-000001', totals: { total: 12_500_000 } });
   await company
     .collection('orders')
     .doc(orderId)

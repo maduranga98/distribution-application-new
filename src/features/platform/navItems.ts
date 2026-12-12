@@ -33,6 +33,12 @@ export const PLATFORM_NAV: readonly PlatformNavItem[] = [
     match: (pathname) => pathname === CREATE,
   },
   {
+    to: '/platform/demo',
+    titleKey: 'platform.nav.demo',
+    icon: BuildingIcon,
+    match: (pathname) => pathname === '/platform/demo',
+  },
+  {
     to: '/platform/users',
     titleKey: 'platform.nav.users',
     icon: RepsIcon,

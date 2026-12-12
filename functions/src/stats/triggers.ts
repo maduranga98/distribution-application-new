@@ -1,3 +1,4 @@
+import type { Firestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import {
   onDocumentCreated,
@@ -5,6 +6,7 @@ import {
   onDocumentWritten,
 } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminDb } from '../admin';
 import { readCaller } from '../auth/caller';
 import { intOr } from '../billing/plan';
@@ -123,10 +125,7 @@ export const onSmsLogWrittenStats = onDocumentWritten(
 export const onCustomerBalanceStats = onDocumentWritten(
   { document: `${COMPANY}/customers/{customerId}`, retry: true },
   async (event) => {
-    const changes = customerBalanceChanges(
-      event.data?.before.data(),
-      event.data?.after.data(),
-    );
+    const changes = customerBalanceChanges(event.data?.before.data(), event.data?.after.data());
     await applyBalanceChanges(event.params.companyId, event.id, changes);
   },
 );
@@ -153,47 +152,54 @@ export type RebuildTotalsResult = { distributors: number; customers: number };
  * every customer on the server, so it is not for routine use; changes made
  * while it runs are corrected by the next run.
  */
+export async function rebuildTotals(
+  companyId: string,
+  db: Firestore = adminDb(),
+): Promise<RebuildTotalsResult> {
+  const company = db.doc(`companies/${companyId}`);
+  const shops = new Map<string, number>();
+  const owed = new Map<string, number>();
+  let customers = 0;
+
+  for await (const doc of company.collection('customers').stream()) {
+    const snap = doc as unknown as { get: (field: string) => unknown };
+    const distributorId = snap.get('distributorId');
+    if (typeof distributorId !== 'string' || distributorId === '') continue;
+    customers += 1;
+    shops.set(distributorId, (shops.get(distributorId) ?? 0) + intOr(snap.get('balance'), 0));
+  }
+  const distributorDocs = await company.collection('distributors').get();
+  for (const doc of distributorDocs.docs) owed.set(doc.id, intOr(doc.get('balance'), 0));
+
+  const ids = new Set<string>([...shops.keys(), ...owed.keys()]);
+  const sum = (map: Map<string, number>) => [...map.values()].reduce((a, b) => a + b, 0);
+  const batch = db.batch();
+  batch.set(company.collection('statsTotals').doc(totalsDocId('')), {
+    scope: 'company',
+    distributorId: '',
+    shopReceivable: sum(shops),
+    distributorReceivable: sum(owed),
+  });
+  for (const id of ids) {
+    batch.set(company.collection('statsTotals').doc(totalsDocId(id)), {
+      scope: totalsDocId(id),
+      distributorId: id,
+      shopReceivable: shops.get(id) ?? 0,
+      distributorReceivable: owed.get(id) ?? 0,
+    });
+  }
+  await batch.commit();
+  return { distributors: ids.size, customers };
+}
+
+/** Owners only: the callable behind the "rebuild totals" action. */
 export const rebuildStatsTotals = onCall<unknown, Promise<RebuildTotalsResult>>(
   { timeoutSeconds: 540, memory: '512MiB' },
-  async (request) => {
+  callable('rebuildStatsTotals', async (request) => {
     const caller = readCaller(request);
     if (caller.role !== 'owner') {
       throw new HttpsError('permission-denied', 'Only owners can rebuild the totals.');
     }
-    const db = adminDb();
-    const company = db.doc(`companies/${caller.companyId}`);
-    const shops = new Map<string, number>();
-    const owed = new Map<string, number>();
-    let customers = 0;
-
-    for await (const doc of company.collection('customers').stream()) {
-      const snap = doc as unknown as { get: (field: string) => unknown };
-      const distributorId = snap.get('distributorId');
-      if (typeof distributorId !== 'string' || distributorId === '') continue;
-      customers += 1;
-      shops.set(distributorId, (shops.get(distributorId) ?? 0) + intOr(snap.get('balance'), 0));
-    }
-    const distributorDocs = await company.collection('distributors').get();
-    for (const doc of distributorDocs.docs) owed.set(doc.id, intOr(doc.get('balance'), 0));
-
-    const ids = new Set<string>([...shops.keys(), ...owed.keys()]);
-    const sum = (map: Map<string, number>) => [...map.values()].reduce((a, b) => a + b, 0);
-    const batch = db.batch();
-    batch.set(company.collection('statsTotals').doc(totalsDocId('')), {
-      scope: 'company',
-      distributorId: '',
-      shopReceivable: sum(shops),
-      distributorReceivable: sum(owed),
-    });
-    for (const id of ids) {
-      batch.set(company.collection('statsTotals').doc(totalsDocId(id)), {
-        scope: totalsDocId(id),
-        distributorId: id,
-        shopReceivable: shops.get(id) ?? 0,
-        distributorReceivable: owed.get(id) ?? 0,
-      });
-    }
-    await batch.commit();
-    return { distributors: ids.size, customers };
-  },
+    return rebuildTotals(caller.companyId);
+  }),
 );

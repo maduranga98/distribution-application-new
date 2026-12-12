@@ -1,11 +1,16 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { z } from 'zod';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminDb } from '../admin';
 import { readCaller } from '../auth/caller';
+import { parseInput } from '../auth/schemas';
 import { balanceDistributorId, balanceId, isTracked, parseLocation } from './locations';
 
 /** How many products are rebuilt at the same time. */
 const CONCURRENCY = 8;
+
+const recalcSchema = z.object({ location: z.string().min(1).max(140) });
 
 export type RecalcResult = { location: string; products: number; corrected: number };
 
@@ -114,18 +119,16 @@ export async function rebuildLocation(
  */
 export const recalcBalances = onCall<unknown, Promise<RecalcResult>>(
   { timeoutSeconds: 540, memory: '512MiB' },
-  async (request) => {
+  callable('recalcBalances', async (request) => {
     const caller = readCaller(request);
     if (caller.role !== 'owner') {
       throw new HttpsError('permission-denied', 'Only owners can rebuild stock balances.');
     }
-    const data = request.data;
-    const location =
-      typeof data === 'object' && data !== null ? (data as Record<string, unknown>).location : null;
+    const { location } = parseInput(recalcSchema, request.data);
     const parsed = parseLocation(location);
     if (!parsed || !isTracked(parsed)) {
       throw new HttpsError('invalid-argument', 'Choose a store, distributor or vehicle location.');
     }
     return rebuildLocation(caller.companyId, parsed.location);
-  },
+  }),
 );

@@ -1,5 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminAuth, adminDb } from '../admin';
 import { generateTemporaryPassword } from '../auth/password';
 import { parseInput } from '../auth/schemas';
@@ -20,7 +21,7 @@ export type ResetOwnerPasswordResult = {
  * from the request.
  */
 export const resetOwnerPassword = onCall<unknown, Promise<ResetOwnerPasswordResult>>(
-  async (request) => {
+  callable('resetOwnerPassword', async (request) => {
     const actor = await requireActivePlatformAdmin(request);
     const { companyId } = parseInput(companyIdSchema, request.data);
 
@@ -54,5 +55,5 @@ export const resetOwnerPassword = onCall<unknown, Promise<ResetOwnerPasswordResu
       }),
     );
     return { ownerUid, ownerEmail, temporaryPassword };
-  },
+  }),
 );

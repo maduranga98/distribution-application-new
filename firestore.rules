@@ -152,6 +152,29 @@ service cloud.firestore {
       ];
     }
 
+    // Values of the settings a client may write. The dashboard form checks the
+    // same limits; the rules repeat them so no other client can store a VAT rate
+    // of 1800 or a negative payment term. Percentages and money are whole numbers.
+    function validSettingValues(settings) {
+      return settings.get('vatRate', 18) is int
+        && settings.get('vatRate', 18) >= 0
+        && settings.get('vatRate', 18) <= 100
+        && settings.get('defaultPaymentTermsDays', 30) is int
+        && settings.get('defaultPaymentTermsDays', 30) >= 0
+        && settings.get('defaultPaymentTermsDays', 30) <= 365
+        && settings.get('maxRepDiscountPercent', 0) is int
+        && settings.get('maxRepDiscountPercent', 0) >= 0
+        && settings.get('maxRepDiscountPercent', 0) <= 100
+        && settings.get('lowStockThreshold', 0) is int
+        && settings.get('lowStockThreshold', 0) >= 0
+        && settings.get('lowStockThreshold', 0) <= 1000000
+        && settings.get('smsCostPerPart', 0) is int
+        && settings.get('smsCostPerPart', 0) >= 0
+        && settings.get('smsCostPerPart', 0) <= 100000
+        && settings.get('creditLimitMode', 'warn') in ['warn', 'block']
+        && settings.get('allowNegativeStock', false) is bool;
+    }
+
     // A stock location a client may name: store_{id}, dist_{id} or a vehicle id.
     // Customers (cust_) are never a place where stock is kept.
     function validStockLocation(value) {
@@ -328,12 +351,16 @@ service cloud.firestore {
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 120
         && request.resource.data.settings.diff(resource.data.get('settings', {}))
-          .affectedKeys().hasOnly(editableSettingKeys());
+          .affectedKeys().hasOnly(editableSettingKeys())
+        && validSettingValues(request.resource.data.settings);
 
       // Create-only history of settings changes: who, what, old, new.
       match /auditLog/{entryId} {
         allow read: if isStaff(companyId);
-        allow create: if isStaff(companyId)
+        // Owners and managers write entries for any change; a distributor writes
+        // entries only for its own customers (every entry carries its distributorId).
+        allow create: if (isStaff(companyId)
+            || (sameCompany(companyId) && isRole('distributor') && sameDistributor(request.resource.data)))
           && request.resource.data.at == request.time
           && request.resource.data.who.uid == request.auth.uid
           && request.resource.data.who.role == request.auth.token.role
@@ -429,14 +456,17 @@ service cloud.firestore {
           isAnyRole(['owner', 'manager', 'store'])
           || (hasClaim('distributorId') && request.auth.token.distributorId == id)
         );
+        // The 'self' distributor of a direct-mode company is made by createCompany
+        // and setCompanyMode only; a client never creates it or flags another as self.
         allow create: if sameCompany(companyId)
           && isAnyRole(['owner', 'manager'])
-          && !hasAnyKey(request.resource.data, ['balance']);
+          && id != 'self'
+          && !hasAnyKey(request.resource.data, ['balance', 'isSelf']);
         // A distributor with a non-zero balance cannot be deactivated. (Open
         // orders are checked by the dashboard; rules cannot query them.)
         allow update: if sameCompany(companyId)
           && isAnyRole(['owner', 'manager'])
-          && !changesAny(['balance'])
+          && !changesAny(['balance', 'isSelf'])
           && !(resource.data.get('active', true) != false
             && request.resource.data.get('active', true) == false
             && resource.data.get('balance', 0) != 0);

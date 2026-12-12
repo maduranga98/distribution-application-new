@@ -1,44 +1,9 @@
-import { Navigate, createBrowserRouter } from 'react-router-dom';
-import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
-import { LoginPage } from '../features/auth/LoginPage';
-import { RepAppPage } from '../features/auth/RepAppPage';
-import { BalancesPage } from '../features/finance/BalancesPage';
-import { BillDetailPage } from '../features/bills/BillDetailPage';
-import { BillsPage } from '../features/bills/BillsPage';
-import { ManualBillPage } from '../features/bills/ManualBillPage';
-import { CustomerDetailPage } from '../features/customers/CustomerDetailPage';
-import { CustomerImportPage } from '../features/customers/CustomerImportPage';
-import { CustomersPage } from '../features/customers/CustomersPage';
-import { DistributorDetailPage } from '../features/distributors/DistributorDetailPage';
-import { DistributorImportPage } from '../features/distributors/DistributorImportPage';
-import { DistributorsPage } from '../features/distributors/DistributorsPage';
-import { GrnDetailPage } from '../features/grn/GrnDetailPage';
-import { GrnFormPage } from '../features/grn/GrnFormPage';
-import { GrnPage } from '../features/grn/GrnPage';
-import { ReceiveGrnPage } from '../features/grn/ReceiveGrnPage';
-import { OrderDetailPage } from '../features/orders/OrderDetailPage';
-import { OrderFormPage } from '../features/orders/OrderFormPage';
-import { OrdersPage } from '../features/orders/OrdersPage';
-import { PickListPage } from '../features/orders/PickListPage';
-import { OverviewPage } from '../features/overview/OverviewPage';
-import { ChequesPage } from '../features/finance/ChequesPage';
-import { PaymentDetailPage } from '../features/finance/PaymentDetailPage';
-import { PaymentsPage } from '../features/finance/PaymentsPage';
-import { RecordPaymentPage } from '../features/finance/RecordPaymentPage';
-import { StatementPage } from '../features/finance/StatementPage';
-import { PriceListDetailPage } from '../features/products/PriceListDetailPage';
-import { PriceListsPage } from '../features/products/PriceListsPage';
-import { ProductDetailPage } from '../features/products/ProductDetailPage';
-import { ProductImportPage } from '../features/products/ProductImportPage';
-import { ProductsPage } from '../features/products/ProductsPage';
-import { ReportRoute, ReportsPage } from '../features/reports/ReportsPage';
-import { SmsLogPage } from '../features/sms/SmsLogPage';
-import { SettingsPage } from '../features/settings/SettingsPage';
-import { MovementsPage } from '../features/stock/MovementsPage';
-import { OpeningImportPage } from '../features/stock/OpeningImportPage';
-import { StockPage } from '../features/stock/StockPage';
-import { StoresPage } from '../features/stores/StoresPage';
-import { TeamPage } from '../features/team/TeamPage';
+import { Suspense, lazy } from 'react';
+import { Navigate, Outlet, createBrowserRouter, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from './ErrorBoundary';
+import { RouteError } from './RouteError';
+import { StatusScreen } from './StatusScreen';
+import { t } from '../lib/i18n';
 import { DASHBOARD_ROLES } from '../lib/permissions';
 import { Layout } from './Layout';
 import { NotFoundPage } from './NotFoundPage';
@@ -46,17 +11,166 @@ import { GuestOnly, RequireAuth } from './RequireAuth';
 import { RequirePlatformAdmin } from './RequirePlatformAdmin';
 import { RequireRole } from './RequireRole';
 
+// Every screen is its own chunk: the first page a visitor opens downloads only
+// the shell and that screen, never the whole app.
+const ForgotPasswordPage = lazy(() =>
+  import('../features/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })),
+);
+const LoginPage = lazy(() =>
+  import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const RepAppPage = lazy(() =>
+  import('../features/auth/RepAppPage').then((m) => ({ default: m.RepAppPage })),
+);
+const BalancesPage = lazy(() =>
+  import('../features/finance/BalancesPage').then((m) => ({ default: m.BalancesPage })),
+);
+const BillDetailPage = lazy(() =>
+  import('../features/bills/BillDetailPage').then((m) => ({ default: m.BillDetailPage })),
+);
+const BillsPage = lazy(() =>
+  import('../features/bills/BillsPage').then((m) => ({ default: m.BillsPage })),
+);
+const ManualBillPage = lazy(() =>
+  import('../features/bills/ManualBillPage').then((m) => ({ default: m.ManualBillPage })),
+);
+const CustomerDetailPage = lazy(() =>
+  import('../features/customers/CustomerDetailPage').then((m) => ({
+    default: m.CustomerDetailPage,
+  })),
+);
+const CustomerImportPage = lazy(() =>
+  import('../features/customers/CustomerImportPage').then((m) => ({
+    default: m.CustomerImportPage,
+  })),
+);
+const CustomersPage = lazy(() =>
+  import('../features/customers/CustomersPage').then((m) => ({ default: m.CustomersPage })),
+);
+const DistributorDetailPage = lazy(() =>
+  import('../features/distributors/DistributorDetailPage').then((m) => ({
+    default: m.DistributorDetailPage,
+  })),
+);
+const DistributorImportPage = lazy(() =>
+  import('../features/distributors/DistributorImportPage').then((m) => ({
+    default: m.DistributorImportPage,
+  })),
+);
+const DistributorsPage = lazy(() =>
+  import('../features/distributors/DistributorsPage').then((m) => ({
+    default: m.DistributorsPage,
+  })),
+);
+const GrnDetailPage = lazy(() =>
+  import('../features/grn/GrnDetailPage').then((m) => ({ default: m.GrnDetailPage })),
+);
+const GrnFormPage = lazy(() =>
+  import('../features/grn/GrnFormPage').then((m) => ({ default: m.GrnFormPage })),
+);
+const GrnPage = lazy(() => import('../features/grn/GrnPage').then((m) => ({ default: m.GrnPage })));
+const ReceiveGrnPage = lazy(() =>
+  import('../features/grn/ReceiveGrnPage').then((m) => ({ default: m.ReceiveGrnPage })),
+);
+const OrderDetailPage = lazy(() =>
+  import('../features/orders/OrderDetailPage').then((m) => ({ default: m.OrderDetailPage })),
+);
+const OrderFormPage = lazy(() =>
+  import('../features/orders/OrderFormPage').then((m) => ({ default: m.OrderFormPage })),
+);
+const OrdersPage = lazy(() =>
+  import('../features/orders/OrdersPage').then((m) => ({ default: m.OrdersPage })),
+);
+const PickListPage = lazy(() =>
+  import('../features/orders/PickListPage').then((m) => ({ default: m.PickListPage })),
+);
+const OverviewPage = lazy(() =>
+  import('../features/overview/OverviewPage').then((m) => ({ default: m.OverviewPage })),
+);
+const ChequesPage = lazy(() =>
+  import('../features/finance/ChequesPage').then((m) => ({ default: m.ChequesPage })),
+);
+const PaymentDetailPage = lazy(() =>
+  import('../features/finance/PaymentDetailPage').then((m) => ({ default: m.PaymentDetailPage })),
+);
+const PaymentsPage = lazy(() =>
+  import('../features/finance/PaymentsPage').then((m) => ({ default: m.PaymentsPage })),
+);
+const RecordPaymentPage = lazy(() =>
+  import('../features/finance/RecordPaymentPage').then((m) => ({ default: m.RecordPaymentPage })),
+);
+const StatementPage = lazy(() =>
+  import('../features/finance/StatementPage').then((m) => ({ default: m.StatementPage })),
+);
+const PriceListDetailPage = lazy(() =>
+  import('../features/products/PriceListDetailPage').then((m) => ({
+    default: m.PriceListDetailPage,
+  })),
+);
+const PriceListsPage = lazy(() =>
+  import('../features/products/PriceListsPage').then((m) => ({ default: m.PriceListsPage })),
+);
+const ProductDetailPage = lazy(() =>
+  import('../features/products/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage })),
+);
+const ProductImportPage = lazy(() =>
+  import('../features/products/ProductImportPage').then((m) => ({ default: m.ProductImportPage })),
+);
+const ProductsPage = lazy(() =>
+  import('../features/products/ProductsPage').then((m) => ({ default: m.ProductsPage })),
+);
+const SmsLogPage = lazy(() =>
+  import('../features/sms/SmsLogPage').then((m) => ({ default: m.SmsLogPage })),
+);
+const SettingsPage = lazy(() =>
+  import('../features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+const MovementsPage = lazy(() =>
+  import('../features/stock/MovementsPage').then((m) => ({ default: m.MovementsPage })),
+);
+const OpeningImportPage = lazy(() =>
+  import('../features/stock/OpeningImportPage').then((m) => ({ default: m.OpeningImportPage })),
+);
+const StockPage = lazy(() =>
+  import('../features/stock/StockPage').then((m) => ({ default: m.StockPage })),
+);
+const StoresPage = lazy(() =>
+  import('../features/stores/StoresPage').then((m) => ({ default: m.StoresPage })),
+);
+const TeamPage = lazy(() =>
+  import('../features/team/TeamPage').then((m) => ({ default: m.TeamPage })),
+);
+const ReportsPage = lazy(() =>
+  import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+);
+const ReportRoute = lazy(() =>
+  import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportRoute })),
+);
+
+/** The outermost route: a render-error boundary that resets on navigation, and a loading fallback. */
+function AppRoot() {
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary resetKey={pathname}>
+      <Suspense fallback={<StatusScreen loading={t('route.loading')} />}>
+        <Outlet />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
 export const router = createBrowserRouter([
   {
-    element: <GuestOnly />,
+    element: <AppRoot />,
+    errorElement: <RouteError />,
     children: [
-      { path: 'login', element: <LoginPage /> },
-      { path: 'forgot-password', element: <ForgotPasswordPage /> },
-    ],
-  },
-  {
-    element: <RequireAuth />,
-    children: [
+      {
+        element: <GuestOnly />,
+        children: [
+          { path: 'login', element: <LoginPage /> },
+          { path: 'forgot-password', element: <ForgotPasswordPage /> },
+        ],
+      },
       {
         // The product owner's console. Code-split: company users never download it.
         element: <RequirePlatformAdmin />,
@@ -88,6 +202,12 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: 'demo',
+                lazy: async () => ({
+                  Component: (await import('../features/platform/PlatformPage')).PlatformPage,
+                }),
+              },
+              {
                 path: 'users',
                 lazy: async () => ({
                   Component: (await import('../features/platform/PlatformUsersPage'))
@@ -106,62 +226,69 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        element: <RequireRole roles={['rep']} redirectTo="/" />,
-        children: [{ path: 'rep-app', element: <RepAppPage /> }],
-      },
-      {
-        element: <RequireRole roles={DASHBOARD_ROLES} />,
+        element: <RequireAuth />,
         children: [
           {
-            element: <Layout />,
+            element: <RequireRole roles={['rep']} redirectTo="/" />,
+            children: [{ path: 'rep-app', element: <RepAppPage /> }],
+          },
+          {
+            element: <RequireRole roles={DASHBOARD_ROLES} />,
             children: [
-              { index: true, element: <OverviewPage /> },
-              { path: 'orders', element: <OrdersPage /> },
-              { path: 'orders/new', element: <OrderFormPage /> },
-              { path: 'orders/:id', element: <OrderDetailPage /> },
-              { path: 'orders/:id/pick', element: <PickListPage /> },
-              { path: 'grn', element: <GrnPage /> },
-              { path: 'grn/new', element: <GrnFormPage /> },
-              { path: 'grn/:id', element: <GrnDetailPage /> },
-              { path: 'grn/:id/edit', element: <GrnFormPage /> },
-              { path: 'grn/:id/receive', element: <ReceiveGrnPage /> },
-              { path: 'bills', element: <BillsPage /> },
               {
-                element: <RequireRole roles={['owner', 'manager']} redirectTo="/bills" />,
-                children: [{ path: 'bills/new', element: <ManualBillPage /> }],
+                element: <Layout />,
+                children: [
+                  { index: true, element: <OverviewPage /> },
+                  { path: 'orders', element: <OrdersPage /> },
+                  { path: 'orders/new', element: <OrderFormPage /> },
+                  { path: 'orders/:id', element: <OrderDetailPage /> },
+                  { path: 'orders/:id/pick', element: <PickListPage /> },
+                  { path: 'grn', element: <GrnPage /> },
+                  { path: 'grn/new', element: <GrnFormPage /> },
+                  { path: 'grn/:id', element: <GrnDetailPage /> },
+                  { path: 'grn/:id/edit', element: <GrnFormPage /> },
+                  { path: 'grn/:id/receive', element: <ReceiveGrnPage /> },
+                  { path: 'bills', element: <BillsPage /> },
+                  {
+                    element: <RequireRole roles={['owner', 'manager']} redirectTo="/bills" />,
+                    children: [{ path: 'bills/new', element: <ManualBillPage /> }],
+                  },
+                  { path: 'bills/:id', element: <BillDetailPage /> },
+                  { path: 'distributors', element: <DistributorsPage /> },
+                  { path: 'distributors/import', element: <DistributorImportPage /> },
+                  { path: 'distributors/:id', element: <DistributorDetailPage /> },
+                  { path: 'products', element: <ProductsPage /> },
+                  { path: 'products/import', element: <ProductImportPage /> },
+                  { path: 'products/price-lists', element: <PriceListsPage /> },
+                  { path: 'products/price-lists/:id', element: <PriceListDetailPage /> },
+                  { path: 'products/:id', element: <ProductDetailPage /> },
+                  { path: 'stores', element: <StoresPage /> },
+                  { path: 'stock', element: <StockPage /> },
+                  { path: 'stock/movements', element: <MovementsPage /> },
+                  {
+                    element: (
+                      <RequireRole roles={['owner', 'manager', 'store']} redirectTo="/stock" />
+                    ),
+                    children: [{ path: 'stock/opening-import', element: <OpeningImportPage /> }],
+                  },
+                  { path: 'customers', element: <CustomersPage /> },
+                  { path: 'customers/import', element: <CustomerImportPage /> },
+                  { path: 'customers/:id', element: <CustomerDetailPage /> },
+                  { path: 'team', element: <TeamPage /> },
+                  { path: 'reps', element: <Navigate to="/team" replace /> },
+                  { path: 'payments', element: <PaymentsPage /> },
+                  { path: 'payments/new', element: <RecordPaymentPage /> },
+                  { path: 'payments/cheques', element: <ChequesPage /> },
+                  { path: 'payments/:id', element: <PaymentDetailPage /> },
+                  { path: 'balances', element: <BalancesPage /> },
+                  { path: 'balances/statement/:type/:id', element: <StatementPage /> },
+                  { path: 'reports', element: <ReportsPage /> },
+                  { path: 'reports/:reportId', element: <ReportRoute /> },
+                  { path: 'sms', element: <SmsLogPage /> },
+                  { path: 'settings', element: <SettingsPage /> },
+                  { path: '*', element: <NotFoundPage /> },
+                ],
               },
-              { path: 'bills/:id', element: <BillDetailPage /> },
-              { path: 'distributors', element: <DistributorsPage /> },
-              { path: 'distributors/import', element: <DistributorImportPage /> },
-              { path: 'distributors/:id', element: <DistributorDetailPage /> },
-              { path: 'products', element: <ProductsPage /> },
-              { path: 'products/import', element: <ProductImportPage /> },
-              { path: 'products/price-lists', element: <PriceListsPage /> },
-              { path: 'products/price-lists/:id', element: <PriceListDetailPage /> },
-              { path: 'products/:id', element: <ProductDetailPage /> },
-              { path: 'stores', element: <StoresPage /> },
-              { path: 'stock', element: <StockPage /> },
-              { path: 'stock/movements', element: <MovementsPage /> },
-              {
-                element: <RequireRole roles={['owner', 'manager', 'store']} redirectTo="/stock" />,
-                children: [{ path: 'stock/opening-import', element: <OpeningImportPage /> }],
-              },
-              { path: 'customers', element: <CustomersPage /> },
-              { path: 'customers/import', element: <CustomerImportPage /> },
-              { path: 'customers/:id', element: <CustomerDetailPage /> },
-              { path: 'team', element: <TeamPage /> },
-              { path: 'reps', element: <Navigate to="/team" replace /> },
-              { path: 'payments', element: <PaymentsPage /> },
-              { path: 'payments/new', element: <RecordPaymentPage /> },
-              { path: 'payments/cheques', element: <ChequesPage /> },
-              { path: 'payments/:id', element: <PaymentDetailPage /> },
-              { path: 'balances', element: <BalancesPage /> },
-              { path: 'balances/statement/:type/:id', element: <StatementPage /> },
-              { path: 'reports', element: <ReportsPage /> },
-              { path: 'reports/:reportId', element: <ReportRoute /> },
-              { path: 'sms', element: <SmsLogPage /> },
-              { path: 'settings', element: <SettingsPage /> },
-              { path: '*', element: <NotFoundPage /> },
             ],
           },
         ],

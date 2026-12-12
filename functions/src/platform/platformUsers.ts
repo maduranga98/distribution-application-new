@@ -1,5 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminAuth, adminDb } from '../admin';
 import { generateTemporaryPassword } from '../auth/password';
 import { createAuthAccount, removeAuthAccount } from '../auth/provision';
@@ -23,7 +24,7 @@ export type CreatePlatformUserResult = {
  * existing company user can never become a platform admin this way.
  */
 export const createPlatformUser = onCall<unknown, Promise<CreatePlatformUserResult>>(
-  async (request) => {
+  callable('createPlatformUser', async (request) => {
     const actor = await requireActivePlatformAdmin(request);
     const { email, displayName } = parseInput(createPlatformUserSchema, request.data);
 
@@ -52,7 +53,7 @@ export const createPlatformUser = onCall<unknown, Promise<CreatePlatformUserResu
       throw new HttpsError('internal', 'Could not create the platform user.');
     }
     return { uid, email, displayName, temporaryPassword };
-  },
+  }),
 );
 
 export type SetPlatformUserActiveResult = { uid: string; active: boolean };
@@ -64,7 +65,7 @@ export type SetPlatformUserActiveResult = { uid: string; active: boolean };
  * ends at once rather than when the ID token next refreshes.
  */
 export const setPlatformUserActive = onCall<unknown, Promise<SetPlatformUserActiveResult>>(
-  async (request) => {
+  callable('setPlatformUserActive', async (request) => {
     const actor = await requireActivePlatformAdmin(request);
     const { uid, active } = parseInput(setPlatformUserActiveSchema, request.data);
     if (uid === actor.uid) {
@@ -105,5 +106,5 @@ export const setPlatformUserActive = onCall<unknown, Promise<SetPlatformUserActi
       }),
     );
     return { uid, active };
-  },
+  }),
 );

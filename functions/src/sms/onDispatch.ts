@@ -1,6 +1,7 @@
 import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { logTrigger } from '../observe/log';
 import { adminDb } from '../admin';
 import { SENDING_SECRETS } from './config';
 import { renderDispatchSms } from './dispatchMessage';
@@ -46,7 +47,7 @@ export async function queueDispatchSms(
   const distributorName = text(order.get('distributorName')) || text(distributor.get('name'));
   const orderNo = text(order.get('orderNo'));
   const dispatchedAt = order.get('dispatchedAt');
-  const total: unknown = bill?.get('total');
+  const total: unknown = bill?.get('totals.total');
 
   const message = renderDispatchSms(text(company.get('settings.smsTemplate')), {
     distributorName,
@@ -81,14 +82,16 @@ export async function queueDispatchSms(
 }
 
 export const onDispatch = onDocumentUpdated(
-  { document: 'companies/{companyId}/orders/{orderId}', secrets: SENDING_SECRETS },
+  // retry: the dispatch message has a fixed id per order, so a retry cannot queue a second one.
+  { document: 'companies/{companyId}/orders/{orderId}', secrets: SENDING_SECRETS, retry: true },
   async (event) => {
     const before = event.data?.before.get('status') as string | undefined;
     const after = event.data?.after.get('status') as string | undefined;
     if (!after || !SENT_STATUSES.includes(after) || SENT_STATUSES.includes(before ?? '')) return;
     const { companyId, orderId } = event.params;
     try {
-      await queueDispatchSms(adminDb(), companyId, orderId);
+      const created = await queueDispatchSms(adminDb(), companyId, orderId);
+      logTrigger('onDispatch', event.params, created ? 'applied' : 'duplicate');
     } catch (error) {
       // Throw so the event is retried; the idempotent id makes a retry safe.
       logger.error('Dispatch SMS could not be queued', { companyId, orderId, error });

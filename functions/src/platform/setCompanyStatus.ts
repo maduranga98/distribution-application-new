@@ -1,6 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminAuth, adminDb } from '../admin';
 import { parseInput } from '../auth/schemas';
 import { auditData } from './audit';
@@ -59,7 +60,7 @@ async function inBatches<T>(
  */
 export const setCompanyStatus = onCall<unknown, Promise<SetCompanyStatusResult>>(
   { timeoutSeconds: 300 },
-  async (request) => {
+  callable('setCompanyStatus', async (request) => {
     const actor = await requireActivePlatformAdmin(request);
     const { companyId, status, reason } = parseInput(setCompanyStatusSchema, request.data);
 
@@ -110,5 +111,5 @@ export const setCompanyStatus = onCall<unknown, Promise<SetCompanyStatusResult>>
     });
 
     return { companyId, status, usersChanged: uids.length - failed.length, failed: failed.length };
-  },
+  }),
 );

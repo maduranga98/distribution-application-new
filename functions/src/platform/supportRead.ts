@@ -1,5 +1,6 @@
 import { FieldPath } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminDb } from '../admin';
 import { parseInput } from '../auth/schemas';
 import { auditData } from './audit';
@@ -20,41 +21,43 @@ export type SupportReadResult =
  * it reads and never writes, it is limited to a whitelist of collections
  * (supportReadSchema) and it records that support looked at the company.
  */
-export const platformSupportRead = onCall<unknown, Promise<SupportReadResult>>(async (request) => {
-  const actor = await requireActivePlatformAdmin(request);
-  const { companyId, target, after, limit } = parseInput(supportReadSchema, request.data);
+export const platformSupportRead = onCall<unknown, Promise<SupportReadResult>>(
+  callable('platformSupportRead', async (request) => {
+    const actor = await requireActivePlatformAdmin(request);
+    const { companyId, target, after, limit } = parseInput(supportReadSchema, request.data);
 
-  const db = adminDb();
-  const companyRef = db.doc(`companies/${companyId}`);
+    const db = adminDb();
+    const companyRef = db.doc(`companies/${companyId}`);
 
-  if (target === 'company') {
-    const [company, stats] = await Promise.all([
-      companyRef.get(),
-      db.doc(`companyStats/${companyId}`).get(),
-    ]);
-    if (!company.exists) throw new HttpsError('not-found', 'Company not found.');
-    // One entry per time support opens a company, not per page.
-    await db
-      .collection('platformAuditLog')
-      .add(auditData({ what: 'support.open', companyId, actor }))
-      .catch(() => undefined);
+    if (target === 'company') {
+      const [company, stats] = await Promise.all([
+        companyRef.get(),
+        db.doc(`companyStats/${companyId}`).get(),
+      ]);
+      if (!company.exists) throw new HttpsError('not-found', 'Company not found.');
+      // One entry per time support opens a company, not per page.
+      await db
+        .collection('platformAuditLog')
+        .add(auditData({ what: 'support.open', companyId, actor }))
+        .catch(() => undefined);
+      return {
+        target,
+        company: { id: company.id, data: toJson(company.data()) },
+        stats: stats.exists ? toJson(stats.data()) : null,
+      };
+    }
+
+    let query = companyRef
+      .collection(target)
+      .orderBy(FieldPath.documentId())
+      .limit(limit + 1);
+    if (after) query = query.startAfter(companyRef.collection(target).doc(after));
+    const snapshot = await query.get();
+    const page = snapshot.docs.slice(0, limit);
     return {
       target,
-      company: { id: company.id, data: toJson(company.data()) },
-      stats: stats.exists ? toJson(stats.data()) : null,
+      docs: page.map((doc) => ({ id: doc.id, data: toJson(doc.data()) })),
+      next: snapshot.docs.length > limit ? (page[page.length - 1]?.id ?? null) : null,
     };
-  }
-
-  let query = companyRef
-    .collection(target)
-    .orderBy(FieldPath.documentId())
-    .limit(limit + 1);
-  if (after) query = query.startAfter(companyRef.collection(target).doc(after));
-  const snapshot = await query.get();
-  const page = snapshot.docs.slice(0, limit);
-  return {
-    target,
-    docs: page.map((doc) => ({ id: doc.id, data: toJson(doc.data()) })),
-    next: snapshot.docs.length > limit ? (page[page.length - 1]?.id ?? null) : null,
-  };
-});
+  }),
+);

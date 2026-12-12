@@ -1,5 +1,6 @@
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onCall } from 'firebase-functions/v2/https';
+import { callable, logTrigger } from '../observe/log';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -11,11 +12,13 @@ import { processSms } from './process';
 
 /** The worker: sends a message as soon as it is logged. */
 export const onSmsQueued = onDocumentCreated(
-  { document: 'companies/{companyId}/smsLog/{logId}', secrets: SENDING_SECRETS },
+  // retry: processSms claims the message with a lease, so a retried event never sends twice at once.
+  { document: 'companies/{companyId}/smsLog/{logId}', secrets: SENDING_SECRETS, retry: true },
   async (event) => {
     if (event.data?.get('status') !== 'queued') return;
     const { companyId, logId } = event.params;
-    await processSms(adminDb(), companyId, logId, smsProvider());
+    const outcome = await processSms(adminDb(), companyId, logId, smsProvider());
+    logTrigger('onSmsQueued', event.params, outcome);
   },
 );
 
@@ -53,11 +56,15 @@ export const retryQueuedSms = onSchedule(
 /** { logId } -> sends a failed message again (owner or manager). */
 export const resendSms = onCall<unknown, Promise<SmsActionResult>>(
   { secrets: SENDING_SECRETS },
-  async (request) => runResendSms(readCaller(request), request.data, adminDb(), smsProvider()),
+  callable('resendSms', async (request) =>
+    runResendSms(readCaller(request), request.data, adminDb(), smsProvider()),
+  ),
 );
 
 /** { to } -> sends one test message (owner only). */
 export const sendTestSms = onCall<unknown, Promise<SmsActionResult>>(
   { secrets: SENDING_SECRETS },
-  async (request) => runSendTestSms(readCaller(request), request.data, adminDb(), smsProvider()),
+  callable('sendTestSms', async (request) =>
+    runSendTestSms(readCaller(request), request.data, adminDb(), smsProvider()),
+  ),
 );

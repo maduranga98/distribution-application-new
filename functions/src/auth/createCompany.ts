@@ -1,6 +1,7 @@
 import { FieldValue, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminAuth, adminDb } from '../admin';
 import { auditData } from '../platform/audit';
 import { companyNameKey } from '../platform/fields';
@@ -108,7 +109,11 @@ async function saveLogo(
 ): Promise<boolean> {
   try {
     const path = `companies/${companyRef.id}/logo/logo-${Date.now()}.${LOGO_EXTENSIONS[logo.contentType]}`;
-    const url = await saveWithDownloadToken(path, Buffer.from(logo.data, 'base64'), logo.contentType);
+    const url = await saveWithDownloadToken(
+      path,
+      Buffer.from(logo.data, 'base64'),
+      logo.contentType,
+    );
     await companyRef.update({ 'settings.logoUrl': url, 'settings.logoPath': path });
     return true;
   } catch (error) {
@@ -129,7 +134,7 @@ async function saveLogo(
  */
 export const createCompany = onCall<unknown, Promise<CreateCompanyResult>>(
   { timeoutSeconds: 120 },
-  async (request) => {
+  callable('createCompany', async (request) => {
     const actor = await requireActivePlatformAdmin(request);
     const input = parseInput(createCompanySchema, request.data);
     const nameKey = companyNameKey(input.name);
@@ -281,5 +286,5 @@ export const createCompany = onCall<unknown, Promise<CreateCompanyResult>>(
       selfDistributorName,
       logoSaved,
     };
-  },
+  }),
 );

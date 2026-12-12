@@ -12,7 +12,7 @@ import { SmsProviderError, type SmsProvider, type SmsSendResult } from './provid
 export type DialogConfig = {
   /** Full send URL, from the DIALOG_SMS_ENDPOINT parameter. */
   endpoint: string;
-  /** From the DIALOG_SMS_API_KEY secret. */
+  /** From the DIALOG_SMS_API_KEY parameter. */
   apiKey: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;

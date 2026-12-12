@@ -1,0 +1,457 @@
+import { expect, test } from '@playwright/test';
+import {
+  PLATFORM_ADMIN,
+  balanceOf,
+  company,
+  createCompanyAsPlatformAdmin,
+  eventually,
+  idWhere,
+  stockAt,
+  type CreatedCompany,
+} from './emulators';
+import {
+  DIST_HEAD,
+  PROD_HEAD,
+  chooseOption,
+  createUserOnTeamPage,
+  importWorkbook,
+  login,
+  logout,
+  workbook,
+} from './ui';
+
+test.describe.configure({ mode: 'serial' });
+
+let co: CreatedCompany;
+
+test('1. platform admin creates a principal-mode company', async ({ page }) => {
+  co = await createCompanyAsPlatformAdmin({
+    name: 'Lanka Foods',
+    mode: 'principal',
+    invoicePrefix: 'LF',
+    ownerEmail: `owner.${Date.now()}@example.com`,
+    ownerName: 'Olivia Owner',
+  });
+  const doc = await company(co.companyId).get();
+  expect(doc.get('mode')).toBe('principal');
+  expect(doc.get('settings.vatRate')).toBe(18);
+
+  // The platform admin signs in and lands on the platform console, not a company.
+  await login(page, PLATFORM_ADMIN.email, PLATFORM_ADMIN.password);
+  await expect(page).toHaveURL(/\/platform$/);
+  await page.goto('/platform/demo');
+  await expect(page.getByRole('button', { name: 'Reset demo data' })).toBeVisible();
+  await logout(page);
+});
+
+test('2. owner signs in and finishes the setup checklist', async ({ page }) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  await expect(page.getByText('1 of 5 done')).toBeVisible();
+
+  await page.goto('/settings');
+  await page.getByLabel('Legal name').fill('Lanka Foods (Pvt) Ltd');
+  await page.getByLabel('Address').first().fill('12 Galle Road, Colombo 03');
+  await page.getByLabel('Phone').first().fill('0112345678');
+  await page.getByRole('button', { name: /save/i }).first().click();
+  const saved = await eventually(
+    () => company(co.companyId).get(),
+    (snap) => JSON.stringify(snap.data() ?? {}).includes('Lanka Foods (Pvt) Ltd'),
+    'the company profile to be saved',
+  );
+  expect(JSON.stringify(saved.data())).toContain('12 Galle Road, Colombo 03');
+});
+
+test('3. imports distributors, products, opening stock and customers', async ({ page }) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+
+  await page.goto('/distributors/import');
+  await importWorkbook(
+    page,
+    [
+      DIST_HEAD,
+      ['KDY', 'Kandy Foods', 'Nimal Perera', '0771234567', '0771234567', 1000000, 10, 30],
+      ['GLE', 'Galle Traders', 'Sunil Silva', '0712345678', '', 500000, 5, 14],
+    ],
+    /Import 2 rows/,
+    /Import finished: 2 created/,
+  );
+
+  await page.goto('/products/import');
+  await importWorkbook(
+    page,
+    [
+      PROD_HEAD,
+      ['TEA100', 'Tea 100g', 'Beverages', 'pcs', 80, 100, 120, 150, 'yes'],
+      ['BIS200', 'Biscuit 200g', 'Snacks', 'pcs', 40, 50, 60, 75, 'yes'],
+    ],
+    /Import 2 products/,
+    /Imported: 2 created/,
+  );
+
+  await page.goto('/stock/opening-import');
+  await page.locator('input[type="file"]').setInputFiles(
+    workbook([
+      ['Store code', 'Product code', 'Qty'],
+      ['MAIN', 'TEA100', 500],
+      ['MAIN', 'BIS200', 300],
+    ]),
+  );
+  await page.getByRole('button', { name: 'Post 2 opening movements' }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Post 2 opening movements' })
+    .click();
+
+  // What the UI wrote, read straight from Firestore.
+  const distributors = await company(co.companyId).collection('distributors').get();
+  expect(distributors.docs.map((d) => d.get('code')).sort()).toEqual(['GLE', 'KDY']);
+  const kandy = distributors.docs.find((d) => d.get('code') === 'KDY');
+  expect(kandy?.get('creditLimit')).toBe(100000000); // Rs. 1,000,000.00 in cents
+  expect(kandy?.get('tradeDiscountPercent')).toBe(10);
+  const tea = await company(co.companyId)
+    .collection('products')
+    .where('code', '==', 'TEA100')
+    .get();
+  expect(tea.docs[0]?.get('companyPrice')).toBe(10000);
+
+  const storeId = await idWhere(co.companyId, 'stores', 'code', 'MAIN');
+  const teaId = tea.docs[0]?.id ?? '';
+  await eventually(
+    () => stockAt(co.companyId, `store_${storeId}`, teaId),
+    (qty) => qty === 500,
+    'opening stock of tea in the main store',
+  );
+});
+
+let distributorLogin: { email: string; password: string; id: string };
+let repPassword: string;
+let storeLogin: { email: string; password: string };
+
+test('4. owner creates a distributor login, a rep and a store user', async ({ page }) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  const email = `kandy.${Date.now()}@example.com`;
+  const password = await createUserOnTeamPage(page, {
+    role: 'Distributor',
+    name: 'Nimal Perera',
+    login: email,
+    distributor: 'Kandy Foods',
+    phone: '0771234567',
+  });
+  repPassword = await createUserOnTeamPage(page, {
+    role: 'Rep',
+    name: 'Ravi Rep',
+    login: 'RVK',
+    distributor: 'Kandy Foods',
+    phone: '0779876543',
+  });
+  const storeEmail = `store.${Date.now()}@example.com`;
+  const storePassword = await createUserOnTeamPage(page, {
+    role: 'Store',
+    name: 'Sam Store',
+    login: storeEmail,
+    phone: '0712223334',
+  });
+  storeLogin = { email: storeEmail, password: storePassword };
+
+  const kdyId = await idWhere(co.companyId, 'distributors', 'code', 'KDY');
+  distributorLogin = { email, password, id: kdyId };
+  const users = await company(co.companyId).collection('users').get();
+  const roles = users.docs.map((d) => d.get('role')).sort();
+  expect(roles).toEqual(['distributor', 'owner', 'rep', 'store']);
+  expect(repPassword.length).toBeGreaterThan(5);
+  await logout(page);
+});
+
+test('5. the distributor imports customers', async ({ page }) => {
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.goto('/customers/import');
+  const rows: (string | number)[][] = [
+    ['Code', 'Shop name', 'Phone', 'Address', 'Credit limit (LKR)', 'Credit days'],
+  ];
+  for (let i = 1; i <= 5; i += 1) {
+    rows.push([
+      `C${String(i).padStart(3, '0')}`,
+      `Shop ${i}`,
+      `07712345${String(i).padStart(2, '0')}`,
+      `${i} Main Street, Kandy`,
+      50000,
+      14,
+    ]);
+  }
+  await importWorkbook(page, rows, /Import 5 rows/, /Imported: 5 created/);
+
+  const customers = await company(co.companyId).collection('customers').get();
+  expect(customers.size).toBe(5);
+  for (const doc of customers.docs) {
+    expect(doc.get('distributorId')).toBe(distributorLogin.id);
+    expect(doc.get('balance') ?? 0).toBe(0);
+  }
+  await logout(page);
+});
+
+let grnId = '';
+
+test('6. owner raises and sends a GRN for 100 teas', async ({ page }) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  await page.goto('/grn/new');
+  await chooseOption(page.getByRole('combobox', { name: 'Distributor' }), 'Kandy Foods');
+  await chooseOption(page.getByRole('combobox', { name: 'From store' }), 'Main store');
+  await chooseOption(page.getByRole('combobox').last(), 'Tea 100g');
+  await page.getByRole('textbox', { name: 'Quantity' }).fill('100');
+  await page.getByRole('button', { name: 'Save and send' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Send this GRN?' })
+    .getByRole('button', { name: 'Send' })
+    .click();
+  await expect(page).not.toHaveURL(/\/grn\/new$/);
+
+  const grns = await eventually(
+    () => company(co.companyId).collection('grns').get(),
+    (snap) => snap.size === 1,
+    'the GRN document',
+  );
+  grnId = grns.docs[0]?.id ?? '';
+  await eventually(
+    async () => (await company(co.companyId).collection('grns').doc(grnId).get()).get('status'),
+    (status) => status === 'sent',
+    'GRN status sent',
+  );
+
+  // Sending moves stock out of the store into transit.
+  const storeId = await idWhere(co.companyId, 'stores', 'code', 'MAIN');
+  const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
+  await eventually(
+    () => stockAt(co.companyId, `store_${storeId}`, teaId),
+    (qty) => qty === 400,
+    'store stock after sending the GRN',
+  );
+  await logout(page);
+});
+
+test('7. the distributor receives the GRN with a shortage of 5', async ({ page }) => {
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.goto(`/grn/${grnId}/receive`);
+  await page.getByRole('textbox', { name: 'Received' }).fill('95');
+  await page
+    .getByRole('textbox', { name: 'Reason for the difference' })
+    .fill('5 packs damaged on the road');
+  await chooseOption(page.getByRole('combobox', { name: 'Missing goods' }), 'Return to store');
+  await page.getByRole('button', { name: 'Confirm receipt' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm receipt' }).click();
+
+  const storeId = await idWhere(co.companyId, 'stores', 'code', 'MAIN');
+  const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
+  await eventually(
+    async () => (await company(co.companyId).collection('grns').doc(grnId).get()).get('status'),
+    (status) => status === 'approved',
+    'GRN approved',
+  );
+  // 500 opened, 100 sent, 95 received, 5 back to the store.
+  await eventually(
+    () => stockAt(co.companyId, `dist_${distributorLogin.id}`, teaId),
+    (qty) => qty === 95,
+    'distributor stock after receipt',
+  );
+  expect(await stockAt(co.companyId, `store_${storeId}`, teaId)).toBe(405);
+  expect(await stockAt(co.companyId, `transit_${grnId}`, teaId)).toBe(0);
+  await logout(page);
+});
+
+let orderId = '';
+
+test('8. the owner turns on SMS; support has assigned the sender ID', async ({ page }) => {
+  // The sender ID is registered by support and is not editable by the owner.
+  await company(co.companyId).update({ 'settings.smsSenderId': 'LANKAFOODS' });
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  await page.goto('/settings?tab=messaging');
+  await page.getByRole('switch', { name: 'Send SMS notifications' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await eventually(
+    async () => (await company(co.companyId).get()).get('settings.smsEnabled'),
+    (enabled) => enabled === true,
+    'settings.smsEnabled',
+  );
+  await logout(page);
+});
+
+test('9. the distributor places an order for 20 teas', async ({ page }) => {
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.goto('/orders/new');
+  await chooseOption(page.getByRole('combobox').last(), 'Tea 100g');
+  await page.getByRole('listitem').getByRole('textbox').fill('20');
+  await page.getByRole('button', { name: 'Place order' }).click();
+  const orders = await eventually(
+    () => company(co.companyId).collection('orders').get(),
+    (snap) => snap.size === 1,
+    'the order document',
+  );
+  const order = orders.docs[0];
+  orderId = order?.id ?? '';
+  expect(order?.get('status')).toBe('placed');
+  expect(order?.get('distributorId')).toBe(distributorLogin.id);
+  expect(order?.get('orderNo')).toMatch(/^ORD-\d{6}$/);
+  await logout(page);
+});
+
+const TEA_PRICE = 10000; // Rs. 100.00 in cents
+
+test('10. the company accepts the order and sends it to the store', async ({ page }) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  await page.goto(`/orders/${orderId}`);
+  await page.getByRole('button', { name: 'Accept', exact: true }).click();
+  const accept = page.getByRole('dialog');
+  await chooseOption(accept.getByRole('combobox').first(), 'Main store');
+  await accept.getByRole('button', { name: 'Accept order' }).click();
+  await eventually(
+    async () => (await company(co.companyId).collection('orders').doc(orderId).get()).get('status'),
+    (status) => status === 'accepted',
+    'order accepted',
+  );
+
+  await page.getByRole('button', { name: 'Send to store' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Send to store' }).click();
+  await eventually(
+    async () => (await company(co.companyId).collection('orders').doc(orderId).get()).get('status'),
+    (status) => status === 'sent_to_store',
+    'order sent to the store',
+  );
+
+  // Stock is reserved, not moved: the store still holds 405 on hand.
+  const storeId = await idWhere(co.companyId, 'stores', 'code', 'MAIN');
+  const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
+  expect(await stockAt(co.companyId, `store_${storeId}`, teaId)).toBe(405);
+  await logout(page);
+});
+
+test('11. the store user picks and confirms the order as set', async ({ page }) => {
+  await login(page, storeLogin.email, storeLogin.password);
+  await page.goto(`/orders/${orderId}/pick`);
+  await expect(page.getByRole('checkbox').first()).toBeVisible();
+  for (const box of await page.getByRole('checkbox').all()) await box.check();
+  await page.getByRole('button', { name: 'Confirm set' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm set' }).click();
+  await eventually(
+    async () => (await company(co.companyId).collection('orders').doc(orderId).get()).get('status'),
+    (status) => status === 'set',
+    'order set',
+  );
+  await logout(page);
+});
+
+let billId = '';
+
+test('12. the company bills the order: 10% trade discount, 18% VAT, due in 30 days', async ({
+  page,
+}) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  await page.goto(`/orders/${orderId}`);
+  await page.getByRole('button', { name: 'Create bill' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Create bill' }).click();
+
+  const order = await eventually(
+    () => company(co.companyId).collection('orders').doc(orderId).get(),
+    (snap) => snap.get('status') === 'billed',
+    'order billed',
+  );
+  billId = String(order.get('billId'));
+  const bill = await company(co.companyId).collection('invoices').doc(billId).get();
+  const subtotal = 20 * TEA_PRICE;
+  const discount = Math.round(subtotal * 0.1);
+  const vat = Math.round((subtotal - discount) * 0.18);
+  expect(bill.get('type')).toBe('distributor_sale');
+  expect(bill.get('vatRate')).toBe(18);
+  expect(bill.get('tradeDiscountPercent')).toBe(10);
+  expect(bill.get('paymentTermsDays')).toBe(30);
+  expect(bill.get('totals.subtotal')).toBe(subtotal);
+  expect(bill.get('totals.tradeDiscount')).toBe(discount);
+  expect(bill.get('totals.vat')).toBe(vat);
+  expect(bill.get('totals.total')).toBe(subtotal - discount + vat);
+  expect(bill.get('totals.total')).toBe(212400);
+  expect(String(bill.get('dueDate'))).toBe(colomboDatePlus(30));
+
+  // The distributor now owes the bill.
+  await eventually(
+    () => balanceOf(co.companyId, 'distributors', distributorLogin.id),
+    (balance) => balance === 212400,
+    'distributor balance after billing',
+  );
+  await logout(page);
+});
+
+function colomboDatePlus(days: number): string {
+  const now = new Date(Date.now() + 5.5 * 3_600_000 + days * 86_400_000);
+  return now.toISOString().slice(0, 10);
+}
+
+test('13. the company dispatches; exactly one SMS reaches the fake provider', async ({ page }) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  await page.goto(`/orders/${orderId}`);
+  await page.getByRole('button', { name: 'Dispatch', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: /Vehicle number/ }).fill('WP CAB-1234');
+  await dialog.getByLabel(/Expected delivery date/).fill(colomboDatePlus(1));
+  await dialog.getByRole('textbox', { name: /Driver name/ }).fill('Kamal Driver');
+  await dialog.getByRole('textbox', { name: /Driver phone/ }).fill('0771112223');
+  await dialog.getByRole('button', { name: 'Dispatch', exact: true }).click();
+
+  const order = await eventually(
+    () => company(co.companyId).collection('orders').doc(orderId).get(),
+    (snap) => snap.get('status') === 'dispatched',
+    'order dispatched',
+  );
+  const dispatchGrnId = String(order.get('grnId'));
+  expect(dispatchGrnId).not.toBe('');
+
+  // Dispatch sends a GRN: 20 teas leave the store (405 -> 385) and wait in transit.
+  const storeId = await idWhere(co.companyId, 'stores', 'code', 'MAIN');
+  const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
+  await eventually(
+    () => stockAt(co.companyId, `store_${storeId}`, teaId),
+    (qty) => qty === 385,
+    'store stock after dispatch',
+  );
+  expect(await stockAt(co.companyId, `transit_${dispatchGrnId}`, teaId)).toBe(20);
+
+  // One SMS, through the fake provider, to the distributor's SMS number.
+  const log = await eventually(
+    () => company(co.companyId).collection('smsLog').get(),
+    (snap) => snap.docs.some((d) => d.get('status') === 'sent'),
+    'the dispatch SMS to be sent',
+  );
+  const dispatchSms = log.docs.filter((d) => d.id === `dispatch_${orderId}`);
+  expect(dispatchSms).toHaveLength(1);
+  expect(dispatchSms[0]?.get('provider')).toBe('fake');
+  expect(dispatchSms[0]?.get('to')).toMatch(/771234567$/);
+  expect(dispatchSms[0]?.get('text')).toContain('Rs. 2,124.00'); // the bill total, VAT included
+  expect(log.docs.filter((d) => d.get('status') === 'sent')).toHaveLength(1);
+  await logout(page);
+});
+
+test('14. a distributor payment is recorded and the bill becomes paid', async ({ page }) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  await page.goto('/payments/new');
+  await chooseOption(page.getByRole('combobox', { name: 'Distributor' }), 'Kandy Foods');
+  await page.getByRole('textbox', { name: 'Amount received' }).fill('2124');
+  // The unpaid bills load a moment after the distributor is chosen; save only once the whole amount is allocated.
+  await expect(page.getByText('DB-000001').first()).toBeVisible();
+  await expect(
+    page.getByText('Allocated to bills').locator('xpath=following-sibling::*[1]'),
+  ).toHaveText('Rs. 2,124.00');
+  await page.getByRole('button', { name: 'Save payment' }).click();
+
+  const bill = await eventually(
+    () => company(co.companyId).collection('invoices').doc(billId).get(),
+    (snap) => snap.get('status') === 'paid',
+    'the bill to be paid',
+  );
+  expect(bill.get('paidAmount')).toBe(212400);
+  const payments = await company(co.companyId).collection('payments').get();
+  expect(payments.size).toBe(1);
+  expect(payments.docs[0]?.get('amount')).toBe(212400);
+  await eventually(
+    () => balanceOf(co.companyId, 'distributors', distributorLogin.id),
+    (balance) => balance === 0,
+    'distributor balance after payment',
+  );
+  await logout(page);
+});

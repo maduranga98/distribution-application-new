@@ -7,6 +7,7 @@ setGlobalOptions({ maxInstances: 10 });
 export { createCompany, createUser, setUserActive } from './auth';
 export { cancelBill, createManualBill, resendBillNotice } from './billing';
 export { approveGrn, cancelGrn, rejectGrn, sendGrn } from './grn';
+export { nightlyFirestoreExport } from './backup/export';
 export { setCompanyMode } from './companyMode';
 export {
   checkCompanyAvailability,
@@ -57,6 +58,8 @@ export {
   recalcPartyBalance,
   setPaymentStatus,
 } from './finance';
+
+export { resetDemoCompany } from './demo/resetDemo';
 
 /** Health check callable: confirms the functions backend is deployed and reachable. */
 export const health = onCall(() => ({
