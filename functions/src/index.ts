@@ -35,7 +35,15 @@ export {
 } from './sms';
 export { revokeRepDevice, reserveInvoiceBlock, voidInvoiceBlock } from './numbering';
 export { assignVehicle, listUserSignIns, resetUserPassword, updateUser } from './team';
-export { onInvoiceCreated, onStockMovementCreated, recalcBalances } from './stock';
+export {
+  approveStockAdjust,
+  cancelStocktake,
+  finishStocktake,
+  onInvoiceCreated,
+  onStockMovementCreated,
+  recalcBalances,
+  startStocktake,
+} from './stock';
 export {
   dailySummaryEmail,
   onAttendanceCreatedStats,

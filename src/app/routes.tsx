@@ -132,6 +132,9 @@ const MovementsPage = lazy(() =>
 const OpeningImportPage = lazy(() =>
   import('../features/stock/OpeningImportPage').then((m) => ({ default: m.OpeningImportPage })),
 );
+const StocktakePage = lazy(() =>
+  import('../features/stock/StocktakePage').then((m) => ({ default: m.StocktakePage })),
+);
 const StockPage = lazy(() =>
   import('../features/stock/StockPage').then((m) => ({ default: m.StockPage })),
 );
@@ -273,6 +276,15 @@ export const router = createBrowserRouter([
                   { path: 'stores', element: <StoresPage /> },
                   { path: 'stock', element: <StockPage /> },
                   { path: 'stock/movements', element: <MovementsPage /> },
+                  {
+                    element: (
+                      <RequireRole
+                        roles={['owner', 'manager', 'distributor']}
+                        redirectTo="/stock"
+                      />
+                    ),
+                    children: [{ path: 'stock/stocktake/:id', element: <StocktakePage /> }],
+                  },
                   {
                     element: (
                       <RequireRole roles={['owner', 'manager', 'store']} redirectTo="/stock" />

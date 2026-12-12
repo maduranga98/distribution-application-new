@@ -227,7 +227,21 @@ const MATRIX: Entry[] = [
     readers: [...STAFF_STORE, 'distributorA1', 'repA1'],
     clientWritable: true,
   },
-  { path: '/stockErrors/e1', data: { reason: 'x' }, readers: STAFF_STORE, clientWritable: false },
+  // A distributor reads the refused movements that name it (to see why its own was refused).
+  {
+    path: '/stockErrors/e1',
+    data: { reason: 'x', distributorId: 'd1' },
+    readers: [...STAFF_STORE, 'distributorA1'],
+    clientWritable: false,
+  },
+  // Adjustments above the approval limit: a distributor creates a pending one,
+  // approveStockAdjust decides it. No client updates or deletes.
+  {
+    path: '/stockAdjustRequests/r1',
+    data: { distributorId: 'd1', status: 'pending', type: 'adjustment' },
+    readers: OF_D1,
+    clientWritable: true,
+  },
   {
     path: '/dailyStats/day_d1',
     data: { distributorId: 'd1', scope: 'd_d1' },
@@ -262,7 +276,7 @@ const MATRIX: Entry[] = [
     'targets',
   ].map((name): Entry => ({
     path: `/${name}/x1`,
-    data: { distributorId: 'd1' },
+    data: { distributorId: 'd1', status: 'counting' },
     readers: OF_D1,
     clientWritable: false,
   })),
@@ -571,6 +585,22 @@ describe('settings cannot be set to nonsense', () => {
     await assertFails(ref.update({ 'settings.vatRate': '18' }));
     await assertSucceeds(ref.update({ 'settings.vatRate': 18 }));
   });
+  it('keeps the stock approval limit whole cents of 0 or more', async () => {
+    const ref = owner().doc(A);
+    await assertFails(ref.update({ 'settings.stockAdjustApprovalValue': -1 }));
+    await assertFails(ref.update({ 'settings.stockAdjustApprovalValue': 99.5 }));
+    await assertFails(ref.update({ 'settings.stockAdjustApprovalValue': '5000' }));
+    await assertFails(ref.update({ 'settings.stockAdjustApprovalValue': 100000000001 }));
+    await assertSucceeds(ref.update({ 'settings.stockAdjustApprovalValue': 500000 }));
+    await assertSucceeds(
+      as(env, 'managerA').firestore().doc(A).update({ 'settings.stockAdjustApprovalValue': 0 }),
+    );
+    for (const key of ['distributorA1', 'storeA', 'repA1'] as const) {
+      await assertFails(
+        as(env, key).firestore().doc(A).update({ 'settings.stockAdjustApprovalValue': 1 }),
+      );
+    }
+  });
   it('bounds payment terms, discount cap and credit mode', async () => {
     const ref = owner().doc(A);
     await assertFails(ref.update({ 'settings.defaultPaymentTermsDays': -5 }));
@@ -621,6 +651,7 @@ it('the matrix covers a sample of every collection in the rules file', () => {
     'stockBalances',
     'stockMovements',
     'stockErrors',
+    'stockAdjustRequests',
     'dailyStats',
     'statsTotals',
     'distributorBalances',

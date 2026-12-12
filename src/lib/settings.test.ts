@@ -120,18 +120,16 @@ describe('FIXED_NUMBERING', () => {
 
 describe('stockSchema and salesSchema', () => {
   it('requires whole numbers in range', () => {
-    expect(stockSchema.safeParse({ allowNegativeStock: false, lowStockThreshold: 5 }).success).toBe(
+    const base = { allowNegativeStock: false, lowStockThreshold: 5, stockAdjustApprovalValue: 0 };
+    expect(stockSchema.safeParse(base).success).toBe(true);
+    expect(stockSchema.safeParse({ ...base, lowStockThreshold: -1 }).success).toBe(false);
+    expect(stockSchema.safeParse({ ...base, lowStockThreshold: 1.5 }).success).toBe(false);
+    expect(stockSchema.safeParse({ ...base, lowStockThreshold: Number.NaN }).success).toBe(false);
+    expect(stockSchema.safeParse({ ...base, stockAdjustApprovalValue: 500_000 }).success).toBe(
       true,
     );
-    expect(
-      stockSchema.safeParse({ allowNegativeStock: false, lowStockThreshold: -1 }).success,
-    ).toBe(false);
-    expect(
-      stockSchema.safeParse({ allowNegativeStock: false, lowStockThreshold: 1.5 }).success,
-    ).toBe(false);
-    expect(
-      stockSchema.safeParse({ allowNegativeStock: false, lowStockThreshold: Number.NaN }).success,
-    ).toBe(false);
+    expect(stockSchema.safeParse({ ...base, stockAdjustApprovalValue: -1 }).success).toBe(false);
+    expect(stockSchema.safeParse({ ...base, stockAdjustApprovalValue: 10.5 }).success).toBe(false);
   });
 
   it('keeps VAT and discount between 0 and 100', () => {

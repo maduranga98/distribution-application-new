@@ -1,17 +1,20 @@
 import { useId, useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useReadySession } from '../../app/session-context';
-import { postManualMovement } from '../../data/stockWrite';
+import { createAdjustRequest, postManualMovement, uploadStockPhoto } from '../../data/stockWrite';
 import { useStockBalances } from '../../data/useStock';
 import { useProducts } from '../../data/useProducts';
 import { useCompanySettings } from '../../data/useCompanySettings';
 import { t } from '../../lib/i18n';
-import { type LocationOption, locationOptions, parseLocation } from '../../lib/stockLocations';
+import { formatLkr } from '../../lib/money';
+import { needsApproval } from '../../lib/stocktake';
+import { type LocationOption, parseLocation } from '../../lib/stockLocations';
 import { selectableProducts } from '../../lib/stockProducts';
 import {
-  ADJUSTMENT_KINDS,
+  adjustmentKindsFor,
   distributorOfLocation,
   emptyAdjustment,
+  stockValue,
   toManualMovement,
   type AdjustmentValues,
 } from '../../lib/stock';
@@ -28,6 +31,7 @@ import {
 } from '../../ui';
 import { fieldError } from '../settings/fieldError';
 import { adjustmentResolver } from './adjustmentResolver';
+import { stockLocationChoices } from './locationChoices';
 import { ProductSelect } from './ProductSelect';
 import type { StockLocationInfo } from '../../data/useStock';
 
@@ -48,18 +52,28 @@ const KIND_KEYS = {
   increase: 'stock.adjust.kind.increase',
   decrease: 'stock.adjust.kind.decrease',
   opening: 'stock.adjust.kind.opening',
+  damage: 'stock.adjust.kind.damage',
+  writeoff: 'stock.adjust.kind.writeoff',
 } as const;
+
+/** Largest photo accepted before compression. */
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 function FormModal({ onClose, info, initialLocation }: Props) {
   const session = useReadySession();
   const toast = useToast();
   const formId = useId();
   const products = useProducts(session.companyId);
-  const balances = useStockBalances(session.companyId, null);
+  const isDistributor = session.role === 'distributor';
+  // Staff see value at cost; a distributor never sees a cost.
+  const showValue = session.role === 'owner' || session.role === 'manager';
+  const ownId = isDistributor ? session.distributorId : null;
+  const balances = useStockBalances(session.companyId, ownId);
   const settings = useCompanySettings(session.companyId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
 
   const form = useForm<AdjustmentValues>({
     resolver: adjustmentResolver,
@@ -81,7 +95,10 @@ function FormModal({ onClose, info, initialLocation }: Props) {
     [products, productId],
   );
   const product = productList.find((item) => item.id === productId) ?? null;
-  const options = useMemo<LocationOption[]>(() => locationOptions(info.names), [info.names]);
+  const options = useMemo<LocationOption[]>(
+    () => stockLocationChoices(info.names, ownId),
+    [info.names, ownId],
+  );
   const onHand = useMemo(() => {
     if (balances.status !== 'ready' || !location || !productId) return null;
     return (
@@ -91,6 +108,12 @@ function FormModal({ onClose, info, initialLocation }: Props) {
   }, [balances, location, productId]);
 
   const allowNegative = settings.status === 'ready' && settings.doc.settings.allowNegativeStock;
+  const threshold =
+    settings.status === 'ready' ? settings.doc.settings.stockAdjustApprovalValue : 0;
+  const quantity = useWatch({ control, name: 'quantity' });
+  const value = product && quantity > 0 ? stockValue(quantity, product.cost) : 0;
+  // Above the company's limit a distributor asks for approval instead of posting.
+  const goesForApproval = isDistributor && needsApproval(value, threshold);
 
   const close = () => {
     if (isDirty && !saving) setConfirmDiscard(true);
@@ -99,32 +122,48 @@ function FormModal({ onClose, info, initialLocation }: Props) {
 
   const submit = form.handleSubmit(async (values) => {
     setError(null);
-    if (
-      values.kind === 'decrease' &&
-      !allowNegative &&
-      onHand !== null &&
-      values.quantity > onHand
-    ) {
+    const takesStockOut = values.kind !== 'increase' && values.kind !== 'opening';
+    if (takesStockOut && !allowNegative && onHand !== null && values.quantity > onHand) {
       setFieldError('quantity', { message: 'stock.error.exceedsStock' });
       return;
     }
     setSaving(true);
     try {
-      await postManualMovement({
-        companyId: session.companyId,
-        actor: {
-          uid: session.user.uid,
-          email: session.user.email,
-          displayName: session.user.displayName,
-          role: session.role,
-        },
-        movement: toManualMovement(values),
-        distributorId: distributorOfLocation(
-          values.location,
-          info.vehicleDistributors.get(values.location) ?? '',
-        ),
-      });
-      toast.show(t('stock.adjust.posted'), { tone: 'success' });
+      const distributorId =
+        ownId ??
+        distributorOfLocation(values.location, info.vehicleDistributors.get(values.location) ?? '');
+      const photoPath = photo
+        ? await uploadStockPhoto({
+            companyId: session.companyId,
+            scope: distributorId ?? 'company',
+            file: photo,
+          })
+        : '';
+      const movement = toManualMovement(values, photoPath);
+      const actor = {
+        uid: session.user.uid,
+        email: session.user.email,
+        displayName: session.user.displayName,
+        role: session.role,
+      };
+      if (goesForApproval && distributorId) {
+        await createAdjustRequest({
+          companyId: session.companyId,
+          actor,
+          movement,
+          distributorId,
+          value,
+        });
+        toast.show(t('stock.adjust.requested'), { tone: 'success' });
+      } else {
+        await postManualMovement({
+          companyId: session.companyId,
+          actor,
+          movement,
+          distributorId,
+        });
+        toast.show(t('stock.adjust.posted'), { tone: 'success' });
+      }
       onClose();
     } catch {
       setError(t('stock.adjust.error'));
@@ -133,7 +172,10 @@ function FormModal({ onClose, info, initialLocation }: Props) {
     }
   });
 
-  const kindOptions = ADJUSTMENT_KINDS.map((value) => ({ value, label: t(KIND_KEYS[value]) }));
+  const kindOptions = adjustmentKindsFor(session.role).map((value) => ({
+    value,
+    label: t(KIND_KEYS[value]),
+  }));
   const locationKind = parseLocation(location)?.kind;
 
   return (
@@ -149,7 +191,7 @@ function FormModal({ onClose, info, initialLocation }: Props) {
               {t('common.cancel')}
             </Button>
             <Button type="submit" form={formId} loading={saving}>
-              {t('stock.adjust.post')}
+              {goesForApproval ? t('stock.adjust.requestApproval') : t('stock.adjust.post')}
             </Button>
           </>
         }
@@ -234,6 +276,32 @@ function FormModal({ onClose, info, initialLocation }: Props) {
           >
             <Textarea rows={3} maxLength={300} {...register('reason')} />
           </FormField>
+          {showValue && product && quantity > 0 && (
+            <p className="text-sm text-neutral-600">
+              {t('stock.adjust.value', { value: formatLkr(value) })}
+            </p>
+          )}
+          <FormField label={t('stock.adjust.photo')} hint={t('stock.adjust.photoHint')}>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              capture="environment"
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                if (file && file.size > MAX_PHOTO_BYTES) {
+                  setError(t('stock.adjust.photoTooBig'));
+                  event.target.value = '';
+                  return;
+                }
+                setError(null);
+                setPhoto(file);
+              }}
+              className="block w-full text-sm text-neutral-600 file:mr-3 file:rounded-lg file:border file:border-neutral-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-neutral-900"
+            />
+          </FormField>
+          {goesForApproval && (
+            <p className="text-sm text-amber-700">{t('stock.adjust.needsApproval')}</p>
+          )}
           {kind === 'opening' && locationKind === 'vehicle' && (
             <p className="text-sm text-amber-700">{t('stock.adjust.openingVehicle')}</p>
           )}

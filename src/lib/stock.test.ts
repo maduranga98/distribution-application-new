@@ -3,6 +3,7 @@ import { t, type MessageKey } from './i18n';
 import { parseProduct } from './products';
 import { parseStockBalance, parseStockMovement } from './productHistory';
 import {
+  adjustmentKindsFor,
   adjustmentSchema,
   buildStockRows,
   changeAt,
@@ -12,7 +13,10 @@ import {
   filterMovements,
   filterStockRows,
   isLow,
+  isLossType,
   isMovementType,
+  lossByMonth,
+  negativeLocations,
   MOVEMENT_TYPES,
   NO_MOVEMENT_FILTERS,
   referencePath,
@@ -258,5 +262,140 @@ describe('referencePath', () => {
     expect(referencePath('manual', '')).toBeNull();
     expect(referencePath('import', 'abc')).toBeNull();
     expect(referencePath('grn', '')).toBeNull();
+  });
+});
+
+describe('adjustments by role', () => {
+  it('offers a distributor adjustment, damage and write-off, never opening stock', () => {
+    expect(adjustmentKindsFor('distributor')).toEqual([
+      'increase',
+      'decrease',
+      'damage',
+      'writeoff',
+    ]);
+  });
+
+  it('offers owner, manager and store adjustment and opening stock', () => {
+    for (const role of ['owner', 'manager', 'store'] as const) {
+      expect(adjustmentKindsFor(role)).toEqual(['increase', 'decrease', 'opening']);
+    }
+  });
+
+  const base = { location: 'dist_d1', productId: 'p1', quantity: 3, reason: ' Water damage ' };
+
+  it('turns damage and write-off into a movement out of the location', () => {
+    for (const kind of ['damage', 'writeoff'] as const) {
+      expect(toManualMovement({ ...base, kind })).toEqual({
+        type: kind,
+        productId: 'p1',
+        qty: 3,
+        fromLocation: 'dist_d1',
+        toLocation: null,
+        note: 'Water damage',
+      });
+    }
+  });
+
+  it('carries the photo path only when there is one', () => {
+    const path = 'companies/co/stockPhotos/d1/a.webp';
+    expect(toManualMovement({ ...base, kind: 'damage' }, path).photoPath).toBe(path);
+    expect('photoPath' in toManualMovement({ ...base, kind: 'damage' })).toBe(false);
+    expect('photoPath' in toManualMovement({ ...base, kind: 'damage' }, '')).toBe(false);
+  });
+
+  it('validates the new kinds and still requires a reason', () => {
+    expect(adjustmentSchema.safeParse({ ...base, kind: 'writeoff' }).success).toBe(true);
+    expect(adjustmentSchema.safeParse({ ...base, kind: 'damage', reason: '  ' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('damaged and expired register', () => {
+  const at = (id: string, type: string, productId: string, qty: number, iso: string) =>
+    parseStockMovement(id, { type, productId, qty, createdAt: new Date(iso) });
+  const movements = [
+    at('a', 'damage', 'p1', 4, '2026-12-05T04:00:00Z'),
+    at('b', 'writeoff', 'p2', 10, '2026-12-20T04:00:00Z'),
+    at('c', 'writeoff', 'p1', 1, '2026-11-02T04:00:00Z'),
+    at('d', 'sale', 'p1', 50, '2026-12-06T04:00:00Z'),
+    at('e', 'damage', 'p1', 2, '2026-12-07T04:00:00Z'),
+  ];
+  const cost = (id: string) => (id === 'p1' ? 100 : 30);
+
+  it('knows the loss types', () => {
+    expect(isLossType('damage')).toBe(true);
+    expect(isLossType('writeoff')).toBe(true);
+    expect(isLossType('sale')).toBe(false);
+  });
+
+  it('filters the register to damage and write-off', () => {
+    const rows = filterMovements(
+      movements,
+      { ...NO_MOVEMENT_FILTERS, registerOnly: true },
+      new Set(),
+    );
+    expect(rows.map((m) => m.id)).toEqual(['a', 'b', 'c', 'e']);
+  });
+
+  it('adds up loss per month at cost, newest month first, ignoring sales', () => {
+    expect(lossByMonth(movements, cost)).toEqual([
+      { month: '2026-12', count: 3, qty: 16, value: 4 * 100 + 10 * 30 + 2 * 100 },
+      { month: '2026-11', count: 1, qty: 1, value: 100 },
+    ]);
+  });
+
+  it('leaves out movements the function refused', () => {
+    const months = lossByMonth(movements, cost, new Set(['b', 'e']));
+    expect(months[0]).toEqual({ month: '2026-12', count: 1, qty: 4, value: 400 });
+  });
+
+  it('puts a movement just after midnight in Colombo in the right month', () => {
+    // 2026-11-30T19:00Z is 2026-12-01 00:30 in Colombo.
+    const edge = at('z', 'damage', 'p1', 1, '2026-11-30T19:00:00Z');
+    expect(lossByMonth([edge], cost)[0]?.month).toBe('2026-12');
+  });
+});
+
+describe('negative stock', () => {
+  it('lists each location with a negative balance, the worst first', () => {
+    const rows = buildStockRows(
+      [
+        parseStockBalance('dist_d1_p1', {
+          productId: 'p1',
+          location: 'dist_d1',
+          locationType: 'distributor',
+          qty: -3,
+        }),
+        parseStockBalance('dist_d1_p2', {
+          productId: 'p2',
+          location: 'dist_d1',
+          locationType: 'distributor',
+          qty: -2,
+        }),
+        parseStockBalance('v1_p1', {
+          productId: 'p1',
+          location: 'v1',
+          locationType: 'vehicle',
+          qty: -9,
+        }),
+        parseStockBalance('store_s1_p1', {
+          productId: 'p1',
+          location: 'store_s1',
+          locationType: 'store',
+          qty: 5,
+        }),
+      ],
+      [tea],
+      10,
+    );
+    expect(negativeLocations(rows)).toEqual([
+      { location: 'v1', locationType: 'vehicle', products: 1, shortBy: 9 },
+      { location: 'dist_d1', locationType: 'distributor', products: 2, shortBy: 5 },
+    ]);
+  });
+
+  it('is empty when nothing is below zero', () => {
+    expect(negativeLocations([])).toEqual([]);
   });
 });

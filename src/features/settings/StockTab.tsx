@@ -1,6 +1,7 @@
 import { t } from '../../lib/i18n';
 import type { CompanyDoc } from '../../lib/settings';
-import { Card, FormField, Input } from '../../ui';
+import { Controller } from 'react-hook-form';
+import { Card, FormField, Input, MoneyInput } from '../../ui';
 import { SectionFooter } from './SectionFooter';
 import { ToggleRow } from './ToggleRow';
 import { fieldError } from './fieldError';
@@ -42,6 +43,24 @@ export function StockTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Compan
               min={0}
               step={1}
               {...register('lowStockThreshold', { valueAsNumber: true })}
+            />
+          </FormField>
+          <FormField
+            label={t('settings.stock.approvalValue')}
+            hint={t('settings.stock.approvalValueHint')}
+            error={fieldError(errors.stockAdjustApprovalValue)}
+            className="max-w-xs"
+          >
+            <Controller
+              control={control}
+              name="stockAdjustApprovalValue"
+              render={({ field }) => (
+                <MoneyInput
+                  value={field.value}
+                  onChange={(cents) => field.onChange(cents ?? 0)}
+                  onBlur={field.onBlur}
+                />
+              )}
             />
           </FormField>
         </fieldset>

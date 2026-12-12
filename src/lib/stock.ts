@@ -6,7 +6,8 @@
  */
 
 import { z } from 'zod';
-import { endOfDayColombo, startOfDayColombo } from './dates';
+import type { Role } from './access';
+import { endOfDayColombo, startOfDayColombo, toColomboDate } from './dates';
 import { parseLocation } from './stockLocations';
 import type { StockBalance, StockMovement } from './productHistory';
 import type { Product } from './products';
@@ -128,8 +129,19 @@ export function totalsByLocation(rows: readonly StockRow[]): LocationTotal[] {
 
 // ------------------------------------------------------------- adjustments
 
-export const ADJUSTMENT_KINDS = ['increase', 'decrease', 'opening'] as const;
+export const ADJUSTMENT_KINDS = ['increase', 'decrease', 'opening', 'damage', 'writeoff'] as const;
 export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number];
+
+/**
+ * What each role may post by hand. Owner, manager and store: adjustments and
+ * opening stock. A distributor: adjustments, damage and write-offs on its own
+ * stock, never opening stock. The rules enforce the same lists.
+ */
+export function adjustmentKindsFor(role: Role): readonly AdjustmentKind[] {
+  return role === 'distributor'
+    ? ['increase', 'decrease', 'damage', 'writeoff']
+    : ['increase', 'decrease', 'opening'];
+}
 
 export const REASON_MAX = 300;
 
@@ -164,18 +176,28 @@ export function emptyAdjustment(): AdjustmentValues {
 
 /** The fields of the movement an adjustment form posts (without who and when). */
 export type ManualMovement = {
-  type: 'adjustment' | 'opening';
+  type: 'adjustment' | 'opening' | 'damage' | 'writeoff';
   productId: string;
   qty: number;
   fromLocation: string | null;
   toLocation: string | null;
   note: string;
+  /** Storage path of a photo kept as evidence; empty or absent for none. */
+  photoPath?: string;
 };
 
-export function toManualMovement(values: AdjustmentValues): ManualMovement {
-  const base = { productId: values.productId, qty: values.quantity, note: values.reason.trim() };
+export function toManualMovement(values: AdjustmentValues, photoPath = ''): ManualMovement {
+  const base = {
+    productId: values.productId,
+    qty: values.quantity,
+    note: values.reason.trim(),
+    ...(photoPath === '' ? {} : { photoPath }),
+  };
   if (values.kind === 'decrease') {
     return { ...base, type: 'adjustment', fromLocation: values.location, toLocation: null };
+  }
+  if (values.kind === 'damage' || values.kind === 'writeoff') {
+    return { ...base, type: values.kind, fromLocation: values.location, toLocation: null };
   }
   return {
     ...base,
@@ -222,6 +244,8 @@ export type MovementFilters = {
   from: string;
   to: string;
   rejectedOnly: boolean;
+  /** The damaged and expired register: only 'damage' and 'writeoff' movements. */
+  registerOnly: boolean;
 };
 
 export const NO_MOVEMENT_FILTERS: MovementFilters = {
@@ -231,7 +255,15 @@ export const NO_MOVEMENT_FILTERS: MovementFilters = {
   from: '',
   to: '',
   rejectedOnly: false,
+  registerOnly: false,
 };
+
+/** The movement types that record goods lost to damage or expiry. */
+export const LOSS_TYPES = ['damage', 'writeoff'] as const;
+
+export function isLossType(type: string): boolean {
+  return (LOSS_TYPES as readonly string[]).includes(type);
+}
 
 /** The instants a date range covers: from the start of `from` to the end of `to`. */
 export function dateBounds(from: string, to: string): { start: Date | null; end: Date | null } {
@@ -255,6 +287,7 @@ export function filterMovements(
   return movements.filter((movement) => {
     if (filters.productId !== '' && movement.productId !== filters.productId) return false;
     if (filters.type !== '' && movement.type !== filters.type) return false;
+    if (filters.registerOnly && !isLossType(movement.type)) return false;
     if (
       filters.location !== '' &&
       movement.fromLocation !== filters.location &&
@@ -301,4 +334,79 @@ export function referencePath(refType: string, refId: string): string | null {
     default:
       return null;
   }
+}
+
+// ------------------------------------------------- damaged and expired register
+
+export type LossMonth = {
+  /** YYYY-MM in Asia/Colombo. */
+  month: string;
+  /** Movements counted. */
+  count: number;
+  /** Units lost. */
+  qty: number;
+  /** Value at the products' current cost, in cents. */
+  value: number;
+};
+
+/**
+ * Monthly totals of damage and write-off movements, newest month first. The
+ * value is at the cost the product has now (movements do not store a cost).
+ * Movements the stock function refused (`rejected`) lost nothing and are left out.
+ */
+export function lossByMonth(
+  movements: readonly StockMovement[],
+  costOf: (productId: string) => number,
+  rejected: ReadonlySet<string> = new Set(),
+): LossMonth[] {
+  const months = new Map<string, LossMonth>();
+  for (const movement of movements) {
+    if (!isLossType(movement.type) || rejected.has(movement.id) || !movement.createdAt) continue;
+    const month = toColomboDate(movement.createdAt).slice(0, 7);
+    const entry = months.get(month) ?? { month, count: 0, qty: 0, value: 0 };
+    entry.count += 1;
+    entry.qty += movement.qty;
+    entry.value += stockValue(movement.qty, costOf(movement.productId));
+    months.set(month, entry);
+  }
+  return [...months.values()].sort((a, b) => b.month.localeCompare(a.month));
+}
+
+// ------------------------------------------------------------- negative stock
+
+export type NegativeLocation = {
+  location: string;
+  locationType: string;
+  /** Products below zero here. */
+  products: number;
+  /** Units below zero, summed (a positive number). */
+  shortBy: number;
+};
+
+/** Locations holding at least one negative balance, the worst first. */
+export function negativeLocations(rows: readonly StockRow[]): NegativeLocation[] {
+  const found = new Map<string, NegativeLocation>();
+  for (const row of rows) {
+    if (row.qty >= 0) continue;
+    const entry = found.get(row.location) ?? {
+      location: row.location,
+      locationType: row.locationType,
+      products: 0,
+      shortBy: 0,
+    };
+    entry.products += 1;
+    entry.shortBy += -row.qty;
+    found.set(row.location, entry);
+  }
+  return [...found.values()].sort(
+    (a, b) => b.shortBy - a.shortBy || a.location.localeCompare(b.location),
+  );
+}
+
+/** The locations a distributor may name on an adjustment: warehouse, returns area, own vehicles. */
+export function distributorOwnLocations(
+  distributorId: string,
+  vehicleIds: readonly string[],
+): string[] {
+  return [`dist_${distributorId}`, `ret_${distributorId}`, ...vehicleIds];
 }

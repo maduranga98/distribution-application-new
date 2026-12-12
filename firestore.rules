@@ -144,7 +144,7 @@ service cloud.firestore {
         'receiptFooter', 'invoiceFooter',
         'bankName', 'bankBranch', 'bankAccountName', 'bankAccountNo',
         'orderPrefix', 'billPrefix', 'grnPrefix',
-        'allowNegativeStock', 'lowStockThreshold',
+        'allowNegativeStock', 'lowStockThreshold', 'stockAdjustApprovalValue',
         'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
         'allowFreeReturns', 'attendanceRequired', 'companySeesShopData',
         'smsEnabled', 'smsTemplate', 'smsGrnSent', 'orderEmailEnabled', 'dailySummaryEmail',
@@ -168,6 +168,9 @@ service cloud.firestore {
         && settings.get('lowStockThreshold', 0) is int
         && settings.get('lowStockThreshold', 0) >= 0
         && settings.get('lowStockThreshold', 0) <= 1000000
+        && settings.get('stockAdjustApprovalValue', 0) is int
+        && settings.get('stockAdjustApprovalValue', 0) >= 0
+        && settings.get('stockAdjustApprovalValue', 0) <= 100000000000
         && settings.get('smsCostPerPart', 0) is int
         && settings.get('smsCostPerPart', 0) >= 0
         && settings.get('smsCostPerPart', 0) <= 100000
@@ -185,7 +188,8 @@ service cloud.firestore {
         && !value.matches('^cust_.*');
     }
 
-    // A location a distributor may post to: its own warehouse, or a vehicle. The
+    // A location a distributor may post to: its own warehouse or market returns
+    // area, or a vehicle. The
     // rules cannot look a vehicle up, so any id without a location prefix passes
     // here; the movement must carry the distributor's id and onStockMovementCreated
     // checks that the vehicle really belongs to it (a failed check is refused and
@@ -193,21 +197,17 @@ service cloud.firestore {
     function distributorOwnLocation(value) {
       return value == null
         || value == 'dist_' + request.auth.token.distributorId
+        || value == 'ret_' + request.auth.token.distributorId
         || (value is string && !value.matches('^(store|dist|transit|cust|ret)_.*'));
     }
 
-    // A manual stock movement posted from the dashboard: an adjustment (stock
-    // goes in or out of one location) or opening stock (stock comes in). A
-    // reason is mandatory. Everything else about a movement (applying it to
-    // balances, sales and returns from invoices) is done by Cloud Functions.
-    // The other types ('damage', 'writeoff', loads, sales, returns, GRN) are never
-    // written by a client yet; a later prompt adds each one to the rule that owns it.
-    function validManualMovement(data) {
+    // The fields every manual movement shares: who, when, how many, why, and an
+    // optional photo path (a file under the distributor's own stockPhotos folder).
+    function validMovementBase(companyId, data) {
       return data.keys().hasOnly([
           'type', 'productId', 'qty', 'fromLocation', 'toLocation', 'refType', 'refId',
-          'note', 'createdBy', 'createdByName', 'createdAt', 'distributorId'
+          'note', 'photoPath', 'createdBy', 'createdByName', 'createdAt', 'distributorId'
         ])
-        && data.type in ['adjustment', 'opening']
         && data.productId is string
         && data.productId.size() > 0
         && data.productId.size() <= 100
@@ -223,6 +223,27 @@ service cloud.firestore {
         && data.refType in ['manual', 'import']
         && data.get('refId', '') is string
         && (data.get('distributorId', null) == null || data.get('distributorId', null) is string)
+        && validPhotoPath(companyId, data.get('photoPath', ''), data.get('distributorId', null));
+    }
+
+    // A photo is optional. When given it is a file in the stockPhotos folder of
+    // the same distributor (staff photos go under 'company').
+    function validPhotoPath(companyId, path, distributorId) {
+      return path is string
+        && (path == ''
+          || (path.size() <= 300
+            && path.matches('^companies/' + companyId + '/stockPhotos/'
+              + (distributorId == null ? 'company' : distributorId) + '/[A-Za-z0-9._-]+$')));
+    }
+
+    // A manual stock movement posted from the dashboard by owner, manager or store:
+    // an adjustment (stock goes in or out of one location) or opening stock (stock
+    // comes in). A reason is mandatory. Everything else about a movement (applying
+    // it to balances, sales and returns from invoices) is done by Cloud Functions.
+    // Loads, sales, returns and GRN movements are never written by a client.
+    function validManualMovement(companyId, data) {
+      return validMovementBase(companyId, data)
+        && data.type in ['adjustment', 'opening']
         && (
           (data.type == 'opening'
             && data.get('fromLocation', null) == null
@@ -236,18 +257,76 @@ service cloud.firestore {
         );
     }
 
-    // A distributor's own manual movement: an adjustment, as above, but only on
-    // its own warehouse or vehicles, and it must carry its own distributorId so
-    // the vehicle check in onStockMovementCreated knows whose vehicle to expect.
-    // Action: stock.adjust
-    function validDistributorMovement(data) {
-      return validManualMovement(data)
-        && hasClaim('distributorId')
-        && data.type == 'adjustment'
-        && data.refType == 'manual'
+    // What a distributor may adjust by hand: an adjustment (in or out), or damaged
+    // and written-off goods (out only), on its own warehouse, market returns area
+    // or vehicles. Used by a posted movement and by an approval request.
+    function distributorAdjustShape(data) {
+      return hasClaim('distributorId')
         && data.get('distributorId', null) == request.auth.token.distributorId
         && distributorOwnLocation(data.get('fromLocation', null))
-        && distributorOwnLocation(data.get('toLocation', null));
+        && distributorOwnLocation(data.get('toLocation', null))
+        && (
+          (data.type == 'adjustment'
+            && (data.get('fromLocation', null) == null) != (data.get('toLocation', null) == null)
+            && (validStockLocation(data.get('fromLocation', null)) || data.get('fromLocation', null) == null)
+            && (validStockLocation(data.get('toLocation', null)) || data.get('toLocation', null) == null))
+          || (data.type in ['damage', 'writeoff']
+            && validStockLocation(data.get('fromLocation', null))
+            && data.get('toLocation', null) == null)
+        );
+    }
+
+    // An adjustment worth more than settings.stockAdjustApprovalValue (cents, at
+    // cost) is not posted by the distributor: it asks for approval instead. 0, or
+    // a company without the setting, means no limit. A product that is missing
+    // makes the check fail, so the movement is refused.
+    // Action: stock.adjust
+    function withinApprovalLimit(companyId, data) {
+      return !exists(/databases/$(database)/documents/companies/$(companyId))
+        || get(/databases/$(database)/documents/companies/$(companyId)).data.get('settings', {}).get('stockAdjustApprovalValue', 0) == 0
+        || data.qty * get(/databases/$(database)/documents/companies/$(companyId)/products/$(data.productId)).data.get('cost', 0)
+          <= get(/databases/$(database)/documents/companies/$(companyId)).data.settings.stockAdjustApprovalValue;
+    }
+
+    // A distributor's own manual movement, below the approval limit. It must carry
+    // its own distributorId so the vehicle check in onStockMovementCreated knows
+    // whose vehicle to expect.
+    // Action: stock.adjust
+    function validDistributorMovement(companyId, data) {
+      return validMovementBase(companyId, data)
+        && data.type in ['adjustment', 'damage', 'writeoff']
+        && data.refType == 'manual'
+        && distributorAdjustShape(data)
+        && withinApprovalLimit(companyId, data);
+    }
+
+    // A request for approval of an adjustment above the limit. Created pending by
+    // the distributor; approveStockAdjust (a callable) posts or rejects it.
+    // `value` is the distributor's own estimate at cost; the function recomputes it.
+    // Action: stock.adjust
+    function validAdjustRequest(companyId, data) {
+      return data.keys().hasOnly([
+          'type', 'productId', 'qty', 'fromLocation', 'toLocation', 'note', 'photoPath',
+          'value', 'distributorId', 'status', 'createdBy', 'createdByName', 'createdAt'
+        ])
+        && data.type in ['adjustment', 'damage', 'writeoff']
+        && data.productId is string
+        && data.productId.size() > 0
+        && data.productId.size() <= 100
+        && data.qty is int
+        && data.qty >= 1
+        && data.qty <= 1000000000
+        && data.note is string
+        && data.note.trim().size() > 0
+        && data.note.size() <= 300
+        && data.value is int
+        && data.value >= 0
+        && data.status == 'pending'
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time
+        && data.get('createdByName', '') is string
+        && validPhotoPath(companyId, data.get('photoPath', ''), data.get('distributorId', null))
+        && distributorAdjustShape(data);
     }
 
     // An opening balance adjustment: integer cents the customer owes (negative when
@@ -830,8 +909,9 @@ service cloud.firestore {
 
       // Append-only. Owner, manager and store post adjustments and opening stock
       // (with a reason); a distributor posts adjustments on its own warehouse and
-      // vehicles only. Every other movement (loads, GRNs, sales, returns, write-offs)
-      // is written by Cloud Functions. A function applies each new movement to
+      // vehicles only (adjustment, damage and write-off, below the company's
+      // approval limit). Every other movement (loads, GRNs, sales, returns) is
+      // written by Cloud Functions, as is an approved request. A function applies each new movement to
       // stockBalances. Nobody edits or deletes a movement.
       // Actions: stock.read, stock.adjust
       match /stockMovements/{id} {
@@ -839,17 +919,31 @@ service cloud.firestore {
           || (sameCompany(companyId) && isRole('store'))
           || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
         allow create: if sameCompany(companyId) && (
-          (isAnyRole(['owner', 'manager', 'store']) && validManualMovement(request.resource.data))
-          || (isRole('distributor') && validDistributorMovement(request.resource.data))
+          (isAnyRole(['owner', 'manager', 'store']) && validManualMovement(companyId, request.resource.data))
+          || (isRole('distributor') && validDistributorMovement(companyId, request.resource.data))
         );
         allow update, delete: if false;
       }
 
       // Movements the functions refused (negative stock, invalid data), kept for
       // review. Written by functions only.
+      // A distributor reads those that name it, to see why its own movement was refused.
       match /stockErrors/{id} {
-        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow read: if (sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']))
+          || (sameCompany(companyId) && isRole('distributor') && sameDistributor(resource.data));
         allow write: if false;
+      }
+
+      // Adjustments above the approval limit, waiting for an owner or manager. A
+      // distributor creates one (pending); the approveStockAdjust callable decides
+      // it and writes the movement. Read by that distributor and by staff.
+      // Action: stock.adjust
+      match /stockAdjustRequests/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow create: if sameCompany(companyId)
+          && isRole('distributor')
+          && validAdjustRequest(companyId, request.resource.data);
+        allow update, delete: if false;
       }
 
       // Precomputed day totals, one document per day and scope ('company',
@@ -901,11 +995,21 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Stock counts of a distributor's warehouse and vehicles. Functions write it.
-      // Action: stock.read
+      // Stock counts of a distributor's warehouse and vehicles. startStocktake
+      // creates one, finishStocktake and cancelStocktake change its status. While it
+      // is 'counting' its distributor, an owner or a manager may save progress: only
+      // the live `counts` map (productId -> counted quantity or null) and updatedAt.
+      // Actions: stock.read, stock.adjust
       match /stocktakes/{id} {
         allow read: if canReadScoped(companyId, resource.data);
-        allow write: if false;
+        allow create, delete: if false;
+        allow update: if sameCompany(companyId)
+          && (isAnyRole(['owner', 'manager'])
+            || (isRole('distributor') && sameDistributor(resource.data)))
+          && resource.data.status == 'counting'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['counts', 'updatedAt'])
+          && request.resource.data.counts is map
+          && request.resource.data.updatedAt == request.time;
       }
 
       // Follow-ups on overdue shop credit. Functions write it.

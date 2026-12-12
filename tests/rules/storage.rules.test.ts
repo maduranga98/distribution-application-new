@@ -38,6 +38,8 @@ beforeEach(async () => {
     await storage.ref(`companies/${COMPANY_A}/attachments/d1/note.pdf`).put(bytes(10), PDF);
     await storage.ref(`companies/${COMPANY_A}/attachments/d2/note.pdf`).put(bytes(10), PDF);
     await storage.ref(`companies/${COMPANY_A}/attachments/company/memo.pdf`).put(bytes(10), PDF);
+    await storage.ref(`companies/${COMPANY_A}/stockPhotos/d1/seed.png`).put(bytes(10), PNG);
+    await storage.ref(`companies/${COMPANY_A}/stockPhotos/d2/seed.png`).put(bytes(10), PNG);
   });
 });
 
@@ -131,5 +133,38 @@ describe('attachments', () => {
   it('can be deleted by staff only', async () => {
     await assertFails(as(env, 'repA1').storage().ref(file('d1', 'note.pdf')).delete());
     await assertSucceeds(as(env, 'ownerA').storage().ref(file('d1', 'note.pdf')).delete());
+  });
+});
+
+describe('stock photos', () => {
+  const photo = (scope: string, name: string) =>
+    `companies/${COMPANY_A}/stockPhotos/${scope}/${name}`;
+  const read = (key: UserKey, path: string) => as(env, key).storage().ref(path).getMetadata();
+
+  it('can be added by a distributor to its own folder only, as an image', async () => {
+    await assertSucceeds(upload('distributorA1', photo('d1', 'new.png'), 100, PNG));
+    await assertFails(upload('distributorA1', photo('d2', 'new.png'), 100, PNG));
+    await assertFails(upload('distributorA1', photo('company', 'new.png'), 100, PNG));
+    await assertFails(upload('distributorA1', photo('d1', 'n.pdf'), 100, PDF));
+    await assertFails(upload('distributorA1', photo('d1', 'big.png'), 6 * 1024 * 1024, PNG));
+    await assertFails(upload('ownerB', photo('d1', 'b.png'), 100, PNG));
+  });
+
+  it('can be added by staff in any folder, and is write-once', async () => {
+    await assertSucceeds(upload('ownerA', photo('company', 'o.png'), 100, PNG));
+    await assertSucceeds(upload('managerA', photo('d2', 'm.png'), 100, PNG));
+    await assertFails(upload('distributorA1', photo('d1', 'seed.png'), 100, PNG));
+  });
+
+  it('is read within its scope: the distributor and staff, never another distributor', async () => {
+    await assertSucceeds(read('distributorA1', photo('d1', 'seed.png')));
+    await assertSucceeds(read('managerA', photo('d2', 'seed.png')));
+    await assertFails(read('distributorA1', photo('d2', 'seed.png')));
+    await assertFails(read('ownerB', photo('d1', 'seed.png')));
+  });
+
+  it('is never deleted by a client', async () => {
+    await assertFails(as(env, 'ownerA').storage().ref(photo('d1', 'seed.png')).delete());
+    await assertFails(as(env, 'distributorA1').storage().ref(photo('d1', 'seed.png')).delete());
   });
 });

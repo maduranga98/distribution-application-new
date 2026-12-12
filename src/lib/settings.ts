@@ -45,6 +45,11 @@ export type CompanySettings = {
   // Stock
   allowNegativeStock: boolean;
   lowStockThreshold: number;
+  /**
+   * LKR cents. A distributor's stock adjustment (or stocktake) worth more than
+   * this at cost waits for an owner or manager. 0 means always allowed.
+   */
+  stockAdjustApprovalValue: number;
   // Sales rules (percentages are whole numbers)
   vatRate: number;
   defaultPaymentTermsDays: number;
@@ -89,6 +94,7 @@ export const SETTINGS_DEFAULTS: CompanySettings = {
   grnPrefix: 'GRN',
   allowNegativeStock: false,
   lowStockThreshold: 10,
+  stockAdjustApprovalValue: 0,
   vatRate: 18,
   defaultPaymentTermsDays: 30,
   maxRepDiscountPercent: 0,
@@ -202,6 +208,7 @@ export const numberingSchema = z
 export const stockSchema = z.object({
   allowNegativeStock: z.boolean(),
   lowStockThreshold: wholeNumber(0, 1_000_000, 'settings.error.count'),
+  stockAdjustApprovalValue: wholeNumber(0, 100_000_000_000, 'settings.error.count'),
 });
 
 export const salesSchema = z.object({
@@ -323,6 +330,7 @@ export function parseCompanyDoc(raw: unknown): CompanyDoc {
       grnPrefix: pickString(source, 'grnPrefix') || SETTINGS_DEFAULTS.grnPrefix,
       allowNegativeStock: pickBoolean(source, 'allowNegativeStock'),
       lowStockThreshold: pickInteger(source, 'lowStockThreshold'),
+      stockAdjustApprovalValue: pickInteger(source, 'stockAdjustApprovalValue'),
       vatRate: pickInteger(source, 'vatRate'),
       defaultPaymentTermsDays: pickInteger(source, 'defaultPaymentTermsDays'),
       maxRepDiscountPercent: pickInteger(source, 'maxRepDiscountPercent'),
@@ -369,7 +377,11 @@ export function sectionValues<S extends SettingsSection>(
       billPrefix: s.billPrefix,
       grnPrefix: s.grnPrefix,
     },
-    stock: { allowNegativeStock: s.allowNegativeStock, lowStockThreshold: s.lowStockThreshold },
+    stock: {
+      allowNegativeStock: s.allowNegativeStock,
+      lowStockThreshold: s.lowStockThreshold,
+      stockAdjustApprovalValue: s.stockAdjustApprovalValue,
+    },
     sales: {
       vatRate: s.vatRate,
       defaultPaymentTermsDays: s.defaultPaymentTermsDays,
