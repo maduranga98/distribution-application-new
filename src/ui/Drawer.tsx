@@ -22,7 +22,7 @@ export function Drawer({ open, onClose, title, children, footer, side = 'right' 
 
   return (
     <div className={`fixed inset-0 z-50 flex ${side === 'left' ? 'justify-start' : 'justify-end'}`}>
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-neutral-900/40" onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}
         role="dialog"
