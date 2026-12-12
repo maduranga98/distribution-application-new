@@ -1,24 +1,19 @@
 import { useReadySession } from '../../app/session-context';
 import { t } from '../../lib/i18n';
-import { Card, EmptyState, PageHeader } from '../../ui';
-import { SetupChecklistCard } from './SetupChecklistCard';
+import { PageHeader } from '../../ui';
+import { BusinessOverview } from './BusinessOverview';
+import { StoreOverview } from './StoreOverview';
 
+/**
+ * The home page. Owners and managers see everything; a distributor sees only
+ * its own numbers; the store sees stock, orders to set and GRNs.
+ */
 export function OverviewPage() {
   const { role } = useReadySession();
-  const isCompanyStaff = role === 'owner' || role === 'manager';
-
   return (
     <>
       <PageHeader title={t('nav.overview')} />
-      <div className="flex flex-col gap-4">
-        {isCompanyStaff && <SetupChecklistCard />}
-        <Card>
-          <EmptyState
-            title={t('page.placeholder.title')}
-            description={t('page.placeholder.body')}
-          />
-        </Card>
-      </div>
+      {role === 'store' ? <StoreOverview /> : <BusinessOverview />}
     </>
   );
 }

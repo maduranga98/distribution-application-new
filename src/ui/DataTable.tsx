@@ -68,6 +68,11 @@ type DataTableProps<T> = {
   /** Replaces the built-in CSV export (for example, to export every page). */
   onExport?: () => void;
   exporting?: boolean;
+  /**
+   * Rows for a `<tfoot>`, such as totals. Called with the rows that match the
+   * current search (every page), so the totals follow what the table shows.
+   */
+  summary?: (rows: T[]) => ReactNode;
 };
 
 function columnLabel<T>(column: Column<T, unknown>): string {
@@ -101,6 +106,7 @@ export function DataTable<T>({
   footer,
   onExport,
   exporting = false,
+  summary,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
@@ -303,6 +309,11 @@ export function DataTable<T>({
               ))
             )}
           </tbody>
+          {summary && table.getFilteredRowModel().rows.length > 0 && (
+            <tfoot className="border-t-2 border-neutral-200 bg-neutral-50 font-semibold">
+              {summary(table.getFilteredRowModel().rows.map((row) => row.original))}
+            </tfoot>
+          )}
         </table>
       </div>
     );

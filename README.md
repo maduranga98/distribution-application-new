@@ -40,3 +40,15 @@ npx vitest run                                   # unit tests
 firebase emulators:exec --only firestore --project demo-distribution \
   "cd functions && npx vitest run -c vitest.emulator.config.mts src/orders"
 ```
+
+## Overview, reports and daily stats
+
+The overview and every report read **precomputed** data only: one `dailyStats` document per day and scope, `statsTotals`, counts, and small indexed queries. Nothing scans a collection in the browser.
+
+- `companies/{c}/dailyStats/{date}_{scope}` where scope is `company`, `d_{distributorId}` or `r_{repId}`. Cloud Functions keep flat counters (sales, returns, collections, bills, cash, credit, attendance, SMS) and per-distributor, product, rep, route and stock-movement maps with `FieldValue.increment`. Each source event writes a marker in `statsProcessed/{key}` in the same transaction, so a retried trigger never counts twice. Cancelling an invoice or bouncing a payment reverses its delta once.
+- `companies/{c}/statsTotals/{company|d_{id}}` holds what shops and distributors owe, maintained from balance changes. **Call `rebuildStatsTotals` once (owner only) after deploying**, to include balances that existed before.
+- There is no backfill of `dailyStats` for history before deployment.
+- Invoices are read as `type` (`sale`, `return`, `distributor_sale`), `distributorId`, `repId` or `createdBy`, `routeId`, `total`, `paymentType`, `paidAmount`, `issueDate` or `date`, and `lines[{productId, qty, lineTotal}]`. Attendance is `{repId, distributorId, date, createdAt}`. Payments use `repId`, `method`, `status`.
+- **Daily email**: turn on Settings → Messaging → Daily summary email. `dailySummaryEmail` runs at 06:30 Colombo time and writes `mail/summary_{companyId}_{date}` for the Firebase Trigger Email extension to send to the owner.
+- **Reports** live in `src/features/reports/reports`. A report is a query, its columns and its own filters passed to `ReportPage`, which adds the date range, saved filters (kept in `localStorage`), the cached last result, skeletons, totals, and CSV and PDF export. Register new ones in `registry.ts`. Each is a separate chunk.
+- Deploy `firestore.indexes.json` (new composite indexes) with the rules.

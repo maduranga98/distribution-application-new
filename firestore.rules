@@ -130,7 +130,8 @@ service cloud.firestore {
         'allowNegativeStock', 'lowStockThreshold',
         'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
         'allowFreeReturns', 'attendanceRequired', 'companySeesShopData',
-        'smsEnabled', 'smsTemplate', 'smsGrnSent', 'orderEmailEnabled', 'smsCostPerPart'
+        'smsEnabled', 'smsTemplate', 'smsGrnSent', 'orderEmailEnabled', 'dailySummaryEmail',
+        'smsCostPerPart'
       ];
     }
 
@@ -771,8 +772,20 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Precomputed day totals, one document per day and scope ('company',
+      // 'd_{distributorId}', 'r_{repId}'), written by the stats functions only.
+      // Company documents carry distributorId '', so only owner and manager read
+      // them; a distributor's query must filter on its own distributorId.
       // Action: report.read
       match /dailyStats/{id} {
+        allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // Running totals behind the overview's outstanding figures ('company',
+      // 'd_{distributorId}'), written by the stats functions only.
+      // Action: report.read
+      match /statsTotals/{id} {
         allow read: if canReadScoped(companyId, resource.data);
         allow write: if false;
       }
