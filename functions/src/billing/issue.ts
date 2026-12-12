@@ -9,6 +9,8 @@ import {
 import { HttpsError } from 'firebase-functions/v2/https';
 import { counterRef, formatDocumentNumber, nextCounterValue } from '../auth/counter';
 import type { Caller } from '../auth/policy';
+import { markerFields } from '../finance/apply';
+import { markerId } from '../finance/model';
 import { colomboToday } from '../orders/billing';
 import type { BillInputLine, BillTotals } from './calc';
 import {
@@ -77,8 +79,12 @@ export function failureToError(failure: PlanFailure): HttpsError {
  * bill is priced, numbered, credit-checked and recorded the same way.
  *
  * It writes, together: the bill at invoices/{billNo}, the next bill counter,
- * the distributor's outstanding balance, a ledger entry for the balance, and
- * (when the credit limit was overridden) an audit log entry. Every read comes
+ * the distributor's outstanding balance, a ledger entry for the balance, the
+ * finance marker that tells onInvoiceCreatedBalance the bill is already on the
+ * balance (so it is never counted twice), and (when the credit limit was
+ * overridden) an audit log entry. The balance is written here, not by a
+ * trigger, because the credit check of the next bill must see it at once.
+ * The bill starts with its whole total due. Every read comes
  * before the first write, as a transaction requires, so call it before the
  * caller writes anything of its own.
  */
@@ -128,12 +134,27 @@ export async function issueBill(ctx: IssueContext, request: IssueRequest): Promi
   tx.set(counter, { value: counterValue }, { merge: true });
   tx.create(billRef, {
     ...invoice,
+    balanceDue: invoice.totals.total,
+    paymentStatus: 'unpaid',
     ...(request.clientRef ? { clientRef: request.clientRef } : {}),
     history,
     createdBy: caller.uid,
     createdAt: FieldValue.serverTimestamp(),
   });
   tx.update(distributorRef, { balance: plan.balanceAfter });
+  tx.create(
+    companyRef.collection('financeProcessed').doc(markerId('invoice', billNo)),
+    markerFields({
+      kind: 'invoice',
+      subtype: 'bill',
+      sourceId: billNo,
+      partyType: 'distributor',
+      partyId: request.distributorId,
+      distributorId: request.distributorId,
+      status: 'applied',
+      effect: invoice.totals.total,
+    }),
+  );
   tx.create(companyRef.collection('distributorLedger').doc(billNo), {
     distributorId: request.distributorId,
     kind: 'bill',

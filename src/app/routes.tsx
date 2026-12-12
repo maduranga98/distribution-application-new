@@ -2,7 +2,7 @@ import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RepAppPage } from '../features/auth/RepAppPage';
-import { BalancesPage } from '../features/balances/BalancesPage';
+import { BalancesPage } from '../features/finance/BalancesPage';
 import { BillDetailPage } from '../features/bills/BillDetailPage';
 import { BillsPage } from '../features/bills/BillsPage';
 import { ManualBillPage } from '../features/bills/ManualBillPage';
@@ -21,7 +21,11 @@ import { OrderFormPage } from '../features/orders/OrderFormPage';
 import { OrdersPage } from '../features/orders/OrdersPage';
 import { PickListPage } from '../features/orders/PickListPage';
 import { OverviewPage } from '../features/overview/OverviewPage';
-import { PaymentsPage } from '../features/payments/PaymentsPage';
+import { ChequesPage } from '../features/finance/ChequesPage';
+import { PaymentDetailPage } from '../features/finance/PaymentDetailPage';
+import { PaymentsPage } from '../features/finance/PaymentsPage';
+import { RecordPaymentPage } from '../features/finance/RecordPaymentPage';
+import { StatementPage } from '../features/finance/StatementPage';
 import { PriceListDetailPage } from '../features/products/PriceListDetailPage';
 import { PriceListsPage } from '../features/products/PriceListsPage';
 import { ProductDetailPage } from '../features/products/ProductDetailPage';
@@ -99,7 +103,11 @@ export const router = createBrowserRouter([
               { path: 'team', element: <TeamPage /> },
               { path: 'reps', element: <Navigate to="/team" replace /> },
               { path: 'payments', element: <PaymentsPage /> },
+              { path: 'payments/new', element: <RecordPaymentPage /> },
+              { path: 'payments/cheques', element: <ChequesPage /> },
+              { path: 'payments/:id', element: <PaymentDetailPage /> },
               { path: 'balances', element: <BalancesPage /> },
+              { path: 'balances/statement/:type/:id', element: <StatementPage /> },
               { path: 'reports', element: <ReportsPage /> },
               { path: 'sms', element: <SmsLogPage /> },
               { path: 'settings', element: <SettingsPage /> },

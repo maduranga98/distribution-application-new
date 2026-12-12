@@ -33,17 +33,16 @@ function useSource(
 ): LiveList<LedgerSource | null> {
   const key =
     scope && customerId ? `ledger/${companyId}/${scopeKey(scope)}/${customerId}/${name}` : null;
-  const createQuery = useCallback(
-    () =>
-      query(
-        scopedQuery(
-          collection(db, 'companies', companyId, name),
-          scope ?? { kind: 'distributor', distributorId: '' },
-        ),
-        where('customerId', '==', customerId ?? ''),
-      ),
-    [companyId, scope, customerId, name],
-  );
+  // Payments name their payer as partyId (and type); everything else names a customerId.
+  const createQuery = useCallback(() => {
+    const base = scopedQuery(
+      collection(db, 'companies', companyId, name),
+      scope ?? { kind: 'distributor', distributorId: '' },
+    );
+    return name === 'payments'
+      ? query(base, where('partyId', '==', customerId ?? ''), where('type', '==', 'customer'))
+      : query(base, where('customerId', '==', customerId ?? ''));
+  }, [companyId, scope, customerId, name]);
   return useLiveQuery<LedgerSource | null>(key, createQuery, parse);
 }
 

@@ -77,6 +77,8 @@ export async function runCancelBill(
 
     tx.update(billRef, {
       status: 'cancelled',
+      balanceDue: 0,
+      paymentStatus: 'cancelled',
       cancelledAt: FieldValue.serverTimestamp(),
       cancelledBy: caller.uid,
       cancelReason: reason,

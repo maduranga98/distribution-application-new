@@ -329,8 +329,33 @@ const PROBES: Partial<Record<Action, Probe>> = {
   'invoice.create': (db, uid) =>
     db.doc(`${A}/invoices/probe`).set({ distributorId: 'd1', repId: 'rep1', createdBy: uid }),
   'payment.read': (db) => db.doc(`${A}/payments/pay1`).get(),
-  'payment.create': (db, uid) =>
-    db.doc(`${A}/payments/probe`).set({ distributorId: 'd1', repId: 'rep1', createdBy: uid }),
+  // Company staff may record a distributor's payment; a distributor or rep a customer's.
+  // One probe serves every role by trying each shape.
+  'payment.create': async (db, uid) => {
+    const base = {
+      amount: 1000,
+      method: 'cash',
+      reference: '',
+      allocations: [],
+      status: 'received',
+      receivedBy: uid,
+      createdBy: uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    };
+    try {
+      return await db.doc(`${A}/payments/probe-customer`).set({
+        ...base,
+        type: 'customer',
+        partyId: 'c1',
+        distributorId: 'd1',
+        repId: uid,
+      });
+    } catch {
+      return db
+        .doc(`${A}/payments/probe-distributor`)
+        .set({ ...base, type: 'distributor', partyId: 'd1', distributorId: 'd1' });
+    }
+  },
   'bill.read': (db) => db.doc(`${A}/invoices/DB-000001`).get(),
   'stock.read': (db) => db.doc(`${A}/stockBalances/sb1`).get(),
   'stock.adjust': (db, uid) =>

@@ -16,7 +16,7 @@ import { isRecord, readDate, readInt, readText } from './readers';
 export const LEDGER_KINDS = ['opening', 'invoice', 'return', 'payment'] as const;
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 
-const VOID_STATUSES = ['void', 'voided', 'cancelled', 'canceled', 'rejected'];
+const VOID_STATUSES = ['void', 'voided', 'cancelled', 'canceled', 'rejected', 'bounced'];
 
 export type LedgerSource = {
   id: string;
