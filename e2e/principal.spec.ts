@@ -36,9 +36,10 @@ test('1. platform admin creates a principal-mode company', async ({ page }) => {
   expect(doc.get('mode')).toBe('principal');
   expect(doc.get('settings.vatRate')).toBe(18);
 
-  // The platform admin signs in and lands on the platform page, not a company.
+  // The platform admin signs in and lands on the platform console, not a company.
   await login(page, PLATFORM_ADMIN.email, PLATFORM_ADMIN.password);
   await expect(page).toHaveURL(/\/platform$/);
+  await page.goto('/platform/demo');
   await expect(page.getByRole('button', { name: 'Reset demo data' })).toBeVisible();
   await logout(page);
 });

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useAuth } from '../../app/auth-context';
 import { resetDemoCompany, type DemoResetResult } from '../../data/platformApi';
 import { t } from '../../lib/i18n';
 import { Button, Card, ConfirmDialog, PageHeader } from '../../ui';
@@ -12,7 +11,6 @@ type State =
 
 /** The platform administrator's home: the demo company and its reset button. */
 export function PlatformPage() {
-  const { signOut } = useAuth();
   const [confirming, setConfirming] = useState(false);
   const [state, setState] = useState<State>({ status: 'idle' });
 
@@ -30,16 +28,8 @@ export function PlatformPage() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 p-6">
-      <PageHeader
-        title={t('platform.title')}
-        description={t('platform.subtitle')}
-        actions={
-          <Button variant="secondary" onClick={() => void signOut()}>
-            {t('user.signOut')}
-          </Button>
-        }
-      />
+    <div className="space-y-6">
+      <PageHeader title={t('platform.demo.page')} description={t('platform.subtitle')} />
       <Card>
         <h2 className="text-base font-medium text-neutral-900">{t('platform.demo.title')}</h2>
         <p className="mt-1 text-sm text-neutral-500">{t('platform.demo.body')}</p>
@@ -93,6 +83,6 @@ export function PlatformPage() {
         onConfirm={() => void reset()}
         onCancel={() => setConfirming(false)}
       />
-    </main>
+    </div>
   );
 }

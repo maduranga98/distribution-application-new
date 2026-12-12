@@ -1,8 +1,10 @@
+import { platformEn } from './en.platform';
 import { reportsEn } from './en.reports';
 
 /** English dictionary. Add new languages as sibling files with the same keys. */
 export const en = {
   ...reportsEn,
+  ...platformEn,
   'app.name': 'Company Dashboard',
 
   'nav.overview': 'Overview',
@@ -2666,6 +2668,8 @@ export const en = {
   'route.loading': 'Loading',
   'platform.title': 'Platform',
   'platform.subtitle': 'Administration for the whole service. Company data is managed by each company.',
+  'platform.nav.demo': 'Demo data',
+  'platform.demo.page': 'Demo data',
   'platform.demo.title': 'Demo company',
   'platform.demo.body': 'A sample distribution company with 3 distributors, 60 products, 300 customers and a month of orders, bills and payments. Use it for demonstrations. Real companies are never touched.',
   'platform.demo.reset': 'Reset demo data',

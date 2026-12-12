@@ -1,9 +1,15 @@
 import { Navigate, Outlet } from 'react-router-dom';
+import { canOpenPlatform } from '../lib/platform';
 import { useAuth } from './auth-context';
 
-/** Renders child routes only for platform administrators; everyone else goes to the app. */
+/**
+ * Renders /platform only for users holding the platformAdmin claim. Everyone
+ * else, including a company owner, is sent to their own dashboard. The data
+ * behind the console is protected separately: its Firestore collections and
+ * callables refuse anyone without the claim.
+ */
 export function RequirePlatformAdmin() {
   const { claims } = useAuth();
-  if (!claims?.platformAdmin) return <Navigate to="/" replace />;
+  if (!canOpenPlatform(claims)) return <Navigate to="/" replace />;
   return <Outlet />;
 }

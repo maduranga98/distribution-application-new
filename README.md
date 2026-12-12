@@ -166,7 +166,7 @@ It prints the logins. All of them share one password, shown once:
 | `owner@demo.example`, `manager@demo.example`, `store@demo.example` | owner, manager, store  |
 | `kandy@demo.example`, `galle@demo.example`, `jaffna@demo.example`  | the three distributors |
 
-**Reset button.** Sign in as the platform admin, open the platform page and press **Reset demo data**. It asks for confirmation, deletes every company flagged `isDemo` and its logins, and seeds a new one, then shows the new owner password. Only a platform admin can call it (`resetDemoCompany`); no real company can be touched because only the `isDemo` flag selects what is deleted and clients cannot set it. Two resets at once are refused. The reset takes up to a couple of minutes.
+**Reset button.** Sign in as the platform admin, open **Platform, Demo data** (`/platform/demo`) and press **Reset demo data**. It asks for confirmation, deletes every company flagged `isDemo` and its logins, and seeds a new one, then shows the new owner password. Only a platform admin can call it (`resetDemoCompany`); no real company can be touched because only the `isDemo` flag selects what is deleted and clients cannot set it. Two resets at once are refused. The reset takes up to a couple of minutes.
 
 ## 6. Onboarding a real company
 
@@ -181,19 +181,9 @@ Do these in order. Tick each one with the customer.
 
 **B. Create the company (platform admin)**
 
-Sign in to get a token, then call the function (replace the placeholders; the API key is the web API key):
+Sign in as the platform admin and open **Platform, Create company** (`/platform/companies/new`). Fill in the company, the setup (mode, invoice prefix, plan) and the owner.
 
-```bash
-TOKEN=$(curl -s "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=WEB_API_KEY" \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"PLATFORM_ADMIN_EMAIL","password":"PASSWORD","returnSecureToken":true}' | jq -r .idToken)
-
-curl -s "https://us-central1-PROJECT.cloudfunctions.net/createCompany" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"data":{"name":"Company Ltd","mode":"principal","invoicePrefix":"CL","plan":"standard","ownerEmail":"owner@company.example","ownerName":"Owner Name"}}'
-```
-
-The answer holds `companyId`, `ownerEmail` and a one-time `temporaryPassword`. Hand the password over in person or by a private channel. The owner changes it at first sign-in.
+The result shows the company and a one-time temporary password for the owner. Hand the password over in person or by a private channel. The owner changes it at first sign-in.
 
 - [ ] Company created, `companyId` written down.
 - [ ] Owner signed in once and changed the password.
@@ -296,3 +286,75 @@ The overview and every report read **precomputed** data only: one `dailyStats` d
 - **Daily email**: turn on Settings → Messaging → Daily summary email. `dailySummaryEmail` runs at 06:30 Colombo time and writes `mail/summary_{companyId}_{date}` for the Firebase Trigger Email extension to send to the owner.
 - **Reports** live in `src/features/reports/reports`. A report is a query, its columns and its own filters passed to `ReportPage`, which adds the date range, saved filters (kept in `localStorage`), the cached last result, skeletons, totals, and CSV and PDF export. Register new ones in `registry.ts`. Each is a separate chunk.
 - Deploy `firestore.indexes.json` (new composite indexes) with the rules.
+
+## Platform console (`/platform`)
+
+The console for the platform admin (the product owner), who is the only person
+who creates companies. The app never allows self-signup.
+
+- **Access.** Routes under `/platform` open only for users with the
+  `platformAdmin=true` custom claim. A platform admin has no `companyId`, so the
+  company sidebar is replaced by a platform sidebar (Companies, Create company,
+  Platform users). Everyone else is redirected away, and the platform
+  collections (`platformCompanies`, `companyStats`, `platformAuditLog`,
+  `platformUsers`) are readable only with that claim and never client-writable.
+  `platformCompanyNames` (the unique-name keys) is closed to clients entirely.
+- **Companies.** The list reads `platformCompanies` and `companyStats`. Counts of
+  distributors and reps are recounted when one changes; invoices are counted up
+  per created invoice, and a nightly job (`nightlyCompanyStats`) and the
+  `refreshCompanyStatsNow` callable recount everything.
+- **Create company.** A three-step wizard with a review, then the `createCompany`
+  callable (platform admins only). Company names are unique (case, spacing and
+  punctuation ignored) and the owner email must not already have an account. In
+  `direct` mode the wizard also asks for the distributor's name and the function
+  creates the `self` distributor and a default store. The owner gets either a
+  temporary password (shown once) or an invite email.
+- **Invite emails** are queued as a `mail/invite_{companyId}` document for the
+  Trigger Email extension (see above). The reset link is also returned to the
+  console, so the platform admin can send it by hand.
+- **Support mode.** "Switch to company" opens `/platform/support/:companyId`, a
+  read-only view fed by the `platformSupportRead` callable (Admin SDK, a fixed
+  list of collections, audited). The Firestore rules are not relaxed for platform
+  admins.
+- **Suspension.** `setCompanyStatus` writes `companies/{id}.status`, disables every
+  Auth user of the company and revokes their tokens. The Firestore rules refuse
+  every request for a suspended company (`companyActive()` in `sameCompany()`), so
+  an open session stops working at once. Reactivating re-enables only the users
+  the company had not switched off itself. Limit: `storage.rules` do not check
+  the company status, so a file URL held by a signed-in user stops working when
+  their token is revoked or expires (at most an hour).
+- **Export.** "Export all data" streams every document and nested collection of a
+  company to `platformExports/{companyId}/<time>.json` in Cloud Storage
+  (timestamps as ISO strings; Auth accounts and stored files are not included)
+  and returns a 15 minute signed URL. Signing needs the **Service Account Token
+  Creator** role for the functions service account on itself.
+- **TTL.** The invoice counter keeps small markers in `companyStats/{id}/events`
+  with an `expireAt` field. `firestore.indexes.json` declares the TTL policy for
+  that field; deploy it with `firebase deploy --only firestore:indexes`.
+- There is no delete in the UI. Suspend instead.
+
+### First platform admin
+
+Run once, with credentials for the Firebase project (Application Default
+Credentials or `GOOGLE_APPLICATION_CREDENTIALS`):
+
+```bash
+npm run platform-admin -- owner@example.com --name "Product Owner" --project my-project-id
+```
+
+It sets the `platformAdmin` claim for that email, creates the account with a
+generated password (printed once) if it does not exist, and writes
+`platformUsers/{uid}`. It refuses an account that belongs to a company. Use
+`--password` to choose the password and `--yes` to skip the project
+confirmation. Against the emulators (`FIREBASE_AUTH_EMULATOR_HOST` set) no
+confirmation is asked. Further platform admins are created in the console
+(Platform users) or with the `createPlatformUser` callable.
+
+### Platform tests
+
+- `npx vitest run`: unit tests, including `src/lib/platform.test.ts`.
+- `npm run test:emulator`: rules and callable tests, including
+  `tests/rules/platform.rules.test.ts` and `tests/functions/platform.callables.test.ts`
+  (only platform admins can call `createCompany` and `setCompanyStatus`, owners
+  cannot read the platform data, a suspended company cannot sign in, and the
+  wizard result matches the created documents).

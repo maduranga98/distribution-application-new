@@ -21,7 +21,9 @@ export function RequireRole({ roles, redirectTo }: RequireRoleProps) {
   const { claims, signOut } = useAuth();
   const role = claims?.role ?? null;
 
+  // The product owner has no company: their home is the platform console.
   if (claims?.platformAdmin && !claims.companyId) return <Navigate to="/platform" replace />;
+
   if (!claims?.companyId || !role) {
     return (
       <StatusScreen

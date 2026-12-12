@@ -13,7 +13,7 @@ export type Claims = {
   role: Role | null;
   distributorId: string | null;
   vehicleId: string | null;
-  /** Platform administrators have no company; they manage the service itself. */
+  /** The product owner. Has no company; uses the platform console at /platform. */
   platformAdmin: boolean;
 };
 

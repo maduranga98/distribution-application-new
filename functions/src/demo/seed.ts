@@ -2,6 +2,7 @@ import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '../admin';
 import { claimsFor, createAuthAccount, userDocument } from '../auth/provision';
 import { companySettings, defaultStore } from '../auth/createCompany';
+import { createCompanySchema } from '../auth/schemas';
 import { generateTemporaryPassword } from '../auth/password';
 import type { Role } from '../auth/roles';
 import { computeBill, dueDateFor, type BillLine } from '../billing/calc';
@@ -173,14 +174,16 @@ export async function seedDemoCompany(options: {
     createdBy: options.adminUid,
     createdAt: at(plan.openingStockDate, 9),
     settings: {
-      ...companySettings({
-        name: DEMO_COMPANY_NAME,
-        mode: 'principal',
-        invoicePrefix: 'LF',
-        plan: 'standard',
-        ownerEmail: OWNER_EMAIL,
-        ownerName: OWNER_NAME,
-      }),
+      ...companySettings(
+        createCompanySchema.parse({
+          name: DEMO_COMPANY_NAME,
+          mode: 'principal',
+          invoicePrefix: 'LF',
+          plan: 'standard',
+          ownerEmail: OWNER_EMAIL,
+          ownerName: OWNER_NAME,
+        }),
+      ),
       legalName: 'Lanka Foods (Pvt) Ltd',
       address: '12 Galle Road, Colombo 03',
       phone: '+94112345678',

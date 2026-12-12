@@ -2,13 +2,13 @@ import { Suspense, lazy } from 'react';
 import { Navigate, Outlet, createBrowserRouter, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './ErrorBoundary';
 import { RouteError } from './RouteError';
-import { RequirePlatformAdmin } from './RequirePlatformAdmin';
 import { StatusScreen } from './StatusScreen';
 import { t } from '../lib/i18n';
 import { DASHBOARD_ROLES } from '../lib/permissions';
 import { Layout } from './Layout';
 import { NotFoundPage } from './NotFoundPage';
 import { GuestOnly, RequireAuth } from './RequireAuth';
+import { RequirePlatformAdmin } from './RequirePlatformAdmin';
 import { RequireRole } from './RequireRole';
 
 // Every screen is its own chunk: the first page a visitor opens downloads only
@@ -146,9 +146,6 @@ const ReportsPage = lazy(() =>
 const ReportRoute = lazy(() =>
   import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportRoute })),
 );
-const PlatformPage = lazy(() =>
-  import('../features/platform/PlatformPage').then((m) => ({ default: m.PlatformPage })),
-);
 
 /** The outermost route: a render-error boundary that resets on navigation, and a loading fallback. */
 function AppRoot() {
@@ -175,13 +172,62 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        element: <RequireAuth />,
+        // The product owner's console. Code-split: company users never download it.
+        element: <RequirePlatformAdmin />,
         children: [
           {
             path: 'platform',
-            element: <RequirePlatformAdmin />,
-            children: [{ index: true, element: <PlatformPage /> }],
+            lazy: async () => ({
+              Component: (await import('../features/platform/PlatformLayout')).PlatformLayout,
+            }),
+            children: [
+              {
+                index: true,
+                lazy: async () => ({
+                  Component: (await import('../features/platform/CompaniesPage')).CompaniesPage,
+                }),
+              },
+              {
+                path: 'companies/new',
+                lazy: async () => ({
+                  Component: (await import('../features/platform/CreateCompanyPage'))
+                    .CreateCompanyPage,
+                }),
+              },
+              {
+                path: 'companies/:companyId',
+                lazy: async () => ({
+                  Component: (await import('../features/platform/CompanyDetailPage'))
+                    .CompanyDetailPage,
+                }),
+              },
+              {
+                path: 'demo',
+                lazy: async () => ({
+                  Component: (await import('../features/platform/PlatformPage')).PlatformPage,
+                }),
+              },
+              {
+                path: 'users',
+                lazy: async () => ({
+                  Component: (await import('../features/platform/PlatformUsersPage'))
+                    .PlatformUsersPage,
+                }),
+              },
+              {
+                path: 'support/:companyId',
+                lazy: async () => ({
+                  Component: (await import('../features/platform/SupportPage')).SupportPage,
+                }),
+              },
+              { path: '*', element: <NotFoundPage /> },
+            ],
           },
+        ],
+      },
+      {
+        element: <RequireAuth />,
+        children: [
           {
             element: <RequireRole roles={['rep']} redirectTo="/" />,
             children: [{ path: 'rep-app', element: <RepAppPage /> }],
