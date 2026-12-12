@@ -15,6 +15,7 @@ import { useReadySession } from './session-context';
 function bellLink(note: OrderNotification): string {
   if (note.kind === 'sms') return '/sms?status=failed';
   if (note.kind === 'finance') return '/balances';
+  if (note.kind === 'loading') return `/loading/${note.loadingId}`;
   return `/orders/${note.orderId}`;
 }
 
@@ -81,7 +82,7 @@ export function NotificationBell() {
                 >
                   <p className="text-neutral-900">
                     {t(notificationKey(note), {
-                      number: note.orderNo,
+                      number: note.kind === 'loading' ? note.loadingNo : note.orderNo,
                       distributor: note.distributorName,
                       count: note.count,
                     })}

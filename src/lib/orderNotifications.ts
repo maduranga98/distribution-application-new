@@ -5,11 +5,14 @@ import { isRecord, readDate, readInt, readText } from './readers';
 /** One bell entry about an order event. The functions store facts; the text is made here. */
 export type OrderNotification = {
   id: string;
-  /** 'order' for an order event; 'sms' for a message that failed for good; 'finance' for a balance drift. */
-  kind: 'order' | 'sms' | 'finance';
+  /** 'order' for an order event; 'sms' for a message that failed for good; 'loading' for a cancelled loading; 'finance' for a balance drift. */
+  kind: 'order' | 'sms' | 'finance' | 'loading';
   audience: 'company' | 'store' | 'distributor';
   orderId: string;
   orderNo: string;
+  /** For a loading note. */
+  loadingId: string;
+  loadingNo: string;
   status: OrderStatus;
   distributorName: string;
   lineCount: number;
@@ -24,10 +27,15 @@ export function parseNotification(id: string, raw: unknown): OrderNotification {
   const status = data.status;
   return {
     id,
-    kind: data.kind === 'sms' ? 'sms' : data.kind === 'finance' ? 'finance' : 'order',
+    kind:
+      data.kind === 'sms' || data.kind === 'finance' || data.kind === 'loading'
+        ? data.kind
+        : 'order',
     audience: audience === 'store' || audience === 'distributor' ? audience : 'company',
     orderId: readText(data, 'orderId'),
     orderNo: readText(data, 'orderNo'),
+    loadingId: readText(data, 'loadingId'),
+    loadingNo: readText(data, 'loadingNo'),
     status: isOrderStatus(status) ? status : 'placed',
     distributorName: readText(data, 'distributorName'),
     lineCount: readInt(data, 'lineCount'),
@@ -42,6 +50,7 @@ export function notificationKey(
 ): MessageKey {
   if (note.kind === 'sms') return 'notifications.sms.failed';
   if (note.kind === 'finance') return 'notifications.finance.drift';
+  if (note.kind === 'loading') return 'notifications.loading.cancelled';
   if (note.status === 'cancelled') {
     return note.audience === 'company'
       ? 'notifications.order.cancelledByDistributor'

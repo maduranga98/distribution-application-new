@@ -7,6 +7,7 @@ setGlobalOptions({ maxInstances: 10 });
 export { createCompany, createUser, setUserActive } from './auth';
 export { cancelBill, createManualBill, resendBillNotice } from './billing';
 export { approveGrn, cancelGrn, rejectGrn, sendGrn } from './grn';
+export { cancelLoading, postLoading } from './loading';
 export { nightlyFirestoreExport } from './backup/export';
 export { setCompanyMode } from './companyMode';
 export {
