@@ -204,6 +204,86 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    // A payment, as a client may create it. Rep payments arrive from the rep app
+    // and company payments (a distributor paying the company) from the dashboard;
+    // both are create-only. Everything derived (the receipt number, how the
+    // payment was shared over invoices, the effect on balances) is written by the
+    // payment functions, and every later status change goes through the
+    // setPaymentStatus callable. Allocation rows are checked by the functions
+    // (rules cannot loop), which clamp each one to what the invoice owes.
+    function validPayment(data) {
+      return data.keys().hasOnly([
+          'type', 'partyId', 'distributorId', 'repId', 'amount', 'method', 'reference',
+          'chequeNo', 'chequeDate', 'bank', 'postDated', 'note', 'allocations',
+          'receivedBy', 'createdBy', 'createdAt', 'status'
+        ])
+        && data.type in ['customer', 'distributor']
+        && data.partyId is string
+        && data.partyId.size() > 0
+        && data.partyId.size() <= 100
+        && data.distributorId is string
+        && data.distributorId.size() > 0
+        && data.distributorId.size() <= 100
+        && (data.type == 'customer' || data.distributorId == data.partyId)
+        && data.amount is int
+        && data.amount >= 1
+        && data.amount <= 100000000000
+        && data.method in ['cash', 'cheque', 'bank_transfer']
+        && data.status == 'received'
+        && data.get('reference', '') is string
+        && data.get('reference', '').size() <= 100
+        && data.get('chequeNo', '') is string
+        && data.get('chequeNo', '').size() <= 40
+        && (data.method != 'cheque' || data.get('chequeNo', '').size() > 0)
+        && data.get('chequeDate', '') is string
+        && (data.get('chequeDate', '') == ''
+          || data.get('chequeDate', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && data.get('bank', '') is string
+        && data.get('bank', '').size() <= 80
+        && data.get('postDated', false) is bool
+        && data.get('note', '') is string
+        && data.get('note', '').size() <= 200
+        && data.allocations is list
+        && data.allocations.size() <= 50
+        && data.receivedBy == request.auth.uid
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    // A manual balance adjustment by the owner, for a customer or a distributor:
+    // a signed amount in cents (positive means the party owes more), a type, the
+    // date it is as at and a mandatory reason. The balance function applies it
+    // and writes the audit log entry.
+    function validManualAdjustment(data) {
+      return data.keys().hasOnly([
+          'type', 'partyType', 'partyId', 'customerId', 'distributorId', 'amount', 'date',
+          'reason', 'createdBy', 'createdAt'
+        ])
+        && data.type in ['opening', 'correction', 'write_off']
+        && data.partyType in ['customer', 'distributor']
+        && data.partyId is string
+        && data.partyId.size() > 0
+        && data.partyId.size() <= 100
+        && data.distributorId is string
+        && data.distributorId.size() > 0
+        && data.distributorId.size() <= 100
+        && (data.partyType == 'customer'
+          ? data.get('customerId', '') == data.partyId
+          : (data.distributorId == data.partyId && !('customerId' in data)))
+        && data.amount is int
+        && data.amount != 0
+        && data.amount >= -100000000000
+        && data.amount <= 100000000000
+        && (data.type != 'write_off' || data.amount < 0)
+        && data.date is string
+        && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.reason is string
+        && data.reason.trim().size() > 0
+        && data.reason.size() <= 200
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
     // A price history entry: created now, by the caller, with old and new prices.
     function validPriceHistory() {
       return request.resource.data.at == request.time
@@ -479,14 +559,21 @@ service cloud.firestore {
       // lookup limit), so the balance function must ignore an adjustment whose
       // distributorId differs from the customer's.
       // Actions: customer.write
+      //
+      // Manual adjustments (corrections, write-offs, and opening balances for a
+      // distributor) are the owner's alone and need a reason; see
+      // validManualAdjustment. Nobody edits or deletes an adjustment: a mistake is
+      // put right with another one. The balance function applies each and audits it.
       match /balanceAdjustments/{id} {
         allow read: if canReadScoped(companyId, resource.data);
-        allow create: if sameCompany(companyId)
-          && validOpeningAdjustment(request.resource.data)
-          && (
-            isAnyRole(['owner', 'manager'])
-            || (isRole('distributor') && sameDistributor(request.resource.data))
-          );
+        allow create: if sameCompany(companyId) && (
+          (validOpeningAdjustment(request.resource.data)
+            && (
+              isAnyRole(['owner', 'manager'])
+              || (isRole('distributor') && sameDistributor(request.resource.data))
+            ))
+          || (isRole('owner') && validManualAdjustment(request.resource.data))
+        );
         allow update, delete: if false;
       }
 
@@ -590,11 +677,24 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // Payments are create-only facts. A rep (or a distributor) records a payment
+      // from one of its customers; the company's owner and managers record a
+      // payment from a distributor. The receipt number, allocations and balances
+      // are written by the payment functions, and status changes (banked, bounced,
+      // cancelled) go through setPaymentStatus, so a client never updates one.
       // Actions: payment.read, payment.create
       match /payments/{id} {
         allow read: if canReadOwnScoped(companyId, resource.data);
-        allow create: if canCreateFact(companyId, request.resource.data)
-          || (isStaff(companyId) && isCreator());
+        allow create: if sameCompany(companyId)
+          && validPayment(request.resource.data)
+          && (
+            (request.resource.data.type == 'customer' && (
+              (isRole('rep') && sameDistributor(request.resource.data)
+                && repOwns(request.resource.data))
+              || (isRole('distributor') && sameDistributor(request.resource.data))
+            ))
+            || (request.resource.data.type == 'distributor' && isStaff(companyId))
+          );
         allow update, delete: if false;
       }
 
@@ -622,6 +722,14 @@ service cloud.firestore {
       // written by the bill functions only.
       match /distributorLedger/{id} {
         allow read: if canReadScoped(companyId, resource.data);
+        allow write: if false;
+      }
+
+      // The processed marker of every payment, invoice and adjustment the balance
+      // functions have handled (what was applied, and whether it was taken back).
+      // It is what makes a retried function harmless. Functions only; staff read.
+      match /financeProcessed/{id} {
+        allow read: if isStaff(companyId);
         allow write: if false;
       }
 

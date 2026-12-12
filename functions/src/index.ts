@@ -20,6 +20,15 @@ export {
 export { revokeRepDevice, reserveInvoiceBlock, voidInvoiceBlock } from './numbering';
 export { assignVehicle, listUserSignIns, resetUserPassword, updateUser } from './team';
 export { onInvoiceCreated, onStockMovementCreated, recalcBalances } from './stock';
+export {
+  nightlyBalanceCheck,
+  onBalanceAdjustmentCreated,
+  onInvoiceCreatedBalance,
+  onPaymentCreated,
+  onPaymentStatusChanged,
+  recalcPartyBalance,
+  setPaymentStatus,
+} from './finance';
 
 /** Health check callable: confirms the functions backend is deployed and reachable. */
 export const health = onCall(() => ({
