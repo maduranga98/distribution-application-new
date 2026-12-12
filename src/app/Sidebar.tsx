@@ -6,10 +6,12 @@ import { visibleGroups } from './navigation';
 type SidebarNavProps = {
   /** Icons only, with the label available to screen readers and as a tooltip. */
   collapsed: boolean;
+  /** Render for the dark teal sidebar; the default suits a light surface. */
+  dark?: boolean;
   onNavigate?: () => void;
 };
 
-export function SidebarNav({ collapsed, onNavigate }: SidebarNavProps) {
+export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavProps) {
   const { role, company } = useReadySession();
   const groups = visibleGroups(role, company.mode, {
     companySeesShopData: company.companySeesShopData,
@@ -21,9 +23,16 @@ export function SidebarNav({ collapsed, onNavigate }: SidebarNavProps) {
         <div key={group.labelKey ?? group.items[0]?.to ?? index} className="flex flex-col gap-0.5">
           {group.labelKey &&
             (collapsed ? (
-              <div className="mx-2 mb-1 border-t border-neutral-200" aria-hidden="true" />
+              <div
+                className={`mx-2 mb-1 border-t ${dark ? 'border-white/15' : 'border-neutral-200'}`}
+                aria-hidden="true"
+              />
             ) : (
-              <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-neutral-400">
+              <p
+                className={`px-3 pb-1 text-xs font-medium uppercase tracking-wide ${
+                  dark ? 'text-white/50' : 'text-neutral-400'
+                }`}
+              >
                 {t(group.labelKey)}
               </p>
             ))}
@@ -41,9 +50,13 @@ export function SidebarNav({ collapsed, onNavigate }: SidebarNavProps) {
                   `flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${
                     collapsed ? 'justify-center' : ''
                   } ${
-                    isActive
-                      ? 'bg-accent-50 text-accent-700'
-                      : 'text-neutral-700 hover:bg-neutral-100'
+                    dark
+                      ? isActive
+                        ? 'bg-white/15 text-white'
+                        : 'text-white/75 hover:bg-white/10 hover:text-white'
+                      : isActive
+                        ? 'bg-accent-50 text-accent-700'
+                        : 'text-neutral-700 hover:bg-neutral-100'
                   }`
                 }
               >
@@ -60,9 +73,9 @@ export function SidebarNav({ collapsed, onNavigate }: SidebarNavProps) {
 
 export function Brand({ collapsed }: { collapsed: boolean }) {
   return (
-    <div className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 px-4">
+    <div className="flex h-14 shrink-0 items-center gap-3 border-b border-white/15 px-4 text-white">
       <span
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-600 text-sm font-bold text-white"
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-sm font-bold text-accent-700"
         aria-hidden="true"
       >
         D
@@ -75,13 +88,13 @@ export function Brand({ collapsed }: { collapsed: boolean }) {
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
-      className={`hidden print:hidden shrink-0 flex-col border-r border-neutral-200 bg-white transition-[width] duration-200 md:flex ${
+      className={`hidden print:hidden shrink-0 flex-col bg-accent-700 transition-[width] duration-200 md:flex ${
         collapsed ? 'w-16' : 'w-64'
       }`}
     >
       <Brand collapsed={collapsed} />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <SidebarNav collapsed={collapsed} />
+        <SidebarNav collapsed={collapsed} dark />
       </div>
     </aside>
   );
