@@ -43,15 +43,15 @@ The Firebase project id is in `.firebaserc` (`distro-tracker-pro`). Change it wi
 
 A missing required variable shows a clear start-up screen instead of a blank page.
 
-**Cloud Functions** use parameters (plain values) and secrets (Secret Manager). None is ever sent to the browser.
+**Cloud Functions** read plain parameters from `functions/.env.<project-id>`. Secret Manager is not used for now, so no extra Google API has to be enabled to deploy. The file stays on your machine (it is git-ignored) and is uploaded with the deploy; none of it is ever sent to the browser. Move the two SMS values to Secret Manager later if you want (swap `defineString` for `defineSecret` in `functions/src/sms/config.ts`).
 
-| Name                  | Kind      | Where it is set                                     | Meaning                                                                                           |
-| --------------------- | --------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `DIALOG_SMS_API_KEY`  | secret    | `firebase functions:secrets:set DIALOG_SMS_API_KEY` | API key of the SMS gateway                                                                        |
-| `DIALOG_DLR_TOKEN`    | secret    | `firebase functions:secrets:set DIALOG_DLR_TOKEN`   | Shared token that proves a delivery receipt came from the gateway                                 |
-| `DIALOG_SMS_ENDPOINT` | parameter | `functions/.env.<project-id>`                       | Gateway URL                                                                                       |
-| `BACKUP_BUCKET`       | parameter | `functions/.env.<project-id>`                       | Bucket for nightly exports, default `<project>-firestore-backups`                                 |
-| `SMS_PROVIDER`        | parameter | `functions/.env.demo-distribution` only             | `fake` records messages instead of sending. **Works only in the emulator**; ignored when deployed |
+| Name                  | Kind      | Where it is set                         | Meaning                                                                                           |
+| --------------------- | --------- | --------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `DIALOG_SMS_API_KEY`  | parameter | `functions/.env.<project-id>`           | API key of the SMS gateway                                                                        |
+| `DIALOG_DLR_TOKEN`    | parameter | `functions/.env.<project-id>`           | Shared token that proves a delivery receipt came from the gateway                                 |
+| `DIALOG_SMS_ENDPOINT` | parameter | `functions/.env.<project-id>`           | Gateway URL                                                                                       |
+| `BACKUP_BUCKET`       | parameter | `functions/.env.<project-id>`           | Bucket for nightly exports, default `<project>-firestore-backups`                                 |
+| `SMS_PROVIDER`        | parameter | `functions/.env.demo-distribution` only | `fake` records messages instead of sending. **Works only in the emulator**; ignored when deployed |
 
 **Scripts** (the command line tools read the environment):
 
@@ -108,14 +108,9 @@ Playwright needs Chromium. Where it is not installed: `npx playwright install ch
 
 First time on a project (once):
 
-1. Upgrade the project to the **Blaze** plan (functions, scheduled functions and Secret Manager need it).
+1. Upgrade the project to the **Blaze** plan (functions and scheduled functions need it).
 2. Console, Build: turn on **Authentication** with the **Email/Password** provider, create the **Firestore** database (production mode, region near Sri Lanka, for example `asia-south1`) and **Storage**.
-3. Set the SMS secrets (skip if SMS is not used yet; the functions then record messages as failed and say so in the SMS log):
-   ```bash
-   firebase functions:secrets:set DIALOG_SMS_API_KEY
-   firebase functions:secrets:set DIALOG_DLR_TOKEN
-   ```
-   and put `DIALOG_SMS_ENDPOINT=...` in `functions/.env.<project-id>`.
+3. Set the SMS values (skip if SMS is not used yet; the functions then record messages as failed and say so in the SMS log): put `DIALOG_SMS_ENDPOINT`, `DIALOG_SMS_API_KEY` and `DIALOG_DLR_TOKEN` in `functions/.env.<project-id>` (copy `functions/.env.example`). Never commit that file.
 4. Set up backups: [docs/BACKUP-RESTORE.md](docs/BACKUP-RESTORE.md), "One-time setup".
 5. Create the platform admin (below).
 

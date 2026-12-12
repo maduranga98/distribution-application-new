@@ -29,7 +29,7 @@ function pick(body: unknown, query: unknown, keys: string[]): unknown {
   return undefined;
 }
 
-export const smsDeliveryReceipt = onRequest({ secrets: [DIALOG_DLR_TOKEN] }, async (req, res) => {
+export const smsDeliveryReceipt = onRequest(async (req, res) => {
   if (req.method !== 'POST' && req.method !== 'GET') {
     res.status(405).send('Method not allowed');
     return;

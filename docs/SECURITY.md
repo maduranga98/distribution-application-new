@@ -93,7 +93,7 @@ Every trigger tolerates being delivered twice. Each source event writes a marker
 ## Accepted behaviour (reviewed, not changed)
 
 - A rep can read its own distributor document, including `balance`.
-- Every role of a company can read the company document (`settings`), which holds no secrets. SMS gateway credentials are Cloud Functions secrets and never in Firestore.
+- Every role of a company can read the company document (`settings`), which holds no secrets. SMS gateway credentials are Cloud Functions parameters in `functions/.env.<project-id>` (git-ignored) and never in Firestore.
 - `returns` and `attendance` creates check ownership and scope but not the shape of every field.
 
 ## Defects found and fixed in the review

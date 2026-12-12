@@ -1,15 +1,16 @@
-import { defineSecret, defineString } from 'firebase-functions/params';
+import { defineString } from 'firebase-functions/params';
 import { DialogProvider } from './dialogProvider';
 import type { SmsProvider, SmsSendResult } from './provider';
 
 /**
- * Provider configuration. The API key and the delivery-receipt token are
- * Secret Manager secrets (`firebase functions:secrets:set DIALOG_SMS_API_KEY`),
- * bound only to the functions that need them. The endpoint is a plain
- * parameter. Nothing here reaches the client.
+ * Provider configuration, all plain parameters read from functions/.env.<project>
+ * (Secret Manager is not used for now, so deploys need no extra API). The values
+ * live only on the server and never reach the client. To move the API key and the
+ * token back into Secret Manager later, swap defineString for defineSecret and list
+ * them in SENDING_SECRETS and the receipt function.
  */
-export const DIALOG_SMS_API_KEY = defineSecret('DIALOG_SMS_API_KEY');
-export const DIALOG_DLR_TOKEN = defineSecret('DIALOG_DLR_TOKEN');
+export const DIALOG_SMS_API_KEY = defineString('DIALOG_SMS_API_KEY', { default: '' });
+export const DIALOG_DLR_TOKEN = defineString('DIALOG_DLR_TOKEN', { default: '' });
 export const DIALOG_SMS_ENDPOINT = defineString('DIALOG_SMS_ENDPOINT', { default: '' });
 
 /**
@@ -30,8 +31,8 @@ export class EmulatorFakeProvider implements SmsProvider {
   }
 }
 
-/** Secrets every function that sends a message must bind. */
-export const SENDING_SECRETS = [DIALOG_SMS_API_KEY];
+/** Secrets every function that sends a message must bind. None while the key is a plain parameter. */
+export const SENDING_SECRETS: never[] = [];
 
 let override: SmsProvider | null = null;
 

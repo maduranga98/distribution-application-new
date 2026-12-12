@@ -47,7 +47,7 @@ Indexes: all 91 queries used by the app and the functions (71 in the browser, 20
 ## Before the pilot starts
 
 1. Do the one-time setup in `docs/BACKUP-RESTORE.md` and confirm the first night's export exists.
-2. Register the SMS sender ID (README, "Registering the SMS sender ID") and set the SMS secrets.
+2. Register the SMS sender ID (README, "Registering the SMS sender ID") and set the SMS values in `functions/.env.<project-id>`.
 3. Rehearse a restore into a scratch project once.
 4. Create the platform admin and the company, then walk the go-live check in the README.
 5. Watch Cloud Logging for `outcome="error"` for the first week.
