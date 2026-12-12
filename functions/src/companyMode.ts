@@ -1,7 +1,10 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { z } from 'zod';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from './observe/log';
 import { adminDb } from './admin';
 import { readCaller } from './auth/caller';
+import { parseInput } from './auth/schemas';
 import { COMPANY_MODES, SELF_DISTRIBUTOR_ID, type CompanyMode, type Role } from './auth/roles';
 
 const ALLOWED_ROLES: readonly Role[] = ['owner', 'manager'];
@@ -13,6 +16,11 @@ export type ModeChangeActor = {
   email: string;
   name: string;
 };
+
+const modeSchema = z.object({
+  mode: z.enum(COMPANY_MODES),
+  confirmation: z.string().trim().max(20),
+});
 
 function isMode(value: unknown): value is CompanyMode {
   return typeof value === 'string' && (COMPANY_MODES as readonly string[]).includes(value);
@@ -38,11 +46,8 @@ export async function changeCompanyMode(
   if (!ALLOWED_ROLES.includes(actor.role)) {
     throw new HttpsError('permission-denied', 'Only owners and managers can change the mode.');
   }
-  const data =
-    typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
-  const mode = data.mode;
-  if (!isMode(mode)) throw new HttpsError('invalid-argument', 'Unknown company mode.');
-  if (text(data.confirmation).trim().toLowerCase() !== mode) {
+  const { mode, confirmation } = parseInput(modeSchema, input);
+  if (confirmation.toLowerCase() !== mode) {
     throw new HttpsError('invalid-argument', 'Type the new mode to confirm.');
   }
 
@@ -88,18 +93,20 @@ export async function changeCompanyMode(
 }
 
 /** Callable wrapper: identity comes only from the caller's verified custom claims. */
-export const setCompanyMode = onCall<unknown, Promise<{ mode: CompanyMode }>>(async (request) => {
-  const caller = readCaller(request);
-  const token = request.auth?.token;
-  const mode = await changeCompanyMode(
-    {
-      uid: caller.uid,
-      companyId: caller.companyId,
-      role: caller.role,
-      email: text(token?.email),
-      name: text(token?.name),
-    },
-    request.data,
-  );
-  return { mode };
-});
+export const setCompanyMode = onCall<unknown, Promise<{ mode: CompanyMode }>>(
+  callable('setCompanyMode', async (request) => {
+    const caller = readCaller(request);
+    const token = request.auth?.token;
+    const mode = await changeCompanyMode(
+      {
+        uid: caller.uid,
+        companyId: caller.companyId,
+        role: caller.role,
+        email: text(token?.email),
+        name: text(token?.name),
+      },
+      request.data,
+    );
+    return { mode };
+  }),
+);

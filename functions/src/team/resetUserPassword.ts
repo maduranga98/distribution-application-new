@@ -1,5 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminAuth, adminDb } from '../admin';
 import { readCaller } from '../auth/caller';
 import { loadCompanyMode } from '../auth/createUser';
@@ -20,7 +21,7 @@ export type ResetUserPasswordResult = {
  * password at next sign-in. Nobody resets their own password here or an owner's.
  */
 export const resetUserPassword = onCall<unknown, Promise<ResetUserPasswordResult>>(
-  async (request) => {
+  callable('resetUserPassword', async (request) => {
     const caller = readCaller(request);
     if (!canAdministerUsers(caller.role)) {
       throw new HttpsError('permission-denied', 'You cannot reset passwords.');
@@ -64,5 +65,5 @@ export const resetUserPassword = onCall<unknown, Promise<ResetUserPasswordResult
       .catch(() => undefined);
 
     return { uid, temporaryPassword };
-  },
+  }),
 );

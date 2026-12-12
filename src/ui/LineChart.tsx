@@ -96,10 +96,10 @@ export function LineChart({
         className="h-auto w-full touch-none text-accent-600"
       >
         <title id={`${id}-title`}>{ariaLabel}</title>
-        {ticks.map((tick) => {
+        {ticks.map((tick, tickIndex) => {
           const y = baseline - ((baseline - BOX.top) * tick) / max;
           return (
-            <g key={tick}>
+            <g key={tickIndex}>
               <line
                 x1={BOX.left}
                 x2={BOX.width - BOX.right}

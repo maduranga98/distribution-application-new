@@ -22,6 +22,8 @@
     "tests",
     "vitest.emulator.config.ts",
     "src/lib/permissions.ts",
-    "src/lib/access.ts"
+    "src/lib/access.ts",
+    "e2e",
+    "playwright.config.ts"
   ]
 }

@@ -1,4 +1,5 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { adminAuth, adminDb } from '../admin';
 import { readCaller } from '../auth/caller';
 import { loadCompanyMode } from '../auth/createUser';
@@ -34,31 +35,33 @@ export function signInTime(metadata: {
  * Firestore, so this reads it server-side. Owners and managers get the whole
  * company; a distributor gets only the users of its own distributor.
  */
-export const listUserSignIns = onCall<unknown, Promise<ListSignInsResult>>(async (request) => {
-  const caller = readCaller(request);
-  if (!canAdministerUsers(caller.role)) {
-    throw new HttpsError('permission-denied', 'You cannot see users.');
-  }
-  const db = adminDb();
-  await loadCompanyMode(db, caller);
-
-  const users = db.collection(`companies/${caller.companyId}/users`);
-  const scoped =
-    caller.role === 'distributor'
-      ? users.where('distributorId', '==', caller.distributorId ?? '')
-      : users;
-  const snapshot = await scoped.select().get();
-  const uids = snapshot.docs.map((doc) => doc.id);
-
-  const signIns: Record<string, string | null> = {};
-  const auth = adminAuth();
-  for (let index = 0; index < uids.length; index += AUTH_BATCH) {
-    const batch = uids.slice(index, index + AUTH_BATCH);
-    const result = await auth.getUsers(batch.map((uid) => ({ uid })));
-    for (const record of result.users) {
-      signIns[record.uid] = signInTime(record.metadata);
+export const listUserSignIns = onCall<unknown, Promise<ListSignInsResult>>(
+  callable('listUserSignIns', async (request) => {
+    const caller = readCaller(request);
+    if (!canAdministerUsers(caller.role)) {
+      throw new HttpsError('permission-denied', 'You cannot see users.');
     }
-  }
-  for (const uid of uids) signIns[uid] ??= null;
-  return { signIns };
-});
+    const db = adminDb();
+    await loadCompanyMode(db, caller);
+
+    const users = db.collection(`companies/${caller.companyId}/users`);
+    const scoped =
+      caller.role === 'distributor'
+        ? users.where('distributorId', '==', caller.distributorId ?? '')
+        : users;
+    const snapshot = await scoped.select().get();
+    const uids = snapshot.docs.map((doc) => doc.id);
+
+    const signIns: Record<string, string | null> = {};
+    const auth = adminAuth();
+    for (let index = 0; index < uids.length; index += AUTH_BATCH) {
+      const batch = uids.slice(index, index + AUTH_BATCH);
+      const result = await auth.getUsers(batch.map((uid) => ({ uid })));
+      for (const record of result.users) {
+        signIns[record.uid] = signInTime(record.metadata);
+      }
+    }
+    for (const uid of uids) signIns[uid] ??= null;
+    return { signIns };
+  }),
+);

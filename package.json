@@ -13,7 +13,11 @@
     "format:check": "prettier --check .",
     "deploy": "npm run build && npm --prefix functions ci && firebase deploy",
     "test:emulator": "npm --prefix functions run build && firebase emulators:exec --project demo-distribution --only auth,firestore,functions,storage \"vitest run -c vitest.emulator.config.ts && npm --prefix functions run test:emulator\"",
-    "seed:platform": "tsx scripts/seed-platform.ts"
+    "seed:platform": "tsx scripts/seed-platform.ts",
+    "check:bundle": "tsx scripts/check-bundle.ts",
+    "recalc:all": "npm --prefix functions run build && node functions/lib/ops/recalcAll.cli.js",
+    "seed:demo": "npm --prefix functions run build && node functions/lib/demo/seed.cli.js",
+    "e2e": "npm --prefix functions run build && firebase emulators:exec --project demo-distribution --only auth,firestore,functions,storage \"playwright test --trace off\""
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.13",
@@ -30,6 +34,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^3.0.4",
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.20.8",
     "@types/react": "^18.3.32",

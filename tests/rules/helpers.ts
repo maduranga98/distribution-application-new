@@ -32,13 +32,28 @@ export async function createEnv(services: {
   firestore?: boolean;
   storage?: boolean;
 }): Promise<RulesTestEnvironment> {
-  return initializeTestEnvironment({
+  const env = await initializeTestEnvironment({
     projectId: PROJECT,
     ...(services.firestore
       ? { firestore: { rules: readFileSync('firestore.rules', 'utf8') } }
       : {}),
     ...(services.storage ? { storage: { rules: readFileSync('storage.rules', 'utf8') } } : {}),
   });
+  const clear = env.clearFirestore.bind(env);
+  // The Functions emulator reacts to documents the previous file seeded. Clearing while it is
+  // mid-transaction can abort with "Transaction lock timeout"; that is transient, so try again.
+  env.clearFirestore = async () => {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await clear();
+        return;
+      } catch (error) {
+        if (attempt >= 6 || !String(error).includes('ABORTED')) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+      }
+    }
+  };
+  return env;
 }
 
 export function as(env: RulesTestEnvironment, key: UserKey) {

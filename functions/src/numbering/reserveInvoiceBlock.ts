@@ -1,5 +1,6 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callable } from '../observe/log';
 import { z } from 'zod';
 import { adminDb } from '../admin';
 import { readCaller } from '../auth/caller';
@@ -130,16 +131,18 @@ export async function reserveBlock(
  * the id, company and distributor all come from the verified token and the
  * request carries only the device id. Returns { start, end }.
  */
-export const reserveInvoiceBlock = onCall<unknown, Promise<BlockRange>>(async (request) => {
-  const caller = readCaller(request);
-  if (caller.role !== 'rep') throw new HttpsError('permission-denied', 'Only reps can do this.');
-  if (!caller.distributorId) {
-    throw new HttpsError('permission-denied', 'Your account has no distributor.');
-  }
-  const { deviceId } = parseInput(requestSchema, request.data);
-  return reserveBlock(
-    adminDb(),
-    { repId: caller.uid, companyId: caller.companyId, distributorId: caller.distributorId },
-    deviceId,
-  );
-});
+export const reserveInvoiceBlock = onCall<unknown, Promise<BlockRange>>(
+  callable('reserveInvoiceBlock', async (request) => {
+    const caller = readCaller(request);
+    if (caller.role !== 'rep') throw new HttpsError('permission-denied', 'Only reps can do this.');
+    if (!caller.distributorId) {
+      throw new HttpsError('permission-denied', 'Your account has no distributor.');
+    }
+    const { deviceId } = parseInput(requestSchema, request.data);
+    return reserveBlock(
+      adminDb(),
+      { repId: caller.uid, companyId: caller.companyId, distributorId: caller.distributorId },
+      deviceId,
+    );
+  }),
+);

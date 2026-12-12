@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { t } from '../lib/i18n';
 import { Button } from '../ui/Button';
 import { Drawer } from '../ui/Drawer';
 import { EmptyState } from '../ui/EmptyState';
+import { Spinner } from '../ui/Spinner';
 import { Sidebar, SidebarNav } from './Sidebar';
 import { StatusScreen } from './StatusScreen';
 import { TopBar } from './TopBar';
@@ -38,7 +39,9 @@ function Shell() {
         />
         <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6 print:overflow-visible print:p-0">
           {allowed ? (
-            <Outlet />
+            <Suspense fallback={<Spinner size="lg" label={t('route.loading')} />}>
+              <Outlet />
+            </Suspense>
           ) : (
             <EmptyState title={t('page.forbidden.title')} description={t('page.forbidden.body')} />
           )}

@@ -22,6 +22,7 @@ function parseClaims(claims: Record<string, unknown>): Claims {
     role: isRole(claims.role) ? claims.role : null,
     distributorId: stringClaim(claims.distributorId),
     vehicleId: stringClaim(claims.vehicleId),
+    platformAdmin: claims.platformAdmin === true,
   };
 }
 
@@ -107,7 +108,13 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
 
 const DEMO_AUTH: AuthValue = {
   user: { uid: 'demo', email: 'owner@example.com', displayName: 'Demo Owner' },
-  claims: { companyId: 'demo', role: 'owner', distributorId: null, vehicleId: null },
+  claims: {
+    companyId: 'demo',
+    role: 'owner',
+    distributorId: null,
+    vehicleId: null,
+    platformAdmin: false,
+  },
   loading: false,
   error: null,
   signOut: () => Promise.resolve(),

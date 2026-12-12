@@ -21,6 +21,7 @@ export function RequireRole({ roles, redirectTo }: RequireRoleProps) {
   const { claims, signOut } = useAuth();
   const role = claims?.role ?? null;
 
+  if (claims?.platformAdmin && !claims.companyId) return <Navigate to="/platform" replace />;
   if (!claims?.companyId || !role) {
     return (
       <StatusScreen

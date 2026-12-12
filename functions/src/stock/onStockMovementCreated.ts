@@ -1,4 +1,5 @@
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { logTrigger } from '../observe/log';
 import { applyMovement } from './applyMovement';
 
 /**
@@ -8,6 +9,7 @@ import { applyMovement } from './applyMovement';
 export const onStockMovementCreated = onDocumentCreated(
   { document: 'companies/{companyId}/stockMovements/{movementId}', retry: true },
   async (event) => {
-    await applyMovement(event.params.companyId, event.params.movementId);
+    const result = await applyMovement(event.params.companyId, event.params.movementId);
+    logTrigger('onStockMovementCreated', event.params, result.status);
   },
 );

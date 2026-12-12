@@ -1,0 +1,53 @@
+# Pilot readiness: what was tested, found and fixed
+
+This page records the hardening pass before the demo and the first pilot. No features were added.
+
+## What now guards the system
+
+| Area             | Check                                                                                                   | Command                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| End to end       | 16 Playwright tests, principal and direct mode, against the emulators, with a fake SMS provider         | `npm run e2e`                                          |
+| Security rules   | 108-test role matrix (every collection × every role), forbidden reads and writes, plus per-module tests | `npm run test:emulator`                                |
+| Functions        | Unit tests (596) and emulator tests, including the demo seed                                            | `npm --prefix functions test`, `npm run test:emulator` |
+| Web app          | Unit tests (about 800) and the Firestore index check (100)                                              | `npm test`                                             |
+| Bundle           | First screen 257 KB gzipped, budget 400 KB                                                              | `npm run build && npm run check:bundle`                |
+| Continuous check | `.github/workflows/ci.yml` runs all of the above on every pull request                                  |                                                        |
+
+## Defects found and fixed
+
+Most serious first.
+
+| #   | Defect                                                                                                                                                                                                    | Fix                                                                                                                                                                                    |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **A distributor could not save or import customers.** Every customer write also appends an audit entry, and the rules allowed only owner and manager to write the audit log. Found by the end-to-end run. | `auditLog` create now also allows a distributor, only for entries carrying its own `distributorId`. Three rules tests cover allow and deny.                                            |
+| 2   | **Firestore triggers could not run in the emulator ("default Firebase app does not exist").** `ensureApp` tested `getApps().length`, which is not reliable across module copies.                          | `ensureApp` now asks for the default app and initialises it only when that throws. Triggers run in the end-to-end tests.                                                               |
+| 3   | **The dispatch SMS always said "Rs. 0.00".** It read `bill.total`, but bills store `totals.total`. The test fixture used the wrong shape, so the unit test hid it.                                        | Reads `totals.total`; fixture corrected; the end-to-end test asserts "Rs. 2,124.00" in the message text.                                                                               |
+| 4   | **Dispatch and queued SMS triggers promised a retry but had none.** The comment said "throw so the event is retried" with `retry` off, so one gateway error lost the message.                             | `retry: true` on both. The log id is fixed per order and messages are claimed with a lease, so a retry never sends twice.                                                              |
+| 5   | **Company settings were not validated by the rules.** A client with the owner role could write a VAT rate of 5000 or negative payment terms.                                                              | `validSettingValues()` in the company update rule: VAT 0–100, terms 0–365, discount cap 0–100, thresholds, credit mode, booleans.                                                      |
+| 6   | **The reserved distributor id `self` and the `isSelf` flag could be created or changed by a client**, which could make a principal-mode distributor look like the company's own stock.                    | Create refuses id `self` and the `balance` and `isSelf` keys; update cannot change either. Tests added.                                                                                |
+| 7   | **Three callables validated by hand** (GRN actions, company mode, stock recalculation), with inconsistent errors.                                                                                         | Zod schemas (`grn/schemas.ts`, `companyMode.ts`, `recalcBalances.ts`) through the same `parseInput` as the others.                                                                     |
+| 8   | **Unexpected errors in callables reached the user with internal detail, and left no structured log.**                                                                                                     | `callable()` wrapper on every callable: one JSON log line (function, company, user, role, duration, outcome, document ids); unexpected errors become a generic "Something went wrong". |
+| 9   | **Triggers had no structured log** to tie a failure to a company and document.                                                                                                                            | `logTrigger` in the stock, invoice, order and SMS triggers.                                                                                                                            |
+| 10  | **A crash in a page blanked the whole app**, and missing Firebase settings gave a white screen.                                                                                                           | Error boundary around the app and each route, router error screen, global error handlers, and a start-up screen that names what is missing.                                            |
+| 11  | **The first screen was 583 KB gzipped (one 2 MB chunk).**                                                                                                                                                 | Every page lazy-loaded, Firebase and React split into vendor chunks: 257 KB. `check:bundle` enforces 400 KB and runs in CI.                                                            |
+| 12  | **The line chart crashed with duplicate keys when every value was zero** (an empty company's overview).                                                                                                   | Ticks keyed by position.                                                                                                                                                               |
+| 13  | **A platform admin had no page to land on** (no company, so the role guard looped).                                                                                                                       | `/platform` route and guard; the role guard sends a company-less platform admin there.                                                                                                 |
+| 14  | **No backup, no restore procedure, no way to rebuild derived data in one go.**                                                                                                                            | `nightlyFirestoreExport`, `docs/BACKUP-RESTORE.md`, `npm run recalc:all` (stock, balances, totals).                                                                                    |
+| 15  | **The emulator wrote `functions/.env.local` with `SMS_PROVIDER=dialog`**, overriding the fake provider the end-to-end test needs.                                                                         | `functions/.env.demo-distribution` (read only for the demo project id) sets the fake provider, which is ignored outside the emulator.                                                  |
+| 16  | **A bulk load of stock movements could be refused for lack of stock** and then never applied, because a refused movement gets a permanent marker. Found while writing the demo seed.                      | Not a defect of normal use (a person works in order). The seed writes and applies its movements in three ordered phases. Documented in the seed.                                       |
+
+Reviewed and left as they are (recorded in `docs/SECURITY.md`): a rep can read its own distributor's `balance`; every role of a company reads the company document (no secrets in it); `returns` and `attendance` creates check ownership but not every field; two screens (`useBalanceCustomers`, `useOpenings`) read a whole filtered set rather than a page, which is fine at pilot size and worth watching past a few thousand customers.
+
+Indexes: all 91 queries used by the app and the functions (71 in the browser, 20 in functions) have a composite index or need none; no full collection scan is used for a list. Older indexes from a previous app were left alone because the Firebase project may be shared.
+
+## Demo
+
+`npm run seed:demo -- --emulator` or the platform admin's **Reset demo data** button: 3 distributors, 60 products, 300 customers, a month of orders with bills, GRNs, stock movements and payments (paid, part paid, overdue). After the seed, distributor balances and stock are checked against the plan by the emulator test.
+
+## Before the pilot starts
+
+1. Do the one-time setup in `docs/BACKUP-RESTORE.md` and confirm the first night's export exists.
+2. Register the SMS sender ID (README, "Registering the SMS sender ID") and set the SMS secrets.
+3. Rehearse a restore into a scratch project once.
+4. Create the platform admin and the company, then walk the go-live check in the README.
+5. Watch Cloud Logging for `outcome="error"` for the first week.

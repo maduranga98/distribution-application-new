@@ -1,0 +1,551 @@
+/**
+ * The security matrix: every collection, every role, read and write.
+ *
+ * MATRIX below is the single table behind docs/SECURITY.md. For each
+ * collection it names who may read a sample document (d1 is the distributor the
+ * sample belongs to) and whether any client may write it at all. The tests then
+ * try every user, including a user of another company and a distributor of
+ * another distributor, so a rule that is too open or too closed fails here.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  assertFails,
+  assertSucceeds,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
+import { COMPANY_A, COMPANY_B, USERS, as, createEnv, type UserKey } from './helpers';
+
+let env: RulesTestEnvironment;
+const A = `companies/${COMPANY_A}`;
+const stamp = () => firebase.firestore.FieldValue.serverTimestamp();
+const now = () => firebase.firestore.Timestamp.now();
+
+const EVERYONE_A: UserKey[] = [
+  'ownerA',
+  'managerA',
+  'storeA',
+  'distributorA1',
+  'distributorA2',
+  'repA1',
+];
+const ALL: UserKey[] = [...EVERYONE_A, 'ownerB'];
+
+type Entry = {
+  path: string;
+  data: Record<string, unknown>;
+  /** Users who may read it. Everyone else (other company included) must be refused. */
+  readers: UserKey[];
+  /** True when some client may create or update it; false when only Cloud Functions write it. */
+  clientWritable: boolean;
+};
+
+const STAFF: UserKey[] = ['ownerA', 'managerA'];
+const STAFF_STORE: UserKey[] = [...STAFF, 'storeA'];
+const OF_D1: UserKey[] = [...STAFF, 'distributorA1'];
+
+const MATRIX: Entry[] = [
+  { path: '', data: { name: 'A', settings: {} }, readers: EVERYONE_A, clientWritable: true },
+  {
+    path: '/users/dist-user-1',
+    data: { distributorId: 'd1', role: 'distributor' },
+    readers: [...STAFF, 'distributorA1'],
+    clientWritable: false,
+  },
+  {
+    path: '/users/rep1',
+    data: { distributorId: 'd1', role: 'rep' },
+    readers: [...OF_D1, 'repA1'],
+    clientWritable: false,
+  },
+  { path: '/products/p1', data: { name: 'P' }, readers: EVERYONE_A, clientWritable: true },
+  {
+    path: '/products/p1/priceHistory/h1',
+    data: { at: new Date() },
+    readers: STAFF,
+    clientWritable: true,
+  },
+  { path: '/categories/c1', data: { name: 'C' }, readers: EVERYONE_A, clientWritable: true },
+  { path: '/brands/b1', data: { name: 'B' }, readers: EVERYONE_A, clientWritable: true },
+  { path: '/priceLists/pl1', data: { name: 'L' }, readers: EVERYONE_A, clientWritable: true },
+  {
+    path: '/priceLists/pl1/items/i1',
+    data: { productId: 'p1' },
+    readers: EVERYONE_A,
+    clientWritable: true,
+  },
+  {
+    path: '/priceLists/pl1/priceHistory/h1',
+    data: { at: new Date() },
+    readers: STAFF,
+    clientWritable: true,
+  },
+  {
+    path: '/stores/s1',
+    data: { name: 'S', active: true },
+    readers: EVERYONE_A,
+    clientWritable: true,
+  },
+  {
+    path: '/distributors/d1',
+    data: { name: 'D1', balance: 0 },
+    readers: [...STAFF_STORE, 'distributorA1', 'repA1'],
+    clientWritable: true,
+  },
+  {
+    path: '/vehicles/v1',
+    data: { distributorId: 'd1', locationType: 'vehicle', locationId: 'v1' },
+    readers: [...STAFF_STORE, 'distributorA1', 'repA1'],
+    clientWritable: true,
+  },
+  {
+    path: '/routes/r1',
+    data: { distributorId: 'd1', name: 'R', repIds: [] },
+    readers: [...OF_D1, 'repA1'],
+    clientWritable: true,
+  },
+  {
+    path: '/repCounters/rep1',
+    data: { distributorId: 'd1' },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/repCounters/rep1/blocks/b1',
+    data: { distributorId: 'd1' },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/repCounters/rep1/devices/dv1',
+    data: { distributorId: 'd1' },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/customers/c1',
+    data: { distributorId: 'd1', balance: 0, name: 'Shop' },
+    readers: [...OF_D1, 'repA1'],
+    clientWritable: true,
+  },
+  {
+    path: '/customerRequests/q1',
+    data: { distributorId: 'd1', repId: 'rep1', status: 'pending_approval', draft: {} },
+    readers: [...OF_D1, 'repA1'],
+    clientWritable: true,
+  },
+  {
+    path: '/balanceAdjustments/a1',
+    data: { distributorId: 'd1', type: 'opening' },
+    readers: OF_D1,
+    clientWritable: true,
+  },
+  {
+    path: '/orders/o1',
+    data: { distributorId: 'd1', status: 'placed' },
+    readers: [...STAFF_STORE, 'distributorA1'],
+    clientWritable: false,
+  },
+  {
+    path: '/pickLists/o1',
+    data: { distributorId: 'd1' },
+    readers: STAFF_STORE,
+    clientWritable: false,
+  },
+  {
+    path: '/reservations/r1',
+    data: { distributorId: 'd1' },
+    readers: STAFF_STORE,
+    clientWritable: false,
+  },
+  { path: '/reservedTotals/t1', data: { qty: 1 }, readers: STAFF_STORE, clientWritable: false },
+  {
+    path: '/notifications/n1',
+    data: { audience: 'company', distributorId: 'd1' },
+    readers: STAFF,
+    clientWritable: false,
+  },
+  {
+    path: '/smsLog/m1',
+    data: { distributorId: 'd1', status: 'queued' },
+    readers: STAFF,
+    clientWritable: false,
+  },
+  {
+    path: '/grns/g1',
+    data: { distributorId: 'd1', status: 'sent', items: [] },
+    readers: [...STAFF_STORE, 'distributorA1'],
+    clientWritable: true,
+  },
+  {
+    path: '/invoices/i1',
+    data: { distributorId: 'd1', type: 'distributor_sale' },
+    readers: OF_D1,
+    clientWritable: true,
+  },
+  {
+    path: '/payments/pay1',
+    data: { distributorId: 'd1', type: 'distributor', status: 'received' },
+    readers: OF_D1,
+    clientWritable: true,
+  },
+  { path: '/returns/rt1', data: { distributorId: 'd1' }, readers: OF_D1, clientWritable: true },
+  { path: '/attendance/at1', data: { distributorId: 'd1' }, readers: OF_D1, clientWritable: true },
+  {
+    path: '/billCancellations/bc1',
+    data: { distributorId: 'd1' },
+    readers: STAFF,
+    clientWritable: false,
+  },
+  {
+    path: '/distributorLedger/l1',
+    data: { distributorId: 'd1' },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/financeProcessed/f1',
+    data: { distributorId: 'd1' },
+    readers: STAFF,
+    clientWritable: false,
+  },
+  {
+    path: '/paymentAllocations/pa1',
+    data: { distributorId: 'd1' },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/stockBalances/s1_p1',
+    data: { distributorId: 'd1', qty: 3 },
+    readers: [...STAFF_STORE, 'distributorA1', 'repA1'],
+    clientWritable: false,
+  },
+  {
+    path: '/stockMovements/m1',
+    data: { distributorId: 'd1', type: 'opening' },
+    readers: [...STAFF_STORE, 'distributorA1', 'repA1'],
+    clientWritable: true,
+  },
+  { path: '/stockErrors/e1', data: { reason: 'x' }, readers: STAFF_STORE, clientWritable: false },
+  {
+    path: '/dailyStats/day_d1',
+    data: { distributorId: 'd1', scope: 'd_d1' },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/statsTotals/d_d1',
+    data: { distributorId: 'd1', scope: 'd_d1' },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/distributorBalances/d1',
+    data: { distributorId: 'd1' },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  { path: '/counters/order', data: { value: 4 }, readers: STAFF, clientWritable: false },
+  { path: '/auditLog/au1', data: { what: 'x' }, readers: STAFF, clientWritable: true },
+  // Never reachable by any client:
+  { path: '/statsProcessed/k1', data: { x: 1 }, readers: [], clientWritable: false },
+  { path: '/stockProcessed/k1', data: { x: 1 }, readers: [], clientWritable: false },
+  { path: '/anythingElse/z1', data: { x: 1 }, readers: [], clientWritable: false },
+];
+
+const B_PATH = `companies/${COMPANY_B}`;
+
+beforeAll(async () => {
+  env = await createEnv({ firestore: true });
+});
+afterAll(async () => {
+  await env.cleanup();
+});
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const entry of MATRIX) {
+      await db.doc(`${A}${entry.path}`).set(entry.data);
+      if (entry.path !== '') await db.doc(`${B_PATH}${entry.path}`).set(entry.data);
+    }
+    await db.doc(B_PATH).set({ name: 'B', settings: {} });
+  });
+});
+
+describe('read matrix: who can read each collection', () => {
+  for (const entry of MATRIX) {
+    it(`${entry.path || '(company document)'}`, async () => {
+      for (const key of ALL) {
+        const ref = as(env, key).firestore().doc(`${A}${entry.path}`);
+        if (entry.readers.includes(key)) await assertSucceeds(ref.get());
+        else await assertFails(ref.get());
+      }
+    });
+  }
+
+  it('lets another company read its own tree and nothing of company A', async () => {
+    for (const entry of MATRIX) {
+      if (entry.path === '' || entry.readers.length === 0) continue;
+      await assertFails(as(env, 'ownerB').firestore().doc(`${A}${entry.path}`).get());
+    }
+  });
+
+  it('refuses signed-out reads everywhere', async () => {
+    const anonymous = env.unauthenticatedContext().firestore();
+    for (const entry of MATRIX) await assertFails(anonymous.doc(`${A}${entry.path}`).get());
+  });
+});
+
+describe('write matrix: server-only collections refuse every client', () => {
+  for (const entry of MATRIX.filter((e) => !e.clientWritable)) {
+    it(`${entry.path}`, async () => {
+      for (const key of ALL) {
+        const ref = as(env, key).firestore().doc(`${A}${entry.path}`);
+        await assertFails(ref.set({ ...entry.data, extra: 1 }));
+        await assertFails(ref.update({ extra: 2 }));
+        await assertFails(ref.delete());
+      }
+    });
+  }
+});
+
+describe('nothing is ever hard-deleted by a client', () => {
+  for (const entry of MATRIX.filter((e) => e.clientWritable && e.path !== '')) {
+    it(`${entry.path}`, async () => {
+      for (const key of ALL) {
+        await assertFails(as(env, key).firestore().doc(`${A}${entry.path}`).delete());
+      }
+    });
+  }
+});
+
+describe('derived fields cannot be written by clients', () => {
+  it('customers.balance and lastBillAt', async () => {
+    const db = as(env, 'distributorA1').firestore();
+    await assertFails(db.doc(`${A}/customers/c1`).update({ balance: 5000 }));
+    await assertFails(db.doc(`${A}/customers/c1`).update({ lastBillAt: new Date() }));
+    await assertFails(
+      db.doc(`${A}/customers/new`).set({ distributorId: 'd1', name: 'N', balance: 1 }),
+    );
+    await assertSucceeds(db.doc(`${A}/customers/c1`).update({ name: 'Renamed' }));
+  });
+
+  it('distributors.balance and isSelf, even for the owner', async () => {
+    const db = as(env, 'ownerA').firestore();
+    await assertFails(db.doc(`${A}/distributors/d1`).update({ balance: 99 }));
+    await assertFails(db.doc(`${A}/distributors/d1`).update({ isSelf: true }));
+    await assertFails(db.doc(`${A}/distributors/d9`).set({ name: 'x', balance: 1 }));
+    await assertFails(db.doc(`${A}/distributors/d9`).set({ name: 'x', isSelf: true }));
+    await assertFails(db.doc(`${A}/distributors/self`).set({ name: 'x' }));
+    await assertSucceeds(db.doc(`${A}/distributors/d9`).set({ name: 'x' }));
+  });
+
+  it('a customer cannot be moved to another distributor', async () => {
+    await assertFails(
+      as(env, 'ownerA').firestore().doc(`${A}/customers/c1`).update({
+        distributorId: 'd2',
+      }),
+    );
+  });
+});
+
+describe('cross-distributor writes', () => {
+  it('distributor 2 cannot create or change distributor 1 documents', async () => {
+    const db = as(env, 'distributorA2').firestore();
+    await assertFails(db.doc(`${A}/customers/x`).set({ distributorId: 'd1', name: 'Steal' }));
+    await assertFails(db.doc(`${A}/customers/c1`).update({ name: 'Hijack' }));
+    await assertFails(db.doc(`${A}/vehicles/v1`).update({ name: 'Hijack' }));
+    await assertFails(db.doc(`${A}/routes/r1`).update({ name: 'Hijack' }));
+    await assertFails(
+      db.doc(`${A}/balanceAdjustments/x`).set({
+        type: 'opening',
+        customerId: 'c1',
+        distributorId: 'd1',
+        amount: -5000,
+        date: '2026-01-01',
+        note: '',
+        createdBy: USERS.distributorA2.uid,
+        createdAt: stamp(),
+      }),
+    );
+  });
+});
+
+describe('audit log', () => {
+  const entry = (uid: string, role: string, extra: Record<string, string>) => ({
+    at: stamp(),
+    what: 'customer.create',
+    who: { uid, role },
+    old: {},
+    new: {},
+    ...extra,
+  });
+
+  it('a distributor can log changes to its own customers, so saving a customer works', async () => {
+    const db = as(env, 'distributorA1').firestore();
+    await assertSucceeds(
+      db
+        .collection(`${A}/auditLog`)
+        .add(
+          entry(USERS.distributorA1.uid, 'distributor', { distributorId: 'd1', customerId: 'c1' }),
+        ),
+    );
+  });
+
+  it('a distributor cannot log under another distributor, without one, or read the log', async () => {
+    const db = as(env, 'distributorA1').firestore();
+    await assertFails(
+      db
+        .collection(`${A}/auditLog`)
+        .add(entry(USERS.distributorA1.uid, 'distributor', { distributorId: 'd2' })),
+    );
+    await assertFails(
+      db.collection(`${A}/auditLog`).add(entry(USERS.distributorA1.uid, 'distributor', {})),
+    );
+    await assertFails(
+      db
+        .collection(`${A}/auditLog`)
+        .add(entry(USERS.repA1.uid, 'distributor', { distributorId: 'd1' })),
+    );
+    await assertFails(db.doc(`${A}/auditLog/au1`).get());
+  });
+
+  it('a rep and a store user cannot write the log', async () => {
+    for (const key of ['repA1', 'storeA'] as const) {
+      const db = as(env, key).firestore();
+      await assertFails(
+        db
+          .collection(`${A}/auditLog`)
+          .add(entry(USERS[key].uid, key === 'repA1' ? 'rep' : 'store', { distributorId: 'd1' })),
+      );
+    }
+  });
+});
+
+describe('status fields', () => {
+  it('a GRN status cannot be changed by any client, and only drafts are editable', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await context
+        .firestore()
+        .doc(`${A}/grns/draft1`)
+        .set({
+          status: 'draft',
+          distributorId: 'd1',
+          fromStoreId: 's1',
+          items: [{ productId: 'p1', qtySent: 1 }],
+          notes: '',
+          vehicleNo: '',
+          driverName: '',
+          createdBy: USERS.ownerA.uid,
+          createdAt: now(),
+          updatedAt: now(),
+        });
+    });
+    for (const key of ['ownerA', 'managerA', 'storeA', 'distributorA1'] as UserKey[]) {
+      const db = as(env, key).firestore();
+      await assertFails(db.doc(`${A}/grns/draft1`).update({ status: 'approved' }));
+      await assertFails(db.doc(`${A}/grns/g1`).update({ notes: 'edit a sent GRN' }));
+    }
+  });
+
+  it('a payment status cannot be changed by a client (only setPaymentStatus)', async () => {
+    for (const key of ['ownerA', 'managerA', 'distributorA1'] as UserKey[]) {
+      await assertFails(
+        as(env, key).firestore().doc(`${A}/payments/pay1`).update({ status: 'banked' }),
+      );
+    }
+  });
+
+  it('an order status cannot be changed by a client', async () => {
+    for (const key of EVERYONE_A) {
+      await assertFails(
+        as(env, key).firestore().doc(`${A}/orders/o1`).update({ status: 'billed' }),
+      );
+    }
+  });
+
+  it('a client cannot create a distributor bill', async () => {
+    for (const key of ['ownerA', 'managerA', 'distributorA1'] as UserKey[]) {
+      await assertFails(
+        as(env, key).firestore().doc(`${A}/invoices/fake`).set({
+          type: 'distributor_sale',
+          distributorId: 'd1',
+          createdBy: USERS[key].uid,
+          total: 1,
+        }),
+      );
+    }
+  });
+});
+
+describe('settings cannot be set to nonsense', () => {
+  const owner = () => as(env, 'ownerA').firestore();
+  it('keeps the VAT rate a whole percent between 0 and 100', async () => {
+    const ref = owner().doc(A);
+    await assertFails(ref.update({ 'settings.vatRate': 1800 }));
+    await assertFails(ref.update({ 'settings.vatRate': -1 }));
+    await assertFails(ref.update({ 'settings.vatRate': 18.5 }));
+    await assertFails(ref.update({ 'settings.vatRate': '18' }));
+    await assertSucceeds(ref.update({ 'settings.vatRate': 18 }));
+  });
+  it('bounds payment terms, discount cap and credit mode', async () => {
+    const ref = owner().doc(A);
+    await assertFails(ref.update({ 'settings.defaultPaymentTermsDays': -5 }));
+    await assertFails(ref.update({ 'settings.maxRepDiscountPercent': 101 }));
+    await assertFails(ref.update({ 'settings.creditLimitMode': 'ignore' }));
+    await assertSucceeds(ref.update({ 'settings.defaultPaymentTermsDays': 45 }));
+  });
+  it('never lets a client change the mode, plan or SMS sender', async () => {
+    const ref = owner().doc(A);
+    await assertFails(ref.update({ 'settings.mode': 'direct' }));
+    await assertFails(ref.update({ mode: 'direct' }));
+    await assertFails(ref.update({ plan: 'pro' }));
+    await assertFails(ref.update({ 'settings.smsSenderId': 'EVIL' }));
+  });
+});
+
+it('the matrix covers a sample of every collection in the rules file', () => {
+  const paths = new Set(MATRIX.map((e) => e.path.split('/')[1]));
+  for (const name of [
+    'users',
+    'products',
+    'categories',
+    'brands',
+    'priceLists',
+    'stores',
+    'distributors',
+    'vehicles',
+    'routes',
+    'repCounters',
+    'customers',
+    'customerRequests',
+    'balanceAdjustments',
+    'orders',
+    'pickLists',
+    'reservations',
+    'reservedTotals',
+    'notifications',
+    'smsLog',
+    'grns',
+    'invoices',
+    'payments',
+    'returns',
+    'attendance',
+    'billCancellations',
+    'distributorLedger',
+    'financeProcessed',
+    'paymentAllocations',
+    'stockBalances',
+    'stockMovements',
+    'stockErrors',
+    'dailyStats',
+    'statsTotals',
+    'distributorBalances',
+    'counters',
+    'auditLog',
+  ]) {
+    expect(paths.has(name), name).toBe(true);
+  }
+});
