@@ -11,3 +11,5 @@ export {
   storeLocation,
   transitLocation,
 } from './locations';
+export { approveStockAdjust } from './adjustRequests';
+export { cancelStocktake, finishStocktake, startStocktake } from './stocktakeCallables';

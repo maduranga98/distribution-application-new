@@ -1,5 +1,7 @@
 import { collection, doc, serverTimestamp, setDoc, type WriteBatch } from 'firebase/firestore';
-import { db } from '../firebase';
+import { ref as storageRef, uploadBytes } from 'firebase/storage';
+import { db, storage } from '../firebase';
+import { compressImage, imageExtension } from '../lib/image';
 import { storeLocation } from '../lib/stockLocations';
 import type { ManualMovement } from '../lib/stock';
 import { commitInChunks, type Progress } from './commitInChunks';
@@ -36,6 +38,8 @@ function manualMovementData(params: {
     refType,
     refId,
     note: movement.note,
+    // photoPath is optional; the rules refuse an unknown or foreign path.
+    ...(movement.photoPath ? { photoPath: movement.photoPath } : {}),
     createdBy: actor.uid,
     createdByName: actorName(actor),
     createdAt: serverTimestamp(),
@@ -102,4 +106,57 @@ export async function postOpeningStock(params: {
     },
   });
   return { importId, count: lines.length };
+}
+
+/** Longest side of a stock photo after compression, in pixels. */
+const PHOTO_MAX_SIZE = 1280;
+
+/**
+ * Uploads a photo kept with an adjustment and returns its storage path, the
+ * value stored as `photoPath`. `scope` is the distributor id, or 'company' for
+ * staff; the storage rules allow only the caller's own scope.
+ */
+export async function uploadStockPhoto(params: {
+  companyId: string;
+  scope: string;
+  file: File;
+}): Promise<string> {
+  const { companyId, scope, file } = params;
+  const blob = await compressImage(file, PHOTO_MAX_SIZE);
+  const name = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${imageExtension(blob.type)}`;
+  const path = `companies/${companyId}/stockPhotos/${scope}/${name}`;
+  await uploadBytes(storageRef(storage, path), blob, { contentType: blob.type });
+  return path;
+}
+
+/**
+ * Asks an owner or manager to approve an adjustment above the company's limit.
+ * The request is create-only for the distributor; approveStockAdjust decides it
+ * and writes the movement. `value` is the distributor's estimate at cost.
+ */
+export async function createAdjustRequest(params: {
+  companyId: string;
+  actor: AuditActor;
+  movement: ManualMovement;
+  distributorId: string;
+  value: number;
+}): Promise<string> {
+  const { companyId, actor, movement, distributorId, value } = params;
+  const ref = doc(collection(db, 'companies', companyId, 'stockAdjustRequests'));
+  await setDoc(ref, {
+    type: movement.type,
+    productId: movement.productId,
+    qty: movement.qty,
+    fromLocation: movement.fromLocation,
+    toLocation: movement.toLocation,
+    note: movement.note,
+    ...(movement.photoPath ? { photoPath: movement.photoPath } : {}),
+    value,
+    distributorId,
+    status: 'pending',
+    createdBy: actor.uid,
+    createdByName: actorName(actor),
+    createdAt: serverTimestamp(),
+  });
+  return ref.id;
 }

@@ -166,6 +166,21 @@ export const reportsEn = {
   'reports.ageing.over90': 'Over 90 days',
   'reports.ageing.capped':
     'Only the first {count} open documents are counted, so these figures may be too low.',
+  'reports.stockValuation.title': 'Stock valuation',
+  'reports.stockValuation.description':
+    'What stock was worth at the end of a chosen day, per product or category, added up from every movement to that day.',
+  'reports.stockValuation.asOf': 'As at (end of day)',
+  'reports.stockValuation.groupBy': 'Group by',
+  'reports.stockValuation.byProduct': 'Product',
+  'reports.stockValuation.byCategory': 'Category',
+  'reports.stockValuation.noCategory': 'No category',
+  'reports.stockValuation.productsIn': '{count} products',
+  'reports.stockValuation.costNote':
+    'Valued at each product’s current cost. Movements the system refused are left out.',
+  'reports.stockValuation.capped':
+    'Only the newest {count} movements up to that day could be read, so these figures are incomplete.',
+  'reports.col.category': 'Category',
+  'reports.col.valueAtCost': 'Value at cost',
   'reports.stockOnHand.title': 'Stock on hand',
   'reports.stockOnHand.description': 'Units on hand for each product and location, as of now.',
   'reports.stock.capped': 'Only the first {count} stock lines are shown.',

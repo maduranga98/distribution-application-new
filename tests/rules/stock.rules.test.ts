@@ -196,7 +196,7 @@ describe('distributor manual movements', () => {
   });
 
   it('refuses every location that is not its own warehouse or a vehicle', async () => {
-    for (const location of ['dist_d2', 'store_s1', 'ret_d1', 'transit_g1', 'cust_c1', 'a/b']) {
+    for (const location of ['dist_d2', 'store_s1', 'ret_d2', 'transit_g1', 'cust_c1', 'a/b']) {
       await assertFails(
         movement('distributorA1', `to-${location.replace('/', '-')}`).set(
           own({ toLocation: location }),
@@ -215,7 +215,8 @@ describe('distributor manual movements', () => {
     );
   });
 
-  it('allows only a manual adjustment, with a reason, as itself', async () => {
+  it('allows only a manual adjustment, damage or write-off, with a reason, as itself', async () => {
+    // Damage and write-off need a from location only: with a to location they are refused.
     for (const type of ['opening', 'damage', 'writeoff', 'sale', 'return', 'load', 'grn_in']) {
       await assertFails(movement('distributorA1', `t-${type}`).set(own({ type })));
     }
@@ -336,5 +337,192 @@ describe('stores', () => {
 
   it('is never deleted', async () => {
     await assertFails(store('ownerA', 's2').delete());
+  });
+});
+
+describe('distributor adjustments: own locations, damage, write-off and photos', () => {
+  const uid = USERS.distributorA1.uid;
+  const out = (extra: Record<string, unknown> = {}) =>
+    adjustment(uid, {
+      type: 'damage',
+      fromLocation: 'dist_d1',
+      toLocation: null,
+      distributorId: 'd1',
+      ...extra,
+    });
+
+  it('allows adjustment on its own warehouse, returns area and vehicle', async () => {
+    for (const place of ['dist_d1', 'ret_d1', 'v1']) {
+      await assertSucceeds(
+        movement('distributorA1', `up-${place}`).set(
+          adjustment(uid, { toLocation: place, distributorId: 'd1' }),
+        ),
+      );
+      await assertSucceeds(
+        movement('distributorA1', `down-${place}`).set(
+          adjustment(uid, { fromLocation: place, toLocation: null, distributorId: 'd1' }),
+        ),
+      );
+    }
+  });
+
+  it('allows damage and write-off out of its own locations', async () => {
+    for (const type of ['damage', 'writeoff']) {
+      for (const place of ['dist_d1', 'ret_d1', 'v1']) {
+        await assertSucceeds(
+          movement('distributorA1', `${type}-${place}`).set(out({ type, fromLocation: place })),
+        );
+      }
+    }
+  });
+
+  it("denies another distributor's locations and every store", async () => {
+    for (const type of ['adjustment', 'damage', 'writeoff']) {
+      for (const place of ['dist_d2', 'ret_d2', 'store_s1', 'store_s2']) {
+        await assertFails(
+          movement('distributorA1', `${type}-${place}`).set(out({ type, fromLocation: place })),
+        );
+      }
+    }
+    await assertFails(
+      movement('distributorA1', 'adj-in-store').set(
+        adjustment(uid, { toLocation: 'store_s1', distributorId: 'd1' }),
+      ),
+    );
+    // Claiming to be the other distributor does not help either.
+    await assertFails(
+      movement('distributorA1', 'as-d2').set(out({ fromLocation: 'dist_d2', distributorId: 'd2' })),
+    );
+  });
+
+  it('never lets a distributor post damage or write-off into a location, or opening stock', async () => {
+    await assertFails(
+      movement('distributorA1', 'dmg-in').set(out({ fromLocation: null, toLocation: 'dist_d1' })),
+    );
+    await assertFails(
+      movement('distributorA1', 'both').set(out({ fromLocation: 'dist_d1', toLocation: 'v1' })),
+    );
+    await assertFails(
+      movement('distributorA1', 'open').set(
+        adjustment(uid, { type: 'opening', toLocation: 'dist_d1', distributorId: 'd1' }),
+      ),
+    );
+  });
+
+  it('keeps damage and write-off for distributors: staff post adjustment and opening only', async () => {
+    for (const type of ['damage', 'writeoff']) {
+      await assertFails(
+        movement('ownerA', `staff-${type}`).set(
+          adjustment(USERS.ownerA.uid, { type, fromLocation: 'store_s1', toLocation: null }),
+        ),
+      );
+    }
+  });
+
+  it('accepts a photo only inside the distributor’s own folder', async () => {
+    const own = `companies/${COMPANY_A}/stockPhotos/d1/a-1.webp`;
+    await assertSucceeds(movement('distributorA1', 'photo').set(out({ photoPath: own })));
+    await assertSucceeds(movement('distributorA1', 'nophoto').set(out({ photoPath: '' })));
+    for (const path of [
+      `companies/${COMPANY_A}/stockPhotos/d2/a-1.webp`,
+      `companies/${COMPANY_A}/stockPhotos/company/a-1.webp`,
+      `companies/other/stockPhotos/d1/a-1.webp`,
+      `companies/${COMPANY_A}/stockPhotos/d1/../d2/a.webp`,
+      `companies/${COMPANY_A}/stockPhotos/d1/sub/a.webp`,
+      `${'x'.repeat(301)}`,
+    ]) {
+      await assertFails(
+        movement('distributorA1', `bad-${path.length}`).set(out({ photoPath: path })),
+      );
+    }
+    await assertFails(movement('distributorA1', 'num').set(out({ photoPath: 5 })));
+    // Staff photos go under 'company' (no distributor on the movement).
+    await assertSucceeds(
+      movement('ownerA', 'staff-photo').set(
+        adjustment(USERS.ownerA.uid, {
+          photoPath: `companies/${COMPANY_A}/stockPhotos/company/s-1.jpg`,
+        }),
+      ),
+    );
+  });
+});
+
+describe('distributor adjustments above the approval limit', () => {
+  const uid = USERS.distributorA1.uid;
+  const sized = (qty: number, extra: Record<string, unknown> = {}) =>
+    adjustment(uid, { qty, toLocation: 'dist_d1', distributorId: 'd1', ...extra });
+
+  async function seed(limit: number | null, cost: number | null) {
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await db.doc(A).set({
+        name: 'A',
+        settings: limit === null ? {} : { stockAdjustApprovalValue: limit },
+      });
+      if (cost !== null) await db.doc(`${A}/products/p1`).set({ cost, name: 'P' });
+    });
+  }
+
+  it('posts directly up to the limit (equal is allowed) and refuses above it', async () => {
+    await seed(1000, 300);
+    await assertSucceeds(movement('distributorA1', 'u1').set(sized(3))); // 900
+    await assertFails(movement('distributorA1', 'u2').set(sized(4))); // 1200
+    await assertSucceeds(movement('distributorA1', 'u3').set(sized(1, { qty: 1 })));
+  });
+
+  it('allows exactly the limit', async () => {
+    await seed(900, 300);
+    await assertSucceeds(movement('distributorA1', 'eq').set(sized(3)));
+    await assertFails(movement('distributorA1', 'over').set(sized(4)));
+  });
+
+  it('applies to damage and write-off too', async () => {
+    await seed(1000, 300);
+    for (const type of ['damage', 'writeoff']) {
+      const base = { type, fromLocation: 'dist_d1', toLocation: null };
+      await assertSucceeds(movement('distributorA1', `${type}-ok`).set(sized(3, base)));
+      await assertFails(movement('distributorA1', `${type}-big`).set(sized(10, base)));
+    }
+  });
+
+  it('means no limit when the setting is 0 or missing', async () => {
+    await seed(0, 300);
+    await assertSucceeds(movement('distributorA1', 'zero').set(sized(1_000_000)));
+    await seed(null, 300);
+    await assertSucceeds(movement('distributorA1', 'none').set(sized(1_000_000)));
+  });
+
+  it('refuses a movement for a product that does not exist while a limit is set', async () => {
+    await seed(1000, null);
+    await assertFails(movement('distributorA1', 'ghost').set(sized(1)));
+  });
+
+  it('does not limit owner, manager or store, who approve the rest', async () => {
+    await seed(1000, 300);
+    await assertSucceeds(
+      movement('ownerA', 'big').set(adjustment(USERS.ownerA.uid, { qty: 100_000 })),
+    );
+  });
+});
+
+describe('refused movements are visible to the distributor they name', () => {
+  it('reads its own stockErrors only, and only through a filtered query', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await db.doc(`${A}/stockErrors/mine`).set({ distributorId: 'd1', reason: 'negative_stock' });
+      await db
+        .doc(`${A}/stockErrors/theirs`)
+        .set({ distributorId: 'd2', reason: 'negative_stock' });
+    });
+    const d1 = as(env, 'distributorA1').firestore();
+    await assertSucceeds(d1.doc(`${A}/stockErrors/mine`).get());
+    await assertFails(d1.doc(`${A}/stockErrors/theirs`).get());
+    await assertFails(d1.doc(`${A}/stockErrors/e1`).get());
+    await assertSucceeds(
+      d1.collection(`${A}/stockErrors`).where('distributorId', '==', 'd1').get(),
+    );
+    await assertFails(d1.collection(`${A}/stockErrors`).get());
+    await assertFails(as(env, 'repA1').firestore().doc(`${A}/stockErrors/mine`).get());
+    await assertFails(d1.doc(`${A}/stockErrors/mine`).update({ status: 'done' }));
   });
 });

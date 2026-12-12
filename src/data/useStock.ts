@@ -9,7 +9,7 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import { dateBounds } from '../lib/stock';
+import { LOSS_TYPES, dateBounds } from '../lib/stock';
 import {
   parseStockBalance,
   parseStockMovement,
@@ -51,19 +51,22 @@ export type MovementQuery = {
   /** Inclusive YYYY-MM-DD (Asia/Colombo); empty for open. */
   from: string;
   to: string;
+  /** Only 'damage' and 'write-off' movements: the damaged and expired register. */
+  registerOnly?: boolean;
 };
 
-/** The newest movements first, narrowed by distributor, product and date on the server. */
+/** The newest movements first, narrowed by distributor, product, type and date on the server. */
 export function useStockMovements(
   companyId: string | null,
   params: MovementQuery,
 ): LiveList<StockMovement> {
-  const { distributorId, productId, from, to } = params;
+  const { distributorId, productId, from, to, registerOnly = false } = params;
   const createQuery = useCallback(() => {
     const { start, end } = dateBounds(from, to);
     const constraints: QueryConstraint[] = [];
     if (distributorId) constraints.push(where('distributorId', '==', distributorId));
     if (productId) constraints.push(where('productId', '==', productId));
+    if (registerOnly) constraints.push(where('type', 'in', [...LOSS_TYPES]));
     if (start) constraints.push(where('createdAt', '>=', Timestamp.fromDate(start)));
     if (end) constraints.push(where('createdAt', '<=', Timestamp.fromDate(end)));
     return query(
@@ -72,10 +75,10 @@ export function useStockMovements(
       orderBy('createdAt', 'desc'),
       limit(MOVEMENTS_LIMIT),
     );
-  }, [companyId, distributorId, productId, from, to]);
+  }, [companyId, distributorId, productId, from, to, registerOnly]);
   return useLiveQuery(
     companyId
-      ? `${companyId}/stockMovements/${distributorId ?? 'all'}/${productId}/${from}/${to}`
+      ? `${companyId}/stockMovements/${distributorId ?? 'all'}/${productId}/${from}/${to}/${registerOnly ? 'loss' : 'any'}`
       : null,
     createQuery,
     parseStockMovement,
@@ -103,15 +106,23 @@ function parseStockError(id: string, raw: unknown): StockError {
 
 /**
  * Movements the stock function refused (negative stock, invalid data); the id
- * of each is the id of the movement. Readable by owner, manager and store:
- * pass null for any other role.
+ * of each is the id of the movement. Owner, manager and store read all of them;
+ * a distributor passes its own id and reads those that name it. Pass a null
+ * company for any other role.
  */
-export function useStockErrors(companyId: string | null): LiveList<StockError> {
-  const createQuery = useCallback(
-    () => collection(db, 'companies', companyId ?? '', 'stockErrors'),
-    [companyId],
+export function useStockErrors(
+  companyId: string | null,
+  distributorId: string | null = null,
+): LiveList<StockError> {
+  const createQuery = useCallback(() => {
+    const ref = collection(db, 'companies', companyId ?? '', 'stockErrors');
+    return distributorId ? query(ref, where('distributorId', '==', distributorId)) : ref;
+  }, [companyId, distributorId]);
+  return useLiveQuery(
+    companyId ? `${companyId}/stockErrors/${distributorId ?? 'all'}` : null,
+    createQuery,
+    parseStockError,
   );
-  return useLiveQuery(companyId ? `${companyId}/stockErrors` : null, createQuery, parseStockError);
 }
 
 /** Movements of type 'opening', to stop the same opening stock being posted twice. */

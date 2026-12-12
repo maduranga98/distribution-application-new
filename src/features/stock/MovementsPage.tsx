@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useReadySession } from '../../app/session-context';
+import { formatLkr } from '../../lib/money';
 import { useProducts } from '../../data/useProducts';
 import {
   MOVEMENTS_LIMIT,
@@ -16,11 +17,12 @@ import {
   MOVEMENT_TYPES,
   NO_MOVEMENT_FILTERS,
   filterMovements,
+  lossByMonth,
   type MovementFilters,
 } from '../../lib/stock';
 import { locationLabel, locationOptions } from '../../lib/stockLocations';
 import { formatQuantity } from '../../lib/units';
-import { Badge, DataTable, DateRange, PageHeader, Select, Switch } from '../../ui';
+import { Badge, Card, DataTable, DateRange, PageHeader, Select, Switch } from '../../ui';
 import { ProductSelect } from './ProductSelect';
 import { ReferenceLink } from './ReferenceLink';
 
@@ -31,13 +33,16 @@ function typeLabel(type: string): string {
 export function MovementsPage() {
   const session = useReadySession();
   const scope = session.role === 'distributor' ? session.distributorId : null;
-  // Only owner, manager and store may read the review list of refused movements.
-  const canSeeErrors = session.role !== 'distributor';
+  // Refused movements: staff and store see all, a distributor those that name it.
+  const canSeeErrors = session.role !== 'rep';
+  // Cost is the company's: only staff see loss values.
+  const showValue = session.role === 'owner' || session.role === 'manager';
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState<MovementFilters>({
     ...NO_MOVEMENT_FILTERS,
     productId: params.get('product') ?? '',
     location: params.get('location') ?? '',
+    registerOnly: params.get('register') === '1',
   });
 
   const movements = useStockMovements(session.companyId, {
@@ -45,9 +50,10 @@ export function MovementsPage() {
     productId: filters.productId,
     from: filters.from,
     to: filters.to,
+    registerOnly: filters.registerOnly,
   });
   const products = useProducts(session.companyId);
-  const errors = useStockErrors(canSeeErrors ? session.companyId : null);
+  const errors = useStockErrors(canSeeErrors ? session.companyId : null, scope);
   const info = useStockLocationInfo(session.companyId, scope);
 
   const productList = useMemo(() => (products.status === 'ready' ? products.rows : []), [products]);
@@ -69,6 +75,13 @@ export function MovementsPage() {
     [movements, filters, rejected],
   );
   const options = useMemo(() => locationOptions(info.names), [info.names]);
+  const lossMonths = useMemo(
+    () =>
+      filters.registerOnly
+        ? lossByMonth(rows, (productId) => productById.get(productId)?.cost ?? 0, rejected)
+        : [],
+    [filters.registerOnly, rows, productById, rejected],
+  );
 
   const update = (patch: Partial<MovementFilters>) => {
     const next = { ...filters, ...patch };
@@ -76,6 +89,7 @@ export function MovementsPage() {
     const query = new URLSearchParams();
     if (next.productId) query.set('product', next.productId);
     if (next.location) query.set('location', next.location);
+    if (next.registerOnly) query.set('register', '1');
     setParams(query, { replace: true });
   };
 
@@ -246,6 +260,13 @@ export function MovementsPage() {
           </span>
           <DateRange value={{ from: filters.from, to: filters.to }} onChange={update} />
         </div>
+        <div className="md:col-span-2 xl:col-span-4">
+          <Switch
+            checked={filters.registerOnly}
+            onChange={(registerOnly) => update({ registerOnly })}
+            label={t('stock.filter.register')}
+          />
+        </div>
         {canSeeErrors && (
           <div className="md:col-span-2 xl:col-span-4">
             <Switch
@@ -256,6 +277,44 @@ export function MovementsPage() {
           </div>
         )}
       </div>
+
+      {filters.registerOnly && (
+        <Card title={t('stock.register.title')} className="mb-4">
+          {lossMonths.length === 0 ? (
+            <p className="text-sm text-neutral-600">{t('stock.register.empty')}</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-neutral-500">
+                  <th className="py-1 font-medium">{t('stock.register.month')}</th>
+                  <th className="py-1 text-right font-medium">{t('stock.register.entries')}</th>
+                  <th className="py-1 text-right font-medium">{t('stock.register.units')}</th>
+                  {showValue && (
+                    <th className="py-1 text-right font-medium">{t('stock.register.loss')}</th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {lossMonths.map((month) => (
+                  <tr key={month.month} className="border-t border-neutral-100">
+                    <td className="py-1.5">{month.month}</td>
+                    <td className="py-1.5 text-right tabular-nums">{month.count}</td>
+                    <td className="py-1.5 text-right tabular-nums">{month.qty}</td>
+                    {showValue && (
+                      <td className="py-1.5 text-right font-medium tabular-nums">
+                        {formatLkr(month.value)}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {showValue && (
+            <p className="mt-2 text-xs text-neutral-500">{t('stock.register.costNote')}</p>
+          )}
+        </Card>
+      )}
 
       <DataTable
         columns={columns}

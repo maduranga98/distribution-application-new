@@ -97,6 +97,15 @@ export const REPORTS: readonly ReportDefinition[] = [
     Component: lazy(() => import('./reports/StockOnHandReport')),
   },
   {
+    id: 'stock-valuation',
+    group: 'stock',
+    titleKey: 'reports.stockValuation.title',
+    descriptionKey: 'reports.stockValuation.description',
+    roles: STAFF_AND_DISTRIBUTOR,
+    modes: ALL_MODES,
+    Component: lazy(() => import('./reports/StockValuationReport')),
+  },
+  {
     id: 'stock-movements',
     group: 'stock',
     titleKey: 'reports.stockMovements.title',

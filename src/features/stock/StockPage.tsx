@@ -8,7 +8,13 @@ import { useProducts } from '../../data/useProducts';
 import { useStockBalances, useStockLocationInfo } from '../../data/useStock';
 import { t } from '../../lib/i18n';
 import { centsToDecimal, formatLkr } from '../../lib/money';
-import { buildStockRows, filterStockRows, totalsByLocation, type StockRow } from '../../lib/stock';
+import {
+  buildStockRows,
+  filterStockRows,
+  negativeLocations,
+  totalsByLocation,
+  type StockRow,
+} from '../../lib/stock';
 import {
   locationKindLabel,
   locationLabel,
@@ -16,11 +22,27 @@ import {
   parseLocation,
 } from '../../lib/stockLocations';
 import { formatQuantityWithTotal } from '../../lib/units';
-import { Badge, Button, Card, DataTable, PageHeader, Select, StatCard, Switch } from '../../ui';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  PageHeader,
+  Select,
+  StatCard,
+  Switch,
+  Tabs,
+} from '../../ui';
 import { AdjustmentFormModal } from './AdjustmentFormModal';
+import { AdjustRequestsTab } from './AdjustRequestsTab';
+import { NegativeStockBanner } from './NegativeStockBanner';
+import { StocktakeTab } from './StocktakeTab';
 import { RecalcDialog } from './RecalcDialog';
 
 type Dialog = 'adjust' | 'recalc' | null;
+
+const TABS = ['balances', 'stocktake', 'requests'] as const;
+type TabValue = (typeof TABS)[number];
 
 const linkClass =
   'inline-flex h-10 items-center rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-900 hover:bg-neutral-50';
@@ -39,6 +61,17 @@ export function StockPage() {
   const [lowOnly, setLowOnly] = useState(false);
   const [hideEmpty, setHideEmpty] = useState(true);
   const [dialog, setDialog] = useState<Dialog>(null);
+
+  // Counts and approval requests are readable by owner, manager and distributor only.
+  const canCount = ['owner', 'manager', 'distributor'].includes(session.role);
+  const requested = TABS.find((value) => value === params.get('tab'));
+  const tab: TabValue = canCount && requested ? requested : 'balances';
+  const setTab = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value === 'balances') next.delete('tab');
+    else next.set('tab', value);
+    setParams(next, { replace: true });
+  };
 
   const location = params.get('location') ?? '';
   const setLocation = (value: string) => {
@@ -74,6 +107,7 @@ export function StockPage() {
     [allRows, location, lowOnly, hideEmpty],
   );
   const totals = useMemo(() => totalsByLocation(allRows), [allRows]);
+  const negatives = useMemo(() => negativeLocations(allRows), [allRows]);
   const visibleValue = rows.reduce((sum, row) => sum + row.value, 0);
   const lowCount = allRows.filter((row) => row.low).length;
 
@@ -172,33 +206,8 @@ export function StockPage() {
 
   const empty = !loading && !failure && allRows.length === 0;
 
-  return (
+  const balancesContent = (
     <>
-      <PageHeader
-        title={t('stock.title')}
-        description={t('stock.description')}
-        actions={
-          <>
-            <Link to="/stock/movements" className={linkClass}>
-              {t('stock.history.link')}
-            </Link>
-            {isOwner && (
-              <Button variant="secondary" onClick={() => setDialog('recalc')}>
-                {t('stock.recalc.open')}
-              </Button>
-            )}
-            {canAdjust && (
-              <>
-                <Link to="/stock/opening-import" className={linkClass}>
-                  {t('stock.opening.link')}
-                </Link>
-                <Button onClick={() => setDialog('adjust')}>{t('stock.adjust.open')}</Button>
-              </>
-            )}
-          </>
-        }
-      />
-
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
           label={t('stock.total.value')}
@@ -284,6 +293,62 @@ export function StockPage() {
         <p className="mt-3 text-right text-sm text-neutral-600">
           {t('stock.shownValue', { value: formatLkr(visibleValue) })}
         </p>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <PageHeader
+        title={t('stock.title')}
+        description={t('stock.description')}
+        actions={
+          <>
+            <Link to="/stock/movements" className={linkClass}>
+              {t('stock.history.link')}
+            </Link>
+            {isOwner && (
+              <Button variant="secondary" onClick={() => setDialog('recalc')}>
+                {t('stock.recalc.open')}
+              </Button>
+            )}
+            {canAdjust && (
+              <>
+                {session.role !== 'distributor' && (
+                  <Link to="/stock/opening-import" className={linkClass}>
+                    {t('stock.opening.link')}
+                  </Link>
+                )}
+                <Button onClick={() => setDialog('adjust')}>{t('stock.adjust.open')}</Button>
+              </>
+            )}
+          </>
+        }
+      />
+
+      <NegativeStockBanner locations={negatives} names={info.names} />
+
+      {canCount ? (
+        <Tabs
+          aria-label={t('stock.title')}
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'balances', label: t('stock.tab.balances'), content: balancesContent },
+            {
+              value: 'stocktake',
+              label: t('stock.tab.stocktake'),
+              content: <StocktakeTab info={info} />,
+            },
+            {
+              value: 'requests',
+              label: t('stock.tab.requests'),
+              content: <AdjustRequestsTab info={info} />,
+            },
+          ]}
+        />
+      ) : (
+        balancesContent
       )}
 
       {canAdjust && (
