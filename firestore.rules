@@ -130,7 +130,7 @@ service cloud.firestore {
         'allowNegativeStock', 'lowStockThreshold',
         'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
         'allowFreeReturns', 'attendanceRequired', 'companySeesShopData',
-        'smsEnabled', 'smsTemplate', 'smsGrnSent', 'orderEmailEnabled'
+        'smsEnabled', 'smsTemplate', 'smsGrnSent', 'orderEmailEnabled', 'smsCostPerPart'
       ];
     }
 
@@ -532,6 +532,14 @@ service cloud.firestore {
           || (isRole('distributor') && resource.data.audience == 'distributor'
             && sameDistributor(resource.data))
         );
+        allow write: if false;
+      }
+
+      // The SMS log: one document per message, which is also the send queue.
+      // Written by functions only (onDispatch, the SMS worker, resendSms,
+      // sendTestSms and the delivery-receipt endpoint). The company staff read it.
+      match /smsLog/{id} {
+        allow read: if isStaff(companyId);
         allow write: if false;
       }
 

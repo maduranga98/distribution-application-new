@@ -31,6 +31,12 @@ export const OverviewIcon = make(
     <rect x="3" y="16" width="7" height="5" rx="1" />
   </>,
 );
+export const MessageIcon = make(
+  <>
+    <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
+    <path d="M8 10h8M8 13h5" />
+  </>,
+);
 export const OrdersIcon = make(
   <>
     <rect x="5" y="3" width="14" height="18" rx="2" />

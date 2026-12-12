@@ -5,6 +5,8 @@ import { isRecord, readDate, readInt, readText } from './readers';
 /** One bell entry about an order event. The functions store facts; the text is made here. */
 export type OrderNotification = {
   id: string;
+  /** 'order' for an order event; 'sms' for a message that failed for good. */
+  kind: 'order' | 'sms';
   audience: 'company' | 'store' | 'distributor';
   orderId: string;
   orderNo: string;
@@ -20,6 +22,7 @@ export function parseNotification(id: string, raw: unknown): OrderNotification {
   const status = data.status;
   return {
     id,
+    kind: data.kind === 'sms' ? 'sms' : 'order',
     audience: audience === 'store' || audience === 'distributor' ? audience : 'company',
     orderId: readText(data, 'orderId'),
     orderNo: readText(data, 'orderNo'),
@@ -31,7 +34,10 @@ export function parseNotification(id: string, raw: unknown): OrderNotification {
 }
 
 /** The message key of an event, as seen by the audience it was written for. */
-export function notificationKey(note: Pick<OrderNotification, 'status' | 'audience'>): MessageKey {
+export function notificationKey(
+  note: Pick<OrderNotification, 'status' | 'audience'> & Partial<Pick<OrderNotification, 'kind'>>,
+): MessageKey {
+  if (note.kind === 'sms') return 'notifications.sms.failed';
   if (note.status === 'cancelled') {
     return note.audience === 'company'
       ? 'notifications.order.cancelledByDistributor'

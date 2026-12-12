@@ -60,7 +60,7 @@ export function NotificationBell() {
             {rows.map((note) => (
               <li key={note.id}>
                 <Link
-                  to={`/orders/${note.orderId}`}
+                  to={note.kind === 'sms' ? '/sms?status=failed' : `/orders/${note.orderId}`}
                   onClick={close}
                   className="block px-4 py-3 text-sm hover:bg-neutral-50"
                 >

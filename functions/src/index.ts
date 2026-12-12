@@ -9,6 +9,14 @@ export { cancelBill, createManualBill, resendBillNotice } from './billing';
 export { approveGrn, cancelGrn, rejectGrn, sendGrn } from './grn';
 export { setCompanyMode } from './companyMode';
 export { advanceOrder, onOrderGrnApproved, placeOrder } from './orders';
+export {
+  onDispatch,
+  onSmsQueued,
+  resendSms,
+  retryQueuedSms,
+  sendTestSms,
+  smsDeliveryReceipt,
+} from './sms';
 export { revokeRepDevice, reserveInvoiceBlock, voidInvoiceBlock } from './numbering';
 export { assignVehicle, listUserSignIns, resetUserPassword, updateUser } from './team';
 export { onInvoiceCreated, onStockMovementCreated, recalcBalances } from './stock';

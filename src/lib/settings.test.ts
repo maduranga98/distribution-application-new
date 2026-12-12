@@ -40,6 +40,7 @@ describe('parseCompanyDoc', () => {
     expect(doc.settings.orderPrefix).toBe('ORD');
     expect(doc.settings.smsEnabled).toBe(false);
     expect(doc.settings.smsGrnSent).toBe(false);
+    expect(doc.settings.smsCostPerPart).toBe(58);
   });
 
   it('survives garbage input', () => {
@@ -122,9 +123,22 @@ describe('messagingSchema', () => {
       smsEnabled: false,
       smsGrnSent: false,
       orderEmailEnabled: false,
+      smsCostPerPart: 58,
       smsTemplate: 'Hi {name}',
     });
     expect(result.success).toBe(false);
+  });
+
+  it('keeps the cost per part a whole number of cents', () => {
+    const base = {
+      smsEnabled: false,
+      smsGrnSent: false,
+      orderEmailEnabled: false,
+      smsTemplate: '',
+    };
+    expect(messagingSchema.safeParse({ ...base, smsCostPerPart: 58 }).success).toBe(true);
+    expect(messagingSchema.safeParse({ ...base, smsCostPerPart: 0.58 }).success).toBe(false);
+    expect(messagingSchema.safeParse({ ...base, smsCostPerPart: -1 }).success).toBe(false);
   });
 
   it('needs a template only when SMS is on', () => {
@@ -133,6 +147,7 @@ describe('messagingSchema', () => {
         smsEnabled: false,
         smsGrnSent: false,
         orderEmailEnabled: false,
+        smsCostPerPart: 58,
         smsTemplate: '',
       }).success,
     ).toBe(true);
@@ -141,6 +156,7 @@ describe('messagingSchema', () => {
         smsEnabled: true,
         smsGrnSent: false,
         orderEmailEnabled: false,
+        smsCostPerPart: 58,
         smsTemplate: '  ',
       }).success,
     ).toBe(false);

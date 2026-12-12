@@ -2,7 +2,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useReadySession } from '../../app/session-context';
 import { useOrder } from '../../data/useOrders';
 import { useStoreList } from '../../data/useStores';
-import { formatDateTime } from '../../lib/dates';
+import { formatDate, formatDateTime } from '../../lib/dates';
+import { toLocalMobile } from '../../lib/distributors';
 import { t } from '../../lib/i18n';
 import { formatQuantity } from '../../lib/units';
 import { Card, EmptyState, PageHeader, Spinner } from '../../ui';
@@ -131,6 +132,17 @@ export function OrderDetailPage() {
               )}
               {value.driverName !== '' && (
                 <Row label={t('orders.details.driver')}>{value.driverName}</Row>
+              )}
+              {value.driverPhone !== '' && (
+                <Row label={t('orders.details.driverPhone')}>
+                  {toLocalMobile(value.driverPhone)}
+                </Row>
+              )}
+              {value.expectedDate !== '' && (
+                <Row label={t('orders.details.expected')}>{formatDate(value.expectedDate)}</Row>
+              )}
+              {value.dispatchNote !== '' && (
+                <Row label={t('orders.details.dispatchNote')}>{value.dispatchNote}</Row>
               )}
               {value.billId && (
                 <Row label={t('orders.details.bill')}>

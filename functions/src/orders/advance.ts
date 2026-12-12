@@ -13,6 +13,7 @@ import type { Caller } from '../auth/policy';
 import type { BillInputLine } from '../billing/calc';
 import { issueBill } from '../billing/issue';
 import { runSendGrn, type SendDeps } from '../grn/handlers';
+import { normalizeLkMobile } from '../sms/phone';
 import { MAX_QUANTITY } from '../stock/limits';
 import {
   MAX_ORDER_LINES,
@@ -98,6 +99,23 @@ const advanceSchema = z.discriminatedUnion('action', [
     orderId: ID,
     vehicleNo: z.string().trim().min(1).max(40),
     driverName: z.string().trim().min(1).max(80),
+    /** A Sri Lankan mobile number, stored as +947XXXXXXXX; blank when not given. */
+    driverPhone: z
+      .string()
+      .trim()
+      .max(30)
+      .refine((value) => value === '' || normalizeLkMobile(value) !== null, {
+        message: 'The driver phone is not a valid Sri Lankan mobile number.',
+      })
+      .transform((value) => (value === '' ? '' : (normalizeLkMobile(value) ?? '')))
+      .default(''),
+    /** The day the goods are expected, as YYYY-MM-DD; blank when not given. */
+    expectedDate: z
+      .string()
+      .trim()
+      .regex(/^(\d{4}-\d{2}-\d{2})?$/)
+      .default(''),
+    note: z.string().trim().max(300).default(''),
   }),
   z.object({ action: z.literal('reject'), orderId: ID, reason: requiredReason }),
   z.object({ action: z.literal('cancel'), orderId: ID, reason: requiredReason }),
@@ -767,7 +785,13 @@ async function runDispatch(
     }
     tx.update(ctx.orderRef, {
       grnId: grnRef.id,
-      dispatch: { vehicleNo: input.vehicleNo, driverName: input.driverName },
+      dispatch: {
+        vehicleNo: input.vehicleNo,
+        driverName: input.driverName,
+        driverPhone: input.driverPhone,
+        expectedDate: input.expectedDate,
+        note: input.note,
+      },
       updatedAt: FieldValue.serverTimestamp(),
     });
     return { done: null, grnId: grnRef.id, order };

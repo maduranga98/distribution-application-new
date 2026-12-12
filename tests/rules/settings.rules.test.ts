@@ -69,6 +69,11 @@ describe('company settings', () => {
     await assertFails(owner.update({ 'settings.smsSenderId': 'EVIL' }));
   });
 
+  it('lets the owner set the SMS cost per part', async () => {
+    const owner = as(env, 'ownerA').firestore().doc(A);
+    await assertSucceeds(owner.update({ 'settings.smsCostPerPart': 70 }));
+  });
+
   it('rejects unknown settings keys and an empty name', async () => {
     const owner = as(env, 'ownerA').firestore().doc(A);
     await assertFails(owner.update({ 'settings.plan': 'free' }));

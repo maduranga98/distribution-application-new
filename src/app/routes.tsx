@@ -28,6 +28,7 @@ import { ProductDetailPage } from '../features/products/ProductDetailPage';
 import { ProductImportPage } from '../features/products/ProductImportPage';
 import { ProductsPage } from '../features/products/ProductsPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
+import { SmsLogPage } from '../features/sms/SmsLogPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { MovementsPage } from '../features/stock/MovementsPage';
 import { OpeningImportPage } from '../features/stock/OpeningImportPage';
@@ -100,6 +101,7 @@ export const router = createBrowserRouter([
               { path: 'payments', element: <PaymentsPage /> },
               { path: 'balances', element: <BalancesPage /> },
               { path: 'reports', element: <ReportsPage /> },
+              { path: 'sms', element: <SmsLogPage /> },
               { path: 'settings', element: <SettingsPage /> },
               { path: '*', element: <NotFoundPage /> },
             ],
