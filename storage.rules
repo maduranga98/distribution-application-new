@@ -6,6 +6,7 @@ rules_version = '2';
 //   products/{file}                     product images, owner and manager write
 //   stockPhotos/{scope}/{file}          evidence for a stock adjustment (damage, write-off);
 //                                       scope is 'company' or a distributorId, same access as attachments
+//   expenseReceipts/{scope}/{file}      receipt for an expense; same access as stockPhotos
 //   attachments/{scope}/{path=**}       scope is 'company' or a distributorId;
 //                                       staff and store reach every scope,
 //                                       distributors and reps their own distributor
@@ -80,6 +81,16 @@ service firebase.storage {
 
     // Photos kept with a stock adjustment: write-once pictures, same scopes as attachments.
     match /companies/{companyId}/stockPhotos/{scope}/{fileName} {
+      allow read: if canUseScope(companyId, scope);
+      allow create: if resource == null
+        && canUseScope(companyId, scope)
+        && isImage()
+        && request.resource.size < 5 * 1024 * 1024;
+      allow update, delete: if false;
+    }
+
+    // Receipts kept with an expense: write-once pictures, same scopes as the stock photos.
+    match /companies/{companyId}/expenseReceipts/{scope}/{fileName} {
       allow read: if canUseScope(companyId, scope);
       allow create: if resource == null
         && canUseScope(companyId, scope)

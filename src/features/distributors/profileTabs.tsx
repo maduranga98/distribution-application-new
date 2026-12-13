@@ -6,6 +6,7 @@ import type { ProfileAudience, ProfileTabRule } from '../../lib/profileTabs';
 import { ChequesPage } from '../finance/ChequesPage';
 import { BillsTab, CustomersTab, OrdersTab, PaymentsTab } from './ActivityTabs';
 import { CreditTab } from './CreditTab';
+import { CashbookTab } from '../cashbook/CashbookTab';
 import { MarketReturnsTab } from '../marketReturns/MarketReturnsTab';
 import { LoadingsTab } from './LoadingsTab';
 import { OverviewTab } from './OverviewTab';
@@ -118,6 +119,14 @@ export const PROFILE_TABS: readonly ProfileTab[] = [
     modes: ALL_MODES,
     action: 'marketReturn.read',
     Component: MarketReturnsTab,
+  }),
+  define({
+    value: 'cashbook',
+    labelKey: 'distributors.tab.cashbook',
+    audiences: BOTH,
+    modes: ALL_MODES,
+    action: 'cashbook.read',
+    Component: CashbookTab,
   }),
   define({
     value: 'users',

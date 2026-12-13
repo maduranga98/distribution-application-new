@@ -287,6 +287,14 @@ const MATRIX: Entry[] = [
     readers: OF_D1,
     clientWritable: false,
   })),
+  // A day's cash count: its id is {distributorId}_{date}, and a distributor's read is
+  // checked on that id (the page listens before the day is closed).
+  {
+    path: '/dayCashCloses/d1_2026-12-13',
+    data: { distributorId: 'd1', counted: 0 },
+    readers: OF_D1,
+    clientWritable: false,
+  },
   // Follow-ups on a shop's balance: the distributor and company staff write them
   // within the distributor (tests/rules/credit.rules.test.ts); a rep reads only its own.
   {
@@ -726,6 +734,7 @@ it('the matrix covers a sample of every collection in the rules file', () => {
     'chequeDeposits',
     'cashbook',
     'expenses',
+    'dayCashCloses',
     'marketReturns',
     'marketClaims',
     'targets',

@@ -61,14 +61,12 @@ async function seed(): Promise<void> {
     await db
       .doc(`${A}/payments/pay1`)
       .set({ distributorId: 'd1', repId: 'rep1', createdBy: 'rep1' });
-    await db
-      .doc(`${A}/invoices/DB-000001`)
-      .set({
-        type: 'distributor_sale',
-        distributorId: 'd1',
-        status: 'issued',
-        totals: { total: 1 },
-      });
+    await db.doc(`${A}/invoices/DB-000001`).set({
+      type: 'distributor_sale',
+      distributorId: 'd1',
+      status: 'issued',
+      totals: { total: 1 },
+    });
     await db.doc(`${A}/distributorLedger/DB-000001`).set({ distributorId: 'd1', amount: 1 });
     await db.doc(`${A}/billCancellations/DB-000001`).set({ distributorId: 'd1', reason: 'x' });
     await db.doc(`${A}/paymentAllocations/pa1`).set({ distributorId: 'd1', billId: 'DB-000001' });
@@ -405,6 +403,17 @@ const PROBES: Partial<Record<Action, Probe>> = {
     }),
   'closing.read': (db) => db.doc(`${A}/repShortages/x1`).get(),
   'cashbook.read': (db) => db.doc(`${A}/cashbook/x1`).get(),
+  // A distributor's own expense; every other role is refused by the same document.
+  'cashbook.write': (db, uid) =>
+    db.doc(`${A}/expenses/probe`).set({
+      distributorId: 'd1',
+      date: '2026-12-12',
+      category: 'fuel',
+      amount: 20_000,
+      note: 'Fuel',
+      createdBy: uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }),
   'marketReturn.read': (db) => db.doc(`${A}/marketReturns/x1`).get(),
   'report.read': (db) => db.doc(`${A}/dailyStats/ds1`).get(),
   'user.read': (db) => db.doc(`${A}/users/user-rep`).get(),
@@ -451,7 +460,6 @@ const NOT_IN_RULES: readonly Action[] = [
   'marketReturn.inspect',
   'claim.submit',
   'claim.decide',
-  'cashbook.write',
   'target.write',
 ];
 

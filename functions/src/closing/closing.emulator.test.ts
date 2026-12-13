@@ -359,6 +359,14 @@ describe('approveClosing', () => {
     });
     const shortage = await db.doc(`companies/${w.companyId}/repShortages/sh_${CLOSING}_cash`).get();
     expect(shortage.data()).toMatchObject({ kind: 'cash', valueAtCost: 10_000, status: 'open' });
+    // The cash the distributor counted in (not what was expected) enters its cash book once.
+    const entry = await db.doc(`companies/${w.companyId}/cashbook/handover_in_${CLOSING}`).get();
+    expect(entry.data()).toMatchObject({
+      kind: 'handover_in',
+      amount: 90_000,
+      distributorId: 'd1',
+      refType: 'closing',
+    });
   });
 
   it('writes nothing the second time it is approved', async () => {
@@ -659,15 +667,14 @@ describe('resolveShortage', () => {
       { shortageId, resolution: 'recovered', note: 'Paid in cash' },
       db,
     );
-    expect(out.cashbookId).toBe(`shortage_${shortageId}`);
+    expect(out.cashbookId).toBe(`shortage_recovery_${shortageId}`);
     const entry = await db.doc(`companies/${w.companyId}/cashbook/${out.cashbookId}`).get();
     expect(entry.data()).toMatchObject({
       distributorId: 'd1',
-      direction: 'in',
+      kind: 'shortage_recovery',
       amount: 24_000,
       refType: 'repShortage',
       refId: shortageId,
-      repId: 'rep1',
     });
     expect(await qty(w, 'v1', 'p1')).toBe(0);
   });

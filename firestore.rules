@@ -309,6 +309,29 @@ service cloud.firestore {
           'balanceAtPromise', 'status', 'note', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'brokenAt']);
     }
 
+    // An expense a distributor records. Positive amounts are spending; a negative amount
+    // is a reversing entry and must name the expense it reverses and give a reason.
+    function validExpense(data) {
+      return data.get('distributorId', '') is string
+        && data.get('distributorId', '') != ''
+        && data.get('date', '') is string
+        && data.get('date', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.get('category', '') in ['fuel', 'vehicle_repair', 'rep_allowance', 'salary_advance', 'rent_utilities', 'loading_labour', 'other']
+        && data.get('amount', 0) is int
+        && data.amount != 0
+        && data.amount >= -100000000000
+        && data.amount <= 100000000000
+        && data.get('note', '') is string
+        && data.get('note', '').size() <= 300
+        && (data.amount > 0
+          || (data.get('reversesId', '') is string && data.get('reversesId', '') != '' && data.get('note', '') != ''))
+        && (!('vehicleId' in data) || data.vehicleId is string)
+        && (!('repId' in data) || data.repId is string)
+        && (!('receiptPath' in data) || (data.receiptPath is string && data.receiptPath.size() <= 300))
+        && data.keys().hasOnly(['distributorId', 'date', 'category', 'vehicleId', 'repId', 'amount', 'note',
+          'receiptPath', 'reversesId', 'createdBy', 'createdAt']);
+    }
+
     // A stock location a client may name: store_{id}, dist_{id}, ret_{id} (a
     // distributor's market returns area) or a vehicle id. Customers (cust_) are
     // never a place where stock is kept. Mirrors parseLocation in
@@ -1224,10 +1247,30 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Expenses a distributor records. Functions write it.
-      // Action: cashbook.read
+      // Expenses a distributor records. Create only: a mistake is put right with a reversing
+      // entry (negative amount, naming the expense and giving a reason), never an edit or a
+      // delete. onExpenseCreatedCashbook takes the cash out of the cash book.
+      // Actions: cashbook.read, cashbook.write
       match /expenses/{id} {
         allow read: if canReadScoped(companyId, resource.data);
+        allow create: if sameCompany(companyId)
+          && isRole('distributor')
+          && sameDistributor(request.resource.data)
+          && validExpense(request.resource.data)
+          && isCreator()
+          && request.resource.data.get('createdAt', request.time) == request.time;
+        allow update, delete: if false;
+      }
+
+      // The cash a distributor counted at the end of a day against the book. Functions write it.
+      // Action: cashbook.read
+      // The id is {distributorId}_{date}, so a distributor's read is checked on the id:
+      // the page listens to a day that may not be closed yet, and a missing document
+      // has no data to check.
+      match /dayCashCloses/{id} {
+        allow read: if isStaff(companyId)
+          || (sameCompany(companyId) && isRole('distributor')
+              && id.split('_')[0] == request.auth.token.distributorId);
         allow write: if false;
       }
 

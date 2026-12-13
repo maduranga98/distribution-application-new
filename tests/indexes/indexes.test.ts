@@ -346,7 +346,12 @@ const CLIENT: Q[] = [
   { c: 'loadings', at: 'loading list (distributor)', eq: [D], order: [['date', 'desc']] },
   { c: 'attendance', at: 'loading board: attendance today', eq: ['date'] },
   { c: 'attendance', at: 'loading board: attendance today (distributor)', eq: [D, 'date'] },
-  { c: 'dayClosings', at: 'loading board: closings today', range: 'createdAt', order: [['createdAt', 'desc']] },
+  {
+    c: 'dayClosings',
+    at: 'loading board: closings today',
+    range: 'createdAt',
+    order: [['createdAt', 'desc']],
+  },
   {
     c: 'dayClosings',
     at: 'loading board: closings today (distributor)',
@@ -395,6 +400,29 @@ const CLIENT: Q[] = [
   // day closings and rep shortages
   { c: 'dayClosings', at: 'useClosings (company)', order: [['date', 'desc']] },
   { c: 'dayClosings', at: 'useClosings (distributor)', eq: [D], order: [['date', 'desc']] },
+  { c: 'marketReturns', at: 'useMarketReturns (company)', order: [['date', 'desc']] },
+  { c: 'marketReturns', at: 'useMarketReturns (distributor)', eq: [D], order: [['date', 'desc']] },
+  { c: 'marketClaims', at: 'useMarketClaims (company)', order: [['submittedAt', 'desc']] },
+  {
+    c: 'marketClaims',
+    at: 'useMarketClaims (distributor)',
+    eq: [D],
+    order: [['submittedAt', 'desc']],
+  },
+  {
+    c: 'cashbook',
+    at: "useCashbookMonth, useOpeningCash (a distributor's book, by date)",
+    eq: [D],
+    range: 'date',
+    order: [['date', 'asc']],
+  },
+  {
+    c: 'expenses',
+    at: "useExpensesMonth (a distributor's expenses, by date)",
+    eq: [D],
+    range: 'date',
+    order: [['date', 'desc']],
+  },
   { c: 'repShortages', at: 'useRepShortages (company)', order: [['createdAt', 'desc']] },
   {
     c: 'repShortages',

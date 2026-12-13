@@ -7,7 +7,6 @@ import { t } from '../lib/i18n';
 import { DASHBOARD_ROLES } from '../lib/permissions';
 import { Layout } from './Layout';
 import { NotFoundPage } from './NotFoundPage';
-import { PlaceholderPage } from './PlaceholderPage';
 import { GuestOnly, RequireAuth } from './RequireAuth';
 import { RequirePlatformAdmin } from './RequirePlatformAdmin';
 import { RequireRole } from './RequireRole';
@@ -185,6 +184,9 @@ const ClaimDetailPage = lazy(() =>
     default: m.ClaimDetailPage,
   })),
 );
+const CashbookPage = lazy(() =>
+  import('../features/cashbook/CashbookPage').then((m) => ({ default: m.CashbookPage })),
+);
 const RepPage = lazy(() =>
   import('../features/team/RepPage').then((m) => ({ default: m.RepPage })),
 );
@@ -308,7 +310,7 @@ export const router = createBrowserRouter([
                   { path: 'market-returns', element: <MarketReturnsPage /> },
                   { path: 'market-returns/claims/:id', element: <ClaimDetailPage /> },
                   { path: 'market-returns/:id', element: <MarketReturnDetailPage /> },
-                  { path: 'cashbook', element: <PlaceholderPage titleKey="nav.cashbook" /> },
+                  { path: 'cashbook', element: <CashbookPage /> },
                   { path: 'bills', element: <BillsPage /> },
                   {
                     element: <RequireRole roles={['owner', 'manager']} redirectTo="/bills" />,

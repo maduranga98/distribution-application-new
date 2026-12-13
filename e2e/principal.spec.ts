@@ -1197,3 +1197,127 @@ test('23. a market return is received and inspected: one item resold, one claime
   await expect(page.getByRole('link', { name: 'CL-000001' })).toBeVisible();
   await logout(page);
 });
+
+test('24. the cash book: a cash payment, an expense and a bank deposit set the closing cash; a cancelled payment comes back out', async ({
+  page,
+}) => {
+  const kdy = distributorLogin.id;
+  const distributorUid = await idWhere(co.companyId, 'users', 'role', 'distributor');
+  const book = company(co.companyId).collection('cashbook');
+  const sum = async () =>
+    (await book.where('distributorId', '==', kdy).get()).docs.reduce(
+      (total, d) => total + Number(d.get('amount')),
+      0,
+    );
+
+  // The rep's cash reached the book when the closing was approved (step 19): 140,000 cents counted.
+  // The rep's own payment (step 17) is not a second entry for the same cash.
+  expect((await book.doc(`handover_in_${VEHICLE_ID}_${today()}`).get()).get('amount')).toBe(140000);
+  expect((await book.doc('collection_pay-closing-1').get()).exists).toBe(false);
+  const before = await sum();
+
+  // The distributor's office takes Rs. 500.00 in cash, and a cheque, which is never cash.
+  const payment = (extra: Record<string, unknown>) => ({
+    type: 'customer',
+    partyId: customerId,
+    distributorId: kdy,
+    receivedBy: distributorUid,
+    createdBy: distributorUid,
+    status: 'received',
+    allocations: [],
+    note: '',
+    createdAt: FieldValue.serverTimestamp(),
+    ...extra,
+  });
+  await company(co.companyId)
+    .collection('payments')
+    .doc('pay-office-cash')
+    .set(payment({ amount: 50000, method: 'cash' }));
+  await company(co.companyId)
+    .collection('payments')
+    .doc('pay-office-cheque')
+    .set(
+      payment({
+        amount: 70000,
+        method: 'cheque',
+        chequeNo: '777001',
+        chequeDate: today(),
+        bank: 'BOC',
+        postDated: false,
+      }),
+    );
+  await eventually(
+    () => book.doc('collection_pay-office-cash').get(),
+    (snap) => snap.exists,
+    'the cash collection entry',
+  );
+  expect((await book.doc('collection_pay-office-cheque').get()).exists).toBe(false);
+
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.getByRole('link', { name: 'Cash book' }).click();
+  await expect(page.getByRole('heading', { name: 'Cash book' })).toBeVisible();
+
+  // An expense of Rs. 200.00 through the drawer.
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Add expense' });
+  await drawer.getByRole('textbox', { name: /Amount/ }).fill('200');
+  await drawer.getByRole('textbox', { name: /Note/ }).fill('Fuel for the van');
+  await drawer.getByRole('button', { name: 'Save expense' }).click();
+  await expect(drawer).toHaveCount(0);
+
+  // Rs. 1,000.00 taken to the bank.
+  await page.getByRole('button', { name: 'Bank deposit' }).click();
+  const deposit = page.getByRole('dialog', { name: 'Bank deposit' });
+  await deposit.getByRole('textbox', { name: /Amount/ }).fill('1000');
+  await deposit.getByRole('textbox', { name: /^Bank/ }).fill('Sampath');
+  await deposit.getByRole('button', { name: 'Record deposit' }).click();
+  await expect(deposit).toHaveCount(0);
+
+  await eventually(
+    sum,
+    (total) => total === before + 50000 - 20000 - 100000,
+    'the book after the expense and the deposit',
+  );
+  expect((await book.doc('collection_pay-office-cash').get()).get('amount')).toBe(50000);
+  const expenseEntry = await eventually(
+    async () => (await book.where('kind', '==', 'expense').get()).docs[0],
+    (doc) => doc !== undefined,
+    'the expense entry',
+  );
+  expect(expenseEntry?.get('amount')).toBe(-20000);
+
+  // Closing cash on screen: opening (earlier days) + 1,400.00 + 500.00 - 200.00 - 1,000.00.
+  const closing = (await sum()) / 100;
+  await expect(
+    page.getByText(`Rs. ${closing.toLocaleString('en-US', { minimumFractionDigits: 2 })}`).first(),
+  ).toBeVisible();
+
+  // Counting the cash 10.00 short records the difference without blocking.
+  await page.getByRole('button', { name: 'Close the day' }).click();
+  const close = page.getByRole('dialog', { name: /^Close / });
+  await close.getByRole('textbox', { name: /Cash counted/ }).fill(String(closing - 10));
+  await close.getByRole('button', { name: 'Save count' }).click();
+  const closeDoc = await eventually(
+    () => company(co.companyId).collection('dayCashCloses').doc(`${kdy}_${today()}`).get(),
+    (snap) => snap.exists,
+    'the day count',
+  );
+  expect(closeDoc.get('difference')).toBe(-1000);
+  expect(closeDoc.get('closing')).toBe(await sum());
+
+  // Cancelling the cash payment puts its collection back out, once.
+  const token = await signIn(distributorLogin.email, distributorLogin.password);
+  await callCallable(
+    'setPaymentStatus',
+    { paymentId: 'pay-office-cash', status: 'cancelled', reason: 'Entered by mistake' },
+    token,
+  );
+  await eventually(
+    () => book.doc('adjustment_pay-office-cash').get(),
+    (snap) => snap.exists,
+    'the reversing entry',
+  );
+  expect((await book.doc('adjustment_pay-office-cash').get()).get('amount')).toBe(-50000);
+  expect(await sum()).toBe(before - 20000 - 100000);
+  await logout(page);
+});
