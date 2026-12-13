@@ -103,6 +103,24 @@ export const distributorSchema = z.object({
   active: z.boolean(),
 });
 
+/**
+ * What a distributor may change on its own document: phone, SMS number, email,
+ * address and notes. Same field rules as distributorSchema; keep in step with the
+ * hasOnly list in the distributors update rule in firestore.rules.
+ */
+export const contactSchema = distributorSchema.pick({
+  phone: true,
+  smsNumber: true,
+  email: true,
+  address: true,
+  notes: true,
+});
+export type ContactFormValues = z.infer<typeof contactSchema>;
+
+/** The stored keys a distributor can write on itself, in the order the form shows them. */
+export const CONTACT_KEYS = ['phone', 'smsNumber', 'email', 'address', 'notes'] as const;
+export type ContactFields = Pick<StoredFields, (typeof CONTACT_KEYS)[number]>;
+
 /** What the form edits: phone numbers in the local 07XXXXXXXX format. */
 export type DistributorFormValues = z.infer<typeof distributorSchema>;
 
@@ -178,6 +196,36 @@ export type Distributor = StoredFields & {
   createdAt: Date | null;
   updatedAt: Date | null;
 };
+
+/** Validated contact values to stored fields (E.164 phones, SMS number defaulting to the phone). */
+export function toContactFields(values: ContactFormValues): ContactFields {
+  const phone = parseLkMobile(values.phone) ?? values.phone;
+  const sms =
+    values.smsNumber === '' ? phone : (parseLkMobile(values.smsNumber) ?? values.smsNumber);
+  return {
+    phone,
+    smsNumber: sms,
+    email: values.email.trim(),
+    address: values.address.trim(),
+    notes: values.notes.trim(),
+  };
+}
+
+/** A stored distributor's contact details as form values (phones back in 07XXXXXXXX). */
+export function toContactValues(distributor: ContactFields): ContactFormValues {
+  return {
+    phone: toLocalMobile(distributor.phone),
+    smsNumber: toLocalMobile(distributor.smsNumber),
+    email: distributor.email,
+    address: distributor.address,
+    notes: distributor.notes,
+  };
+}
+
+/** Old and new values of only the contact fields that changed, for the audit log. */
+export function contactChanges(before: ContactFields, after: ContactFields): ValueChanges {
+  return diffValues({ ...before }, { ...after });
+}
 
 /** Validated form values to the stored shape (E.164 phones, SMS number defaulting to the phone). */
 export function toStoredFields(values: DistributorFormValues): StoredFields {

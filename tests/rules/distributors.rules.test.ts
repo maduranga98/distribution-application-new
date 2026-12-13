@@ -141,3 +141,175 @@ describe('distributor audit entries', () => {
     );
   });
 });
+
+describe('a distributor editing its own contact details (distributor.updateContact)', () => {
+  const stamp = () => firebase.firestore.FieldValue.serverTimestamp();
+  const own = () => as(env, 'distributorA1').firestore().doc(`${A}/distributors/d1`);
+  const CONTACT = {
+    phone: '+94771234567',
+    smsNumber: '+94771234567',
+    email: 'd1@example.com',
+    address: '1 Main Street',
+    notes: 'Closed on poya',
+  };
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      for (const id of ['d1', 'd2']) {
+        await db.doc(`${A}/distributors/${id}`).set({
+          code: id.toUpperCase(),
+          name: `Distributor ${id}`,
+          ownerName: 'Owner',
+          phone: '+94770000000',
+          smsNumber: '+94770000000',
+          email: '',
+          address: '',
+          notes: '',
+          area: 'Kandy',
+          vatNumber: 'V1',
+          creditLimit: 500_000,
+          tradeDiscountPercent: 5,
+          paymentTermsDays: 30,
+          balance: 12_000,
+          active: true,
+        });
+      }
+    });
+  });
+
+  it('allows the phone, alone or with updatedAt', async () => {
+    await assertSucceeds(own().update({ phone: '+94771112233' }));
+    await assertSucceeds(own().update({ phone: '+94771112244', updatedAt: stamp() }));
+  });
+
+  it('allows all five contact fields together with updatedAt', async () => {
+    await assertSucceeds(own().update({ ...CONTACT, updatedAt: stamp() }));
+  });
+
+  it('allows each contact field on its own', async () => {
+    for (const key of Object.keys(CONTACT) as (keyof typeof CONTACT)[]) {
+      await assertSucceeds(own().update({ [key]: CONTACT[key] }));
+    }
+  });
+
+  it('allows contact fields on a document that does not have them yet', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`${A}/distributors/d1`).set({ name: 'Bare', balance: 0 });
+    });
+    await assertSucceeds(own().update({ notes: 'First note' }));
+  });
+
+  it('refuses the credit limit, the balance and the other terms', async () => {
+    for (const change of [
+      { creditLimit: 99_999_999 },
+      { creditLimit: 0 },
+      { balance: 0 },
+      { tradeDiscountPercent: 50 },
+      { paymentTermsDays: 365 },
+      { code: 'NEW' },
+      { active: false },
+      { isSelf: true },
+    ]) {
+      await assertFails(own().update(change));
+    }
+  });
+
+  it('refuses a manager-only field: name, owner, area or VAT number', async () => {
+    for (const change of [
+      { name: 'Renamed' },
+      { ownerName: 'Someone else' },
+      { area: 'Galle' },
+      { vatNumber: 'V2' },
+      { updatedBy: 'dist-user-1' },
+      { createdAt: stamp() },
+    ]) {
+      await assertFails(own().update(change));
+    }
+  });
+
+  it('refuses a contact change that carries a forbidden field with it', async () => {
+    await assertFails(own().update({ phone: '+94771112233', creditLimit: 1 }));
+    await assertFails(own().update({ ...CONTACT, balance: 0, updatedAt: stamp() }));
+  });
+
+  it('refuses contact values that are not text', async () => {
+    await assertFails(own().update({ phone: 771112233 }));
+    await assertFails(own().update({ notes: { text: 'x' } }));
+    await assertFails(own().update({ email: ['a@b.lk'] }));
+  });
+
+  it("refuses another distributor's document, both ways", async () => {
+    const d2 = as(env, 'distributorA2').firestore().doc(`${A}/distributors/d1`);
+    await assertFails(d2.update({ phone: '+94771112233' }));
+    await assertFails(
+      as(env, 'distributorA1')
+        .firestore()
+        .doc(`${A}/distributors/d2`)
+        .update({ notes: 'mine now' }),
+    );
+  });
+
+  it('refuses a rep of that distributor, store, signed-out and another company', async () => {
+    for (const key of ['repA1', 'storeA', 'ownerB'] as UserKey[]) {
+      await assertFails(
+        as(env, key).firestore().doc(`${A}/distributors/d1`).update({ phone: '+94771112233' }),
+      );
+    }
+    await assertFails(
+      env
+        .unauthenticatedContext()
+        .firestore()
+        .doc(`${A}/distributors/d1`)
+        .update({ phone: '+94771112233' }),
+    );
+  });
+
+  it('never lets a distributor create or delete a distributor document', async () => {
+    const db = as(env, 'distributorA1').firestore();
+    await assertFails(db.doc(`${A}/distributors/d9`).set({ name: 'x', phone: '+94771112233' }));
+    await assertFails(db.doc(`${A}/distributors/d1`).set({ phone: '+94771112233' }));
+    await assertFails(own().delete());
+  });
+
+  it('still lets staff change the terms, and still refuses staff the balance', async () => {
+    const owner = as(env, 'ownerA').firestore().doc(`${A}/distributors/d1`);
+    await assertSucceeds(owner.update({ creditLimit: 1_000_000, tradeDiscountPercent: 8 }));
+    await assertFails(owner.update({ balance: 0 }));
+  });
+
+  it('accepts the audit entry a distributor writes for itself, and no other', async () => {
+    const entry = (distributorId: string) => ({
+      at: stamp(),
+      what: 'distributor.update',
+      who: { uid: 'dist-user-1', email: '', name: '', role: 'distributor' },
+      old: { phone: '+94770000000' },
+      new: { phone: '+94771112233' },
+      distributorId,
+      source: 'self',
+    });
+    const db = as(env, 'distributorA1').firestore();
+    await assertSucceeds(db.collection(`${A}/auditLog`).doc().set(entry('d1')));
+    await assertFails(db.collection(`${A}/auditLog`).doc().set(entry('d2')));
+  });
+
+  it('commits the contact update and its audit entry as one batch', async () => {
+    const db = as(env, 'distributorA1').firestore();
+    const batch = db.batch();
+    batch.update(db.doc(`${A}/distributors/d1`), {
+      phone: '+94771112233',
+      smsNumber: '+94771112233',
+      updatedAt: stamp(),
+    });
+    batch.set(db.collection(`${A}/auditLog`).doc(), {
+      at: stamp(),
+      what: 'distributor.update',
+      who: { uid: 'dist-user-1', email: '', name: '', role: 'distributor' },
+      old: { phone: '+94770000000' },
+      new: { phone: '+94771112233' },
+      distributorId: 'd1',
+      source: 'self',
+    });
+    await assertSucceeds(batch.commit());
+  });
+});

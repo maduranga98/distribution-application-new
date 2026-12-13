@@ -42,3 +42,31 @@ describe('distributor operations navigation', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 });
+
+describe('My business navigation', () => {
+  it('is the distributor profile, found by path', () => {
+    expect(findNavItem('/my-business')?.titleKey).toBe('nav.myBusiness');
+    expect(findNavItem('/my-business')?.roles).toEqual(['distributor']);
+  });
+
+  it('shows it to a distributor in principal mode only', () => {
+    expect(paths('distributor', 'principal')).toContain('/my-business');
+    // In direct mode the profile is the company settings page.
+    expect(paths('distributor', 'direct')).not.toContain('/my-business');
+  });
+
+  it('keeps it away from every other role and mode', () => {
+    for (const role of ['owner', 'manager', 'store', 'rep'] as const) {
+      for (const mode of ['principal', 'direct'] as const) {
+        expect(paths(role, mode)).not.toContain('/my-business');
+      }
+    }
+  });
+
+  it('sits under Master data', () => {
+    const group = visibleGroups('distributor', 'principal', FLAGS).find((g) =>
+      g.items.some((item) => item.to === '/my-business'),
+    );
+    expect(group?.labelKey).toBe('nav.group.masterData');
+  });
+});

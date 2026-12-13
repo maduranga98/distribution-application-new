@@ -84,6 +84,10 @@ describe('permissions table', () => {
     });
   });
 
+  it('lets only a distributor edit its own contact details', () => {
+    expect(ROLES.filter((role) => can(role, 'distributor.updateContact'))).toEqual(['distributor']);
+  });
+
   it('denies everything without a role', () => {
     for (const action of ALL_ACTIONS) expect(can(null, action)).toBe(false);
   });

@@ -110,6 +110,7 @@ export const PERMISSIONS = {
   distributor: [
     'dashboard.open',
     'masterData.read',
+    'distributor.updateContact',
     'customer.read',
     'customer.write',
     'order.read',

@@ -15,15 +15,19 @@ import { db } from '../firebase';
 import {
   CLOSED_ORDER_STATUSES,
   auditAction,
+  contactChanges,
   createdValues,
   deactivationBlockers,
   findConflicts,
   parseDistributor,
   storedChanges,
   storedFieldsOf,
+  toContactFields,
   toFormValues,
   toStoredFields,
   type Conflicts,
+  type ContactFields,
+  type ContactFormValues,
   type DeactivationBlocker,
   type Distributor,
   type DistributorFormValues,
@@ -167,6 +171,52 @@ export async function saveDistributor(params: {
   });
   await batch.commit();
   return { id: ref.id, changed: true };
+}
+
+/**
+ * A distributor edits its own contact details (action distributor.updateContact):
+ * phone, SMS number, email, address and notes, with an audit entry that carries
+ * the distributor's own id. Writes only those keys plus updatedAt, which is all
+ * the distributors update rule allows a distributor. Returns false
+ * when nothing changed.
+ *
+ * The phone number is not checked against other distributors here: a distributor
+ * cannot read their documents. The company sees a clash in the staff edit form.
+ */
+export async function updateOwnContact(params: {
+  companyId: string;
+  actor: AuditActor;
+  /** Always the signed-in distributor's own id (the session claim). */
+  distributorId: string;
+  previous: ContactFields;
+  values: ContactFormValues;
+}): Promise<{ changed: boolean }> {
+  const { companyId, actor, distributorId, previous, values } = params;
+  const next = toContactFields(values);
+  const changes = contactChanges(
+    {
+      phone: previous.phone,
+      smsNumber: previous.smsNumber,
+      email: previous.email,
+      address: previous.address,
+      notes: previous.notes,
+    },
+    next,
+  );
+  if (Object.keys(changes.new).length === 0) return { changed: false };
+
+  const ref = doc(distributorsRef(companyId), distributorId);
+  const batch = writeBatch(db);
+  // No updatedBy: the rule lets a distributor touch the five keys and updatedAt only.
+  batch.update(ref, { ...changes.new, updatedAt: serverTimestamp() });
+  addAuditEntry(batch, companyId, actor, {
+    what: 'distributor.update',
+    old: changes.old,
+    new: changes.new,
+    extra: auditExtra(distributorId, 'self'),
+  });
+  await batch.commit();
+  return { changed: true };
 }
 
 /** Sets a distributor inactive (after the blocker checks) or active again. */

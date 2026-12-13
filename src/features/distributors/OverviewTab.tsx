@@ -4,6 +4,7 @@ import { parseBill, parseOrder } from '../../lib/distributorDocs';
 import { toLocalMobile, type Distributor } from '../../lib/distributors';
 import { t } from '../../lib/i18n';
 import { formatLkr } from '../../lib/money';
+import type { ProfileAudience } from '../../lib/profileTabs';
 import { Card, StatCard } from '../../ui';
 import { formatWhen } from './format';
 
@@ -23,7 +24,13 @@ function Detail({ label, children }: DetailProps) {
 const LATEST = { max: 1, newestBy: 'createdAt' } as const;
 const LATEST_BILL = { ...LATEST, type: 'distributor_sale' } as const;
 
-export function OverviewTab({ distributor }: { distributor: Distributor }) {
+type OverviewProps = {
+  distributor: Distributor;
+  /** 'self' adds the read-only terms the company set for this distributor. */
+  audience?: ProfileAudience;
+};
+
+export function OverviewTab({ distributor, audience = 'staff' }: OverviewProps) {
   const { companyId } = useReadySession();
   const orders = useDistributorDocs(companyId, 'orders', distributor.id, parseOrder, LATEST);
   const bills = useDistributorDocs(companyId, 'invoices', distributor.id, parseBill, LATEST_BILL);
@@ -75,6 +82,23 @@ export function OverviewTab({ distributor }: { distributor: Distributor }) {
           }
         />
       </div>
+
+      {audience === 'self' && (
+        <Card title={t('distributors.terms.title')}>
+          <dl className="grid gap-5 sm:grid-cols-3">
+            <Detail label={t('distributors.terms.discount')}>
+              {t('distributors.terms.discountValue', { percent: distributor.tradeDiscountPercent })}
+            </Detail>
+            <Detail label={t('distributors.terms.paymentTerms')}>
+              {t('distributors.terms.daysValue', { days: distributor.paymentTermsDays })}
+            </Detail>
+            <Detail label={t('distributors.form.vatNumber')}>{distributor.vatNumber}</Detail>
+          </dl>
+          <p role="note" className="mt-4 text-sm text-neutral-500">
+            {t('distributors.terms.note')}
+          </p>
+        </Card>
+      )}
 
       <Card title={t('distributors.overview.details')}>
         <dl className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">

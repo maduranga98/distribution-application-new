@@ -5,6 +5,7 @@ import {
   balanceOf,
   callCallable,
   clientCreate,
+  clientUpdate,
   company,
   createCompanyAsPlatformAdmin,
   eventually,
@@ -190,6 +191,82 @@ test('5. the distributor imports customers', async ({ page }) => {
     expect(doc.get('distributorId')).toBe(distributorLogin.id);
     expect(doc.get('balance') ?? 0).toBe(0);
   }
+  await logout(page);
+});
+
+test('5b. the distributor opens My business, edits the phone and sees the terms read-only', async ({
+  page,
+}) => {
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.getByRole('link', { name: 'My business' }).click();
+  await expect(page).toHaveURL(/\/my-business$/);
+  await expect(page.getByRole('heading', { name: 'Kandy Foods', level: 1 })).toBeVisible();
+  await expect(page.getByText('KDY', { exact: true })).toBeVisible();
+
+  // The company's terms, as imported (10% discount, 30 days), with no way to edit them.
+  const terms = page.getByRole('region', { name: 'Your terms' });
+  await expect(terms.getByText('10%')).toBeVisible();
+  await expect(terms.getByText('30 days')).toBeVisible();
+  await expect(terms.getByText(/set by the company/i)).toBeVisible();
+  await expect(terms.getByRole('button')).toHaveCount(0);
+  await expect(terms.getByRole('textbox')).toHaveCount(0);
+
+  // None of the staff actions are offered.
+  for (const name of ['Edit', 'Deactivate', 'Reactivate', 'Create login']) {
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
+
+  // The limited form shows contact fields only.
+  await page.getByRole('button', { name: 'Edit contact details' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit contact details' });
+  await expect(dialog.getByRole('textbox', { name: /^Phone/ })).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: /^SMS number/ })).toBeVisible();
+  for (const hidden of [/^Credit limit/, /^Trade discount/, /^Payment terms/, /^Business name/]) {
+    await expect(dialog.getByLabel(hidden)).toHaveCount(0);
+  }
+
+  // The SMS number keeps its 07XXXXXXXX rule.
+  await dialog.getByRole('textbox', { name: /^SMS number/ }).fill('12345');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByText('Use the format 07XXXXXXXX.')).toBeVisible();
+  await dialog.getByRole('textbox', { name: /^SMS number/ }).fill('0771234567');
+
+  await dialog.getByRole('textbox', { name: /^Phone/ }).fill('0779998887');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Contact details saved')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  const stored = await eventually(
+    () => company(co.companyId).collection('distributors').doc(distributorLogin.id).get(),
+    (snap) => snap.get('phone') === '+94779998887',
+    'the distributor phone after its own edit',
+  );
+  // Only contact fields moved; the company's terms and the balance did not.
+  expect(stored.get('creditLimit')).toBe(100000000);
+  expect(stored.get('tradeDiscountPercent')).toBe(10);
+  expect(stored.get('paymentTermsDays')).toBe(30);
+  expect(stored.get('balance') ?? 0).toBe(0);
+  const audit = await company(co.companyId)
+    .collection('auditLog')
+    .where('distributorId', '==', distributorLogin.id)
+    .where('what', '==', 'distributor.update')
+    .get();
+  expect(audit.docs.some((d) => d.get('new')?.phone === '+94779998887')).toBe(true);
+
+  // A direct write of a term or the balance is refused by the rules, whatever the page offers;
+  // a contact field is accepted.
+  const token = await signIn(distributorLogin.email, distributorLogin.password);
+  const path = `companies/${co.companyId}/distributors/${distributorLogin.id}`;
+  expect(await clientUpdate(token, path, { creditLimit: 1 })).toBe(403);
+  expect(await clientUpdate(token, path, { tradeDiscountPercent: 99 })).toBe(403);
+  expect(await clientUpdate(token, path, { balance: 0 })).toBe(403);
+  expect(await clientUpdate(token, path, { notes: 'Deliveries before 10am' })).toBe(200);
+  const after = await company(co.companyId)
+    .collection('distributors')
+    .doc(distributorLogin.id)
+    .get();
+  expect(after.get('creditLimit')).toBe(100000000);
+  expect(after.get('tradeDiscountPercent')).toBe(10);
   await logout(page);
 });
 
