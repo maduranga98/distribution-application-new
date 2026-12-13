@@ -1231,11 +1231,41 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Goods back from the market, waiting for inspection. Functions write it.
+      // Goods collected from a shop. The rep app creates the document once, as a fact
+      // (status 'collected', its id is its number, only the contract fields); every
+      // later change (received, inspected, claimed, credit, receivedQty) is made by the
+      // receiveMarketReturn, inspectMarketReturn and submitClaim functions. A rep can only
+      // create: it does not read the collection back.
       // Action: marketReturn.read
       match /marketReturns/{id} {
         allow read: if canReadScoped(companyId, resource.data);
-        allow write: if false;
+        allow create: if sameCompany(companyId)
+          && repOwns(request.resource.data)
+          && sameDistributor(request.resource.data)
+          && request.resource.data.keys().hasOnly([
+            'returnNo', 'distributorId', 'repId', 'customerId', 'date', 'vehicleId', 'lines',
+            'totalAtCost', 'totalAtPrice', 'status', 'note', 'photoPaths', 'createdAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'returnNo', 'distributorId', 'repId', 'customerId', 'date', 'lines',
+            'totalAtCost', 'totalAtPrice', 'status'
+          ])
+          && request.resource.data.returnNo == id
+          && request.resource.data.status == 'collected'
+          && request.resource.data.customerId is string
+          && request.resource.data.customerId.size() > 0
+          && request.resource.data.date is string
+          && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.lines is list
+          && request.resource.data.lines.size() > 0
+          && request.resource.data.lines.size() <= 100
+          && request.resource.data.totalAtCost is int
+          && request.resource.data.totalAtCost >= 0
+          && request.resource.data.totalAtPrice is int
+          && request.resource.data.totalAtPrice >= 0
+          && request.resource.data.get('photoPaths', []) is list
+          && request.resource.data.get('createdAt', request.time) == request.time;
+        allow update, delete: if false;
       }
 
       // Claims a distributor makes to the company for returned goods. Functions write it.

@@ -65,3 +65,15 @@ Indexes: all 91 queries used by the app and the functions (71 in the browser, 20
 - *Distributor profile registry* (`DistributorProfile`, `profileTabs.tsx`, `/my-business`): not present in this repository. The Credit and Cheques tabs are added to `DistributorDetailPage` in its existing style; moving them into a registry later is a one-line change per tab.
 - *Deposit slip route* is `/payments/cheques/deposits/:id` (the cheques register lives under `/payments/cheques`).
 - *Index to deploy*: `chequeDeposits (distributorId, createdAt desc)` was added to `firestore.indexes.json`.
+
+## Market returns and claims: what is in, and what is not
+
+**In.** `marketReturns` (created by the rep app as a 'collected' fact), `receiveMarketReturn`, `inspectMarketReturn` (resell, claim, destroy, back to supplier, with the shop credit) and `submitClaim` in `functions/src/marketReturns`; the Market returns page (`/market-returns`), return and claim detail pages, the printable claim form and the Returns profile tab. Goods wait in `ret_{distributorId}` (a tracked location that is never sold from) until inspected. A shop credit is a `credit_note` balance adjustment (negative amount) written only by `inspectMarketReturn`, once, under the id `mr_{returnId}`; clients cannot create one.
+
+**Contract for the other apps.** The rep app posts the collection from `cust_{customerId}` to `ret_{distributorId}` (type `return`, refType `marketReturn`), never to `{vehicleId}_returns`, and creates the document with the shape in `firestore.rules`. The company app's `decideClaim` must write the company's credit note as a `credit_note` adjustment against the distributor, and set `creditNoteNo`, `approvedValue`, `decidedAt`, `decisionNote` and the claim `status` on `marketClaims`.
+
+**Skipped, on purpose.**
+
+- *Company decision and settlement* (`decideClaim`, the write-off from `ret_` when the company takes the goods back): belong to the company pack, not built here. The claim page shows the credit note and approved value once those fields exist.
+- *Short receipts*: when less arrives than the rep collected, the difference stays in `ret_` and is flagged on the return. Inspection works on the received quantity only.
+- *Returns value card on the distributor overview*: part of the overview work, not this module.

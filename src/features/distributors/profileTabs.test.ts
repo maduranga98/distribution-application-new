@@ -46,6 +46,7 @@ describe('the profile tab registry', () => {
       'loadings',
       'credit',
       'cheques',
+      'returns',
       'users',
     ];
     expect(tabsFor('staff', 'owner')).toEqual(expected);
