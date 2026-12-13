@@ -11,6 +11,7 @@ import { BillsTab, CustomersTab, OrdersTab, PaymentsTab } from './ActivityTabs';
 import { CreateLoginModal } from './CreateLoginModal';
 import { DeactivateDialog } from './DeactivateDialog';
 import { DistributorFormModal } from './DistributorFormModal';
+import { LoadingList } from '../loading/LoadingList';
 import { OverviewTab } from './OverviewTab';
 import { ReactivateDialog } from './ReactivateDialog';
 import { StatusBadge } from './StatusBadge';
@@ -34,6 +35,7 @@ export function DistributorDetailPage() {
   const session = useReadySession();
   const canWrite = useCan('masterData.write');
   const canCreateUsers = useCan('user.create');
+  const canReadLoadings = useCan('loading.read');
   const state = useDistributor(session.companyId, id);
   const list = useDistributors(session.companyId);
   const settings = useCompanySettings(session.companyId);
@@ -101,6 +103,15 @@ export function DistributorDetailPage() {
             value: 'customers',
             label: t('distributors.tab.customers'),
             content: <CustomersTab distributorId={distributor.id} />,
+          },
+        ]
+      : []),
+    ...(canReadLoadings
+      ? [
+          {
+            value: 'loadings',
+            label: t('distributors.tab.loadings'),
+            content: <LoadingList distributorId={distributor.id} embedded />,
           },
         ]
       : []),

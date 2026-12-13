@@ -96,3 +96,19 @@ describe('sms failure notifications', () => {
     expect(notificationKey(note)).toBe('notifications.sms.failed');
   });
 });
+
+describe('loading notifications', () => {
+  it('are told apart from order events and get their own text', () => {
+    const note = parseNotification('n', {
+      kind: 'loading',
+      audience: 'distributor',
+      loadingId: 'l1',
+      loadingNo: 'LD-000007',
+      status: 'cancelled',
+    });
+    expect(note.kind).toBe('loading');
+    expect(note.loadingId).toBe('l1');
+    expect(note.loadingNo).toBe('LD-000007');
+    expect(notificationKey(note)).toBe('notifications.loading.cancelled');
+  });
+});

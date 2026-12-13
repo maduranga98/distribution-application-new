@@ -260,10 +260,18 @@ const MATRIX: Entry[] = [
     readers: OF_D1,
     clientWritable: false,
   },
+  // A loading that has left draft: no client writes it any more. (A draft is
+  // editable by its own distributor and may be discarded, so it is not a
+  // server-only document; tests/rules/loading.rules.test.ts covers drafts.)
+  {
+    path: '/loadings/x1',
+    data: { distributorId: 'd1', status: 'posted', loadingNo: 'LD-000001' },
+    readers: OF_D1,
+    clientWritable: false,
+  },
   // Distributor operations: read-only for every client, scoped to one distributor.
   // Later prompts loosen only the collection they own.
   ...[
-    'loadings',
     'cashHandovers',
     'repShortages',
     'stocktakes',

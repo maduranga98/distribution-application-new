@@ -15,6 +15,7 @@ export {
   rejectClosing,
   resolveShortage,
 } from './closing';
+export { cancelLoading, postLoading } from './loading';
 export { nightlyFirestoreExport } from './backup/export';
 export { setCompanyMode } from './companyMode';
 export {

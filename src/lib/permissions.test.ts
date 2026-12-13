@@ -49,7 +49,9 @@ describe('permissions table', () => {
 
     it.each([
       ['loading.read', ['owner', 'manager', 'distributor']],
-      ['loading.post', ['distributor']],
+      ['loading.write', ['distributor']],
+      ['loading.post', ['owner', 'manager', 'distributor']],
+      ['loading.cancel', ['owner', 'manager', 'distributor']],
       ['closing.read', ['owner', 'manager', 'distributor']],
       ['closing.review', ['owner', 'manager', 'distributor']],
       ['credit.manage', ['owner', 'manager', 'distributor']],

@@ -70,6 +70,15 @@ const GrnFormPage = lazy(() =>
   import('../features/grn/GrnFormPage').then((m) => ({ default: m.GrnFormPage })),
 );
 const GrnPage = lazy(() => import('../features/grn/GrnPage').then((m) => ({ default: m.GrnPage })));
+const LoadingPage = lazy(() =>
+  import('../features/loading/LoadingPage').then((m) => ({ default: m.LoadingPage })),
+);
+const LoadingFormPage = lazy(() =>
+  import('../features/loading/LoadingFormPage').then((m) => ({ default: m.LoadingFormPage })),
+);
+const LoadingDetailPage = lazy(() =>
+  import('../features/loading/LoadingDetailPage').then((m) => ({ default: m.LoadingDetailPage })),
+);
 const ReceiveGrnPage = lazy(() =>
   import('../features/grn/ReceiveGrnPage').then((m) => ({ default: m.ReceiveGrnPage })),
 );
@@ -263,7 +272,16 @@ export const router = createBrowserRouter([
                   { path: 'grn/:id', element: <GrnDetailPage /> },
                   { path: 'grn/:id/edit', element: <GrnFormPage /> },
                   { path: 'grn/:id/receive', element: <ReceiveGrnPage /> },
-                  { path: 'loading', element: <PlaceholderPage titleKey="nav.loading" /> },
+                  { path: 'loading', element: <LoadingPage /> },
+                  {
+                    // Only a distributor writes loading drafts; the rules refuse everyone else.
+                    element: <RequireRole roles={['distributor']} redirectTo="/loading" />,
+                    children: [
+                      { path: 'loading/new', element: <LoadingFormPage /> },
+                      { path: 'loading/:id/edit', element: <LoadingFormPage /> },
+                    ],
+                  },
+                  { path: 'loading/:id', element: <LoadingDetailPage /> },
                   { path: 'closings', element: <ClosingsPage /> },
                   { path: 'closings/:id', element: <ClosingDetailPage /> },
                   {
