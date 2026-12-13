@@ -3,7 +3,7 @@
 export const SMS_STATUSES = ['queued', 'sent', 'delivered', 'failed'] as const;
 export type SmsStatus = (typeof SMS_STATUSES)[number];
 
-export const SMS_KINDS = ['dispatch', 'test'] as const;
+export const SMS_KINDS = ['dispatch', 'test', 'credit_reminder'] as const;
 export type SmsKind = (typeof SMS_KINDS)[number];
 
 /** LKR 0.58 per part, in cents, when the company has not set smsCostPerPart. */

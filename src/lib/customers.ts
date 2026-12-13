@@ -223,6 +223,11 @@ export type Customer = StoredFields & {
   balance: number;
   /** When the latest bill was issued. Derived and written by Cloud Functions only. */
   lastBillAt: Date | null;
+  /** On credit hold: no credit sales. Set only by the setCreditHold function. */
+  creditHold: boolean;
+  creditHoldReason: string;
+  creditHoldBy: string;
+  creditHoldAt: Date | null;
   /** Customers merged into this one. Their history stays on their own ids. */
   mergedFrom: MergedFrom[];
   /** Set on a customer that was merged into another: the id of the one kept. */
@@ -289,6 +294,10 @@ export function parseCustomer(id: string, raw: unknown): Customer {
     distributorId: readText(source, 'distributorId'),
     balance: readInt(source, 'balance', 0),
     lastBillAt: readDate(source, 'lastBillAt'),
+    creditHold: readBool(source, 'creditHold', false),
+    creditHoldReason: readText(source, 'creditHoldReason'),
+    creditHoldBy: readText(source, 'creditHoldBy'),
+    creditHoldAt: readDate(source, 'creditHoldAt'),
     mergedFrom: readMerged(source),
     mergedInto: readText(source, 'mergedInto'),
     createdAt: readDate(source, 'createdAt'),

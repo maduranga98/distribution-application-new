@@ -9,6 +9,7 @@
 
 import { z } from 'zod';
 import { isCompanyMode, type CompanyMode } from './access';
+import { findUnknownCreditPlaceholders } from './creditReminder';
 import { findUnknownPlaceholders } from './sms';
 
 export const SETTINGS_SECTIONS = ['company', 'numbering', 'stock', 'sales', 'messaging'] as const;
@@ -16,6 +17,10 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export const CREDIT_LIMIT_MODES = ['warn', 'block'] as const;
 export type CreditLimitMode = (typeof CREDIT_LIMIT_MODES)[number];
+
+/** The credit.reminder template: what a shop is texted about its balance. */
+export const DEFAULT_CREDIT_REMINDER_TEMPLATE =
+  'Dear {customerName}, your balance with {distributorName} is {amount}. Please arrange payment. Thank you.';
 
 export const DEFAULT_SMS_TEMPLATE =
   'Hi {distributorName}, order {orderNo} (bill {billNo}, {amount}) leaves on {dispatchDate} in vehicle {vehicleNo}.';
@@ -55,6 +60,8 @@ export type CompanySettings = {
   defaultPaymentTermsDays: number;
   maxRepDiscountPercent: number;
   creditLimitMode: CreditLimitMode;
+  /** Whole days an invoice may run past its credit days before the daily check flags the shop. */
+  creditGraceDays: number;
   allowFreeReturns: boolean;
   attendanceRequired: boolean;
   /** Whether the company may see each distributor's shops (read-only) on its page. */
@@ -62,6 +69,8 @@ export type CompanySettings = {
   // Messaging
   smsEnabled: boolean;
   smsTemplate: string;
+  /** The credit.reminder template, sent to shops from the Balances page. */
+  smsCreditReminderTemplate: string;
   /** Text the distributor when a GRN is sent ("GRN GRN-000012 sent, 3 items"). Needs smsEnabled. */
   smsGrnSent: boolean;
   /** Email the company owners when a distributor places an order (Trigger Email extension). */
@@ -99,11 +108,13 @@ export const SETTINGS_DEFAULTS: CompanySettings = {
   defaultPaymentTermsDays: 30,
   maxRepDiscountPercent: 0,
   creditLimitMode: 'warn',
+  creditGraceDays: 0,
   allowFreeReturns: false,
   attendanceRequired: false,
   companySeesShopData: true,
   smsEnabled: false,
   smsTemplate: DEFAULT_SMS_TEMPLATE,
+  smsCreditReminderTemplate: DEFAULT_CREDIT_REMINDER_TEMPLATE,
   smsGrnSent: false,
   orderEmailEnabled: false,
   dailySummaryEmail: false,
@@ -216,6 +227,7 @@ export const salesSchema = z.object({
   defaultPaymentTermsDays: wholeNumber(0, 365, 'settings.error.days'),
   maxRepDiscountPercent: wholeNumber(0, 100, 'settings.error.percent'),
   creditLimitMode: z.enum(CREDIT_LIMIT_MODES, { error: 'settings.error.required' }),
+  creditGraceDays: wholeNumber(0, 365, 'settings.error.days'),
   allowFreeReturns: z.boolean(),
   attendanceRequired: z.boolean(),
   companySeesShopData: z.boolean(),
@@ -234,8 +246,19 @@ export const messagingSchema = z
       .string({ error: 'settings.error.required' })
       .trim()
       .max(SMS_TEMPLATE_MAX, { error: 'settings.error.tooLong' }),
+    smsCreditReminderTemplate: z
+      .string({ error: 'settings.error.required' })
+      .trim()
+      .max(SMS_TEMPLATE_MAX, { error: 'settings.error.tooLong' }),
   })
   .superRefine((value, context) => {
+    if (findUnknownCreditPlaceholders(value.smsCreditReminderTemplate).length > 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['smsCreditReminderTemplate'],
+        message: 'settings.error.placeholder',
+      });
+    }
     if (value.smsEnabled && value.smsTemplate === '') {
       context.addIssue({
         code: 'custom',
@@ -335,11 +358,13 @@ export function parseCompanyDoc(raw: unknown): CompanyDoc {
       defaultPaymentTermsDays: pickInteger(source, 'defaultPaymentTermsDays'),
       maxRepDiscountPercent: pickInteger(source, 'maxRepDiscountPercent'),
       creditLimitMode: creditMode === 'block' || creditMode === 'warn' ? creditMode : 'warn',
+      creditGraceDays: pickInteger(source, 'creditGraceDays'),
       allowFreeReturns: pickBoolean(source, 'allowFreeReturns'),
       attendanceRequired: pickBoolean(source, 'attendanceRequired'),
       companySeesShopData: pickBoolean(source, 'companySeesShopData'),
       smsEnabled: pickBoolean(source, 'smsEnabled'),
       smsTemplate: pickString(source, 'smsTemplate'),
+      smsCreditReminderTemplate: pickString(source, 'smsCreditReminderTemplate'),
       smsGrnSent: pickBoolean(source, 'smsGrnSent'),
       orderEmailEnabled: pickBoolean(source, 'orderEmailEnabled'),
       dailySummaryEmail: pickBoolean(source, 'dailySummaryEmail'),
@@ -387,6 +412,7 @@ export function sectionValues<S extends SettingsSection>(
       defaultPaymentTermsDays: s.defaultPaymentTermsDays,
       maxRepDiscountPercent: s.maxRepDiscountPercent,
       creditLimitMode: s.creditLimitMode,
+      creditGraceDays: s.creditGraceDays,
       allowFreeReturns: s.allowFreeReturns,
       attendanceRequired: s.attendanceRequired,
       companySeesShopData: s.companySeesShopData,
@@ -398,6 +424,7 @@ export function sectionValues<S extends SettingsSection>(
       dailySummaryEmail: s.dailySummaryEmail,
       smsCostPerPart: s.smsCostPerPart,
       smsTemplate: s.smsTemplate,
+      smsCreditReminderTemplate: s.smsCreditReminderTemplate,
     },
   };
   return all[section];

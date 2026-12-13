@@ -51,3 +51,17 @@ Indexes: all 91 queries used by the app and the functions (71 in the browser, 20
 3. Rehearse a restore into a scratch project once.
 4. Create the platform admin and the company, then walk the go-live check in the README.
 5. Watch Cloud Logging for `outcome="error"` for the first week.
+
+## Credit control and cheques: what is in, and what is not
+
+**In.** Credit hold (`setCreditHold`, enforced in the invoices create rule and mirrored in `functions/src/finance/creditCheck.ts` and `src/lib/creditHold.ts`), daily `checkCreditRisk` (notification only, never sets a hold; breaks promises whose date passed with the balance not reduced), follow-ups, the Credit tab, the reminder SMS (`credit.reminder`, one message per shop, cost preview at the Settings rate), cheque deposit slips (`createChequeDeposit`), bounce charges and the daily `chequeReminders`.
+
+**Rep app contract.** A sale invoice must carry `paymentType` (`cash` or `credit`). A credit sale to a shop on hold is refused when `creditLimitMode` is `block`; in `warn` mode it is accepted only with `creditOverride.reason`. Cash sales and returns are never blocked by a hold.
+
+**Skipped, on purpose.**
+
+- *Send statement link* on StatementPage: no public link mechanism exists in the repo (every read goes through signed-in claims and the rules), so there is nothing safe to link to. Statements stay print/PDF. Revisit when a signed, expiring link function exists.
+- *SMS opt-out and quiet hours*: neither setting exists today, so the reminder SMS cannot honour them. Add `smsOptOut` on the customer and quiet hours in the SMS settings, then check both in `runSendCreditReminders` before queuing.
+- *Distributor profile registry* (`DistributorProfile`, `profileTabs.tsx`, `/my-business`): not present in this repository. The Credit and Cheques tabs are added to `DistributorDetailPage` in its existing style; moving them into a registry later is a one-line change per tab.
+- *Deposit slip route* is `/payments/cheques/deposits/:id` (the cheques register lives under `/payments/cheques`).
+- *Index to deploy*: `chequeDeposits (distributorId, createdAt desc)` was added to `firestore.indexes.json`.

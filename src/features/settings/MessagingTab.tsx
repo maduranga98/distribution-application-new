@@ -3,6 +3,12 @@ import { useReadySession } from '../../app/session-context';
 import { useWatch } from 'react-hook-form';
 import { t } from '../../lib/i18n';
 import {
+  CREDIT_REMINDER_PLACEHOLDERS,
+  findUnknownCreditPlaceholders,
+  renderCreditReminder,
+} from '../../lib/creditReminder';
+import { formatLkr } from '../../lib/money';
+import {
   SMS_PLACEHOLDERS,
   SMS_MULTIPART_LIMIT,
   SMS_SINGLE_LIMIT,
@@ -41,6 +47,13 @@ export function MessagingTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Co
   const preview = renderSmsTemplate(template, samples);
   const previewStats = smsStats(preview);
   const unknown = findUnknownPlaceholders(template);
+  const creditTemplate = useWatch({ control, name: 'smsCreditReminderTemplate' });
+  const unknownCredit = findUnknownCreditPlaceholders(creditTemplate);
+  const creditPreview = renderCreditReminder(creditTemplate, {
+    customerName: 'Perera Stores',
+    distributorName: 'Kandy Distributors',
+    balance: 1_250_000,
+  });
 
   const insertPlaceholder = (name: string) => {
     const field = textareaRef.current;
@@ -165,6 +178,32 @@ export function MessagingTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Co
                 </div>
               </div>
             </fieldset>
+          </Card>
+
+          <Card title={t('settings.messaging.creditTemplate')}>
+            <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
+              <FormField
+                label={t('settings.messaging.creditTemplate')}
+                hint={t('settings.messaging.creditTemplateHint')}
+                error={
+                  unknownCredit.length > 0
+                    ? t('settings.messaging.unknown', { names: unknownCredit.join(', ') })
+                    : fieldError(formState.errors.smsCreditReminderTemplate)
+                }
+              >
+                <Textarea rows={3} spellCheck={false} {...register('smsCreditReminderTemplate')} />
+              </FormField>
+              <p className="text-xs text-neutral-500">
+                {CREDIT_REMINDER_PLACEHOLDERS.map((name) => `{${name}}`).join('  ')}
+              </p>
+            </fieldset>
+            <p className="mt-3 text-sm text-neutral-500">{t('settings.messaging.creditPreview')}</p>
+            <p className="mt-1 whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-neutral-100 px-4 py-3 text-sm text-neutral-900">
+              {creditPreview}
+            </p>
+            <p className="mt-2 text-xs text-neutral-500">
+              {smsStats(creditPreview).parts} × {formatLkr(doc.settings.smsCostPerPart)}
+            </p>
           </Card>
 
           <Card title={t('settings.messaging.preview')}>

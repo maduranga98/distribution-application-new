@@ -23,7 +23,7 @@ export function isSmsStatus(value: unknown): value is SmsStatus {
 export type SmsLogEntry = {
   id: string;
   to: string;
-  kind: 'dispatch' | 'test';
+  kind: 'dispatch' | 'test' | 'credit_reminder';
   distributorId: string;
   distributorName: string;
   orderId: string;
@@ -48,7 +48,7 @@ export function parseSmsLog(id: string, raw: unknown): SmsLogEntry {
   return {
     id,
     to: readText(data, 'to'),
-    kind: data.kind === 'test' ? 'test' : 'dispatch',
+    kind: data.kind === 'test' || data.kind === 'credit_reminder' ? data.kind : 'dispatch',
     distributorId: readText(data, 'distributorId'),
     distributorName: readText(data, 'distributorName'),
     orderId: readText(data, 'orderId'),

@@ -67,12 +67,17 @@ export {
   rebuildStatsTotals,
 } from './stats';
 export {
+  checkCreditRisk,
+  chequeReminders,
+  createChequeDeposit,
   nightlyBalanceCheck,
   onBalanceAdjustmentCreated,
   onInvoiceCreatedBalance,
   onPaymentCreated,
   onPaymentStatusChanged,
   recalcPartyBalance,
+  sendCreditReminders,
+  setCreditHold,
   setPaymentStatus,
 } from './finance';
 

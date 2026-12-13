@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useCan } from '../../app/useCan';
 import {
   saveCustomer,
   setCustomerActive,
@@ -32,7 +33,10 @@ import {
   Tabs,
   useToast,
 } from '../../ui';
+import { CreditHoldDialog } from './CreditHoldDialog';
 import { CustomerFormModal } from './CustomerFormModal';
+import { BouncesTab } from './BouncesTab';
+import { FollowUpsTab } from './FollowUpsTab';
 import { LedgerTab } from './LedgerTab';
 import { MapLink } from './MapLink';
 import { MergeModal } from './MergeModal';
@@ -42,7 +46,7 @@ import { StatusBadge } from './StatusBadge';
 import { useCustomerContext } from './useCustomerContext';
 import { useCustomerLookups } from './useCustomerLookups';
 
-type Dialog = 'edit' | 'opening' | 'merge' | 'deactivate' | 'reactivate' | null;
+type Dialog = 'edit' | 'opening' | 'merge' | 'deactivate' | 'reactivate' | 'hold' | null;
 
 function BackLink() {
   return (
@@ -75,6 +79,7 @@ export function CustomerDetailPage() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('ledger');
+  const canManageCredit = useCan('credit.manage');
 
   if (!context.access.module || !context.access.viewList) {
     return <EmptyState title={t('page.forbidden.title')} description={t('page.forbidden.body')} />;
@@ -142,8 +147,16 @@ export function CustomerDetailPage() {
     }
   };
 
+  const holdAction =
+    canManageCredit && customer.active && !merged ? (
+      <Button variant="secondary" onClick={() => setDialog('hold')}>
+        {customer.creditHold ? t('credit.release.open') : t('credit.hold.open')}
+      </Button>
+    ) : null;
+
   const actions = canWrite ? (
     <>
+      {holdAction}
       {!merged && (
         <Button variant="secondary" onClick={() => setDialog('merge')}>
           {t('customers.merge.open')}
@@ -167,7 +180,9 @@ export function CustomerDetailPage() {
       )}
       <Button onClick={() => setDialog('edit')}>{t('customers.edit')}</Button>
     </>
-  ) : undefined;
+  ) : (
+    holdAction
+  );
 
   return (
     <>
@@ -181,6 +196,13 @@ export function CustomerDetailPage() {
         }`}
         actions={actions}
       />
+
+      {customer.creditHold && (
+        <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-900" role="status">
+          <span className="font-medium">{t('credit.hold.banner')}</span> {customer.creditHoldReason}
+          {customer.creditHoldAt && ` · ${formatDate(customer.creditHoldAt)}`}
+        </p>
+      )}
 
       {merged && (
         <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
@@ -322,8 +344,32 @@ export function CustomerDetailPage() {
             label: t('customers.detail.outstanding'),
             content: <OutstandingTab ledger={ledger} />,
           },
+          {
+            value: 'followUps',
+            label: t('customers.detail.followUps'),
+            content: <FollowUpsTab customer={customer} canWrite={canWrite && !merged} />,
+          },
+          {
+            value: 'bounces',
+            label: t('customers.detail.bounces'),
+            content: (
+              <BouncesTab
+                companyId={context.companyId}
+                scope={context.scope}
+                customerId={customer.id}
+              />
+            ),
+          },
         ]}
       />
+
+      {holdAction && (
+        <CreditHoldDialog
+          customer={customer}
+          open={dialog === 'hold'}
+          onClose={() => setDialog(null)}
+        />
+      )}
 
       {canWrite && (
         <>

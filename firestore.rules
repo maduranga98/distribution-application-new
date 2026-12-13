@@ -101,6 +101,37 @@ service cloud.firestore {
       );
     }
 
+    // A sale on credit: it says so, or says nothing and is not paid in full.
+    // Mirrors isCreditSale in functions/src/finance/creditCheck.ts.
+    function isCreditSale(data) {
+      return data.get('paymentType', '') == 'credit'
+        || (data.get('paymentType', '') != 'cash'
+          && data.get('paidAmount', 0) < data.get('total', 0));
+    }
+
+    // The shop the sale is to is on credit hold. A missing shop is not on hold
+    // (the balance function ignores such a sale).
+    function shopOnHold(companyId, data) {
+      return data.get('customerId', '') is string
+        && data.get('customerId', '') != ''
+        && exists(/databases/$(database)/documents/companies/$(companyId)/customers/$(data.customerId))
+        && get(/databases/$(database)/documents/companies/$(companyId)/customers/$(data.customerId)).data.get('creditHold', false) == true;
+    }
+
+    // A credit sale to a shop on hold is refused in creditLimitMode 'block'. In
+    // 'warn' it needs creditOverride.reason on the invoice. Cash sales and
+    // returns are never held. Mirrors checkCreditHold in
+    // functions/src/finance/creditCheck.ts.
+    function creditHoldAllows(companyId, data) {
+      return data.get('type', '') != 'sale'
+        || !isCreditSale(data)
+        || !shopOnHold(companyId, data)
+        || (get(/databases/$(database)/documents/companies/$(companyId)).data.settings.get('creditLimitMode', 'warn') == 'warn'
+          && data.get('creditOverride', null) is map
+          && data.creditOverride.get('reason', '') is string
+          && data.creditOverride.get('reason', '').trim().size() > 0);
+    }
+
     // The company runs in direct mode (one distributor, 'self'). One document read.
     function isDirectMode(companyId) {
       return get(/databases/$(database)/documents/companies/$(companyId)).data.settings.get('mode', 'principal') == 'direct';
@@ -224,7 +255,7 @@ service cloud.firestore {
         'vatRate', 'defaultPaymentTermsDays', 'maxRepDiscountPercent', 'creditLimitMode',
         'allowFreeReturns', 'attendanceRequired', 'companySeesShopData',
         'smsEnabled', 'smsTemplate', 'smsGrnSent', 'orderEmailEnabled', 'dailySummaryEmail',
-        'smsCostPerPart'
+        'smsCostPerPart', 'creditGraceDays', 'smsCreditReminderTemplate'
       ];
     }
 
@@ -251,7 +282,31 @@ service cloud.firestore {
         && settings.get('smsCostPerPart', 0) >= 0
         && settings.get('smsCostPerPart', 0) <= 100000
         && settings.get('creditLimitMode', 'warn') in ['warn', 'block']
+        && settings.get('creditGraceDays', 0) is int
+        && settings.get('creditGraceDays', 0) >= 0
+        && settings.get('creditGraceDays', 0) <= 365
+        && settings.get('smsCreditReminderTemplate', '') is string
+        && settings.get('smsCreditReminderTemplate', '').size() <= 480
         && settings.get('allowNegativeStock', false) is bool;
+    }
+
+    // The shape of a follow-up. Money is whole cents; dates are YYYY-MM-DD.
+    function validFollowUp(data) {
+      return data.get('distributorId', '') is string
+        && data.get('distributorId', '') != ''
+        && data.get('customerId', '') is string
+        && data.get('customerId', '') != ''
+        && data.get('type', '') in ['call', 'visit', 'promise']
+        && data.get('status', '') in ['open', 'done', 'broken']
+        && data.get('dueDate', '') is string
+        && data.get('dueDate', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.get('note', '') is string
+        && data.get('note', '').size() <= 500
+        && (!('promisedAmount' in data) || (data.promisedAmount is int && data.promisedAmount > 0 && data.promisedAmount <= 100000000000))
+        && (!('promisedDate' in data) || (data.promisedDate is string && data.promisedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (data.type != 'promise' || ('promisedDate' in data && data.get('balanceAtPromise', null) is int))
+        && data.keys().hasOnly(['distributorId', 'customerId', 'type', 'dueDate', 'promisedAmount', 'promisedDate',
+          'balanceAtPromise', 'status', 'note', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'brokenAt']);
     }
 
     // A stock location a client may name: store_{id}, dist_{id}, ret_{id} (a
@@ -733,17 +788,48 @@ service cloud.firestore {
       match /customers/{id} {
         allow read: if canReadScoped(companyId, resource.data)
           || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
+        // The credit hold fields (creditHold, creditHoldReason, creditHoldBy,
+        // creditHoldAt) are written only by the setCreditHold function, which
+        // audits every change. No client may create or change them.
         allow create: if sameCompany(companyId)
-          && !hasAnyKey(request.resource.data, ['balance', 'lastBillAt'])
+          && !hasAnyKey(request.resource.data, ['balance', 'lastBillAt', 'creditHold', 'creditHoldReason', 'creditHoldBy', 'creditHoldAt'])
           && (
             isAnyRole(['owner', 'manager'])
             || (isRole('distributor') && sameDistributor(request.resource.data))
           );
         allow update: if sameCompany(companyId)
-          && !changesAny(['balance', 'lastBillAt', 'distributorId'])
+          && !changesAny(['balance', 'lastBillAt', 'distributorId', 'creditHold', 'creditHoldReason', 'creditHoldBy', 'creditHoldAt'])
           && (
             isAnyRole(['owner', 'manager'])
             || (isRole('distributor') && sameDistributor(resource.data))
+          );
+        allow delete: if false;
+      }
+
+      // Follow-ups on a shop's balance: a call, a visit or a promise to pay.
+      // The distributor, the company staff and the rep who made one create and
+      // update them within their distributor; nobody deletes one. A promise
+      // whose date passed without the balance falling is set to 'broken' by
+      // checkCreditRisk. The shop, the distributor and the creator never change.
+      // Actions: customer.read, customer.write
+      match /followUps/{id} {
+        allow read: if canReadScoped(companyId, resource.data)
+          || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data)
+            && resource.data.get('createdBy', '') == request.auth.uid);
+        allow create: if sameCompany(companyId)
+          && validFollowUp(request.resource.data)
+          && isCreator()
+          && (
+            isAnyRole(['owner', 'manager'])
+            || (isAnyRole(['distributor', 'rep']) && sameDistributor(request.resource.data))
+          );
+        allow update: if sameCompany(companyId)
+          && validFollowUp(request.resource.data)
+          && !changesAny(['distributorId', 'customerId', 'createdBy', 'createdAt', 'type', 'balanceAtPromise'])
+          && (
+            isAnyRole(['owner', 'manager'])
+            || (isRole('distributor') && sameDistributor(resource.data))
+            || (isRole('rep') && sameDistributor(resource.data) && resource.data.get('createdBy', '') == request.auth.uid)
           );
         allow delete: if false;
       }
@@ -907,7 +993,8 @@ service cloud.firestore {
       match /invoices/{id} {
         allow read: if canReadOwnScoped(companyId, resource.data);
         allow create: if canCreateFact(companyId, request.resource.data)
-          && request.resource.data.get('type', '') != 'distributor_sale';
+          && request.resource.data.get('type', '') != 'distributor_sale'
+          && creditHoldAllows(companyId, request.resource.data);
         allow update, delete: if false;
       }
 
@@ -1106,13 +1193,6 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['counts', 'updatedAt'])
           && request.resource.data.counts is map
           && request.resource.data.updatedAt == request.time;
-      }
-
-      // Follow-ups on overdue shop credit. Functions write it.
-      // Action: credit.manage
-      match /followUps/{id} {
-        allow read: if canReadScoped(companyId, resource.data);
-        allow write: if false;
       }
 
       // Deposit slips for cheques banked. Functions write it.

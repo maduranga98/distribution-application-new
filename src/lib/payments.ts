@@ -84,6 +84,12 @@ export type Payment = {
   statusReason: string;
   statusChangedAt: Date | null;
   bankedAt: Date | null;
+  /** The deposit slip this cheque was banked on, or ''. */
+  chequeDepositId: string;
+  /** The bank's fee for a bounced cheque (cents), 0 when none. */
+  bounceCharge: number;
+  /** YYYY-MM-DD the cheque bounced, or ''. */
+  bouncedAt: string;
   createdAt: Date | null;
 };
 
@@ -124,6 +130,9 @@ export function parsePayment(id: string, raw: unknown): Payment {
     statusReason: readText(data, 'statusReason'),
     statusChangedAt: readDate(data, 'statusChangedAt'),
     bankedAt: readDate(data, 'bankedAt'),
+    chequeDepositId: readText(data, 'chequeDepositId'),
+    bounceCharge: readInt(data, 'bounceCharge'),
+    bouncedAt: readText(data, 'bouncedAt'),
     createdAt: readDate(data, 'createdAt'),
   };
 }
@@ -287,7 +296,11 @@ export const paymentFormSchema = z
   .superRefine((values, context) => {
     if (values.method === 'cheque') {
       if (values.chequeNo === '') {
-        context.addIssue({ code: 'custom', path: ['chequeNo'], message: 'payments.error.chequeNo' });
+        context.addIssue({
+          code: 'custom',
+          path: ['chequeNo'],
+          message: 'payments.error.chequeNo',
+        });
       }
       if (!isDateString(values.chequeDate)) {
         context.addIssue({
@@ -298,7 +311,11 @@ export const paymentFormSchema = z
       }
     }
     if (values.method === 'bank_transfer' && values.reference === '') {
-      context.addIssue({ code: 'custom', path: ['reference'], message: 'payments.error.reference' });
+      context.addIssue({
+        code: 'custom',
+        path: ['reference'],
+        message: 'payments.error.reference',
+      });
     }
   });
 
@@ -380,10 +397,7 @@ export function hasPaymentFilters(filters: PaymentFilters): boolean {
   return Object.values(filters).some((value) => value !== '');
 }
 
-export function filterPayments(
-  rows: readonly Payment[],
-  filters: PaymentFilters,
-): Payment[] {
+export function filterPayments(rows: readonly Payment[], filters: PaymentFilters): Payment[] {
   return rows.filter((row) => {
     if (filters.type && row.type !== filters.type) return false;
     if (filters.method && row.method !== filters.method) return false;
@@ -409,7 +423,9 @@ export function summarizePayments(rows: readonly Payment[]): PaymentSummary {
 }
 
 /** Text for a payment's reference: the cheque number, the transfer reference, or both. */
-export function referenceOf(payment: Pick<Payment, 'method' | 'reference' | 'chequeNo' | 'bank'>): string {
+export function referenceOf(
+  payment: Pick<Payment, 'method' | 'reference' | 'chequeNo' | 'bank'>,
+): string {
   if (payment.method === 'cheque') {
     return [payment.chequeNo, payment.bank].filter((part) => part !== '').join(' · ');
   }

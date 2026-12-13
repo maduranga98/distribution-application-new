@@ -97,6 +97,9 @@ const PickListPage = lazy(() =>
 const OverviewPage = lazy(() =>
   import('../features/overview/OverviewPage').then((m) => ({ default: m.OverviewPage })),
 );
+const DepositSlipPage = lazy(() =>
+  import('../features/finance/DepositSlipPage').then((m) => ({ default: m.DepositSlipPage })),
+);
 const ChequesPage = lazy(() =>
   import('../features/finance/ChequesPage').then((m) => ({ default: m.ChequesPage })),
 );
@@ -330,6 +333,7 @@ export const router = createBrowserRouter([
                   { path: 'payments', element: <PaymentsPage /> },
                   { path: 'payments/new', element: <RecordPaymentPage /> },
                   { path: 'payments/cheques', element: <ChequesPage /> },
+                  { path: 'payments/cheques/deposits/:id', element: <DepositSlipPage /> },
                   { path: 'payments/:id', element: <PaymentDetailPage /> },
                   { path: 'balances', element: <BalancesPage /> },
                   { path: 'balances/statement/:type/:id', element: <StatementPage /> },

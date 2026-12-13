@@ -10,6 +10,25 @@ import type { AuditActor } from './audit';
 
 export type SetStatusResult = { paymentId: string; status: string; alreadyDone: boolean };
 
+export type DepositRequest = {
+  paymentIds: string[];
+  bankName: string;
+  accountLast4?: string;
+  date: string;
+  requestId: string;
+};
+
+export type DepositResult = {
+  depositId: string;
+  depositNo: string;
+  chequeCount: number;
+  totalAmount: number;
+  alreadyDone: boolean;
+};
+
+/** Why one cheque was refused for a slip, as listed by the function. */
+export type DepositOffender = { paymentId: string; reason: string };
+
 export type RecalcPartyResult = {
   partyType: PartyType;
   partyId: string;
@@ -22,9 +41,16 @@ export type RecalcPartyResult = {
 };
 
 const statusCall = httpsCallable<
-  { paymentId: string; status: 'banked' | 'bounced' | 'cancelled'; reason?: string },
+  {
+    paymentId: string;
+    status: 'banked' | 'bounced' | 'cancelled';
+    reason?: string;
+    bounceCharge?: number;
+    bouncedAt?: string;
+  },
   SetStatusResult
 >(functions, 'setPaymentStatus');
+const depositCall = httpsCallable<DepositRequest, DepositResult>(functions, 'createChequeDeposit');
 const recalcCall = httpsCallable<{ partyType: PartyType; partyId: string }, RecalcPartyResult>(
   functions,
   'recalcPartyBalance',
@@ -35,9 +61,46 @@ export async function setPaymentStatus(
   paymentId: string,
   status: 'banked' | 'bounced' | 'cancelled',
   reason: string,
+  bounce?: { charge: number; date: string },
 ): Promise<SetStatusResult> {
-  const payload = reason === '' ? { paymentId, status } : { paymentId, status, reason };
+  const payload = {
+    paymentId,
+    status,
+    ...(reason === '' ? {} : { reason }),
+    ...(bounce && bounce.charge > 0 ? { bounceCharge: bounce.charge } : {}),
+    ...(bounce && bounce.date !== '' ? { bouncedAt: bounce.date } : {}),
+  };
   return (await statusCall(payload)).data;
+}
+
+/**
+ * Banks the cheques on one deposit slip. The same requestId never makes a second
+ * slip, so a retry after a lost answer returns the first.
+ */
+export async function createChequeDeposit(request: DepositRequest): Promise<DepositResult> {
+  const payload: DepositRequest =
+    request.accountLast4 === undefined || request.accountLast4 === ''
+      ? {
+          paymentIds: request.paymentIds,
+          bankName: request.bankName,
+          date: request.date,
+          requestId: request.requestId,
+        }
+      : request;
+  return (await depositCall(payload)).data;
+}
+
+/** The cheques the function refused, from a failed createChequeDeposit call. */
+export function depositOffenders(error: unknown): DepositOffender[] {
+  if (typeof error !== 'object' || error === null) return [];
+  const details = (error as { details?: unknown }).details;
+  if (!isRecord(details) || !Array.isArray(details.offenders)) return [];
+  const rows: DepositOffender[] = [];
+  for (const item of details.offenders as unknown[]) {
+    if (isRecord(item))
+      rows.push({ paymentId: readText(item, 'paymentId'), reason: readText(item, 'reason') });
+  }
+  return rows;
 }
 
 /** The owner rebuilds one party's balance from its documents. */
@@ -100,7 +163,8 @@ function errorParts(error: unknown): { code: string; message: string; detail: st
   if (typeof error !== 'object' || error === null) return { code: '', message: '', detail: '' };
   const source = error as { code?: unknown; message?: unknown; details?: unknown };
   return {
-    code: typeof source.code === 'string' ? source.code.replace(/^(functions|firestore)\//, '') : '',
+    code:
+      typeof source.code === 'string' ? source.code.replace(/^(functions|firestore)\//, '') : '',
     message: typeof source.message === 'string' ? source.message : '',
     detail: isRecord(source.details) ? readText(source.details, 'code') : '',
   };
@@ -119,6 +183,12 @@ export function financeErrorMessage(error: unknown): string {
     case 'invalid_transition':
       return t('finance.error.transition');
     case 'invalid_request':
+      return t('finance.error.invalid');
+    case 'deposit_rejected':
+      return t('deposit.error.rejected');
+    case 'bounce_only':
+      return t('finance.error.invalid');
+    case 'invalid_date':
       return t('finance.error.invalid');
     default:
       break;

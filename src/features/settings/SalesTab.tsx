@@ -54,6 +54,20 @@ export function SalesTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Compan
               />
             </FormField>
             <FormField
+              label={t('settings.sales.graceDays')}
+              hint={t('settings.sales.graceDaysHint')}
+              error={fieldError(errors.creditGraceDays)}
+            >
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={365}
+                step={1}
+                {...register('creditGraceDays', { valueAsNumber: true })}
+              />
+            </FormField>
+            <FormField
               label={t('settings.sales.maxDiscount')}
               hint={t('settings.sales.maxDiscountHint')}
               error={fieldError(errors.maxRepDiscountPercent)}

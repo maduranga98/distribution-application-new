@@ -4,6 +4,7 @@ import {
   PLATFORM_ADMIN,
   balanceOf,
   callCallable,
+  clientCreate,
   company,
   createCompanyAsPlatformAdmin,
   eventually,
@@ -787,5 +788,181 @@ test('20. the distributor writes off the missing tea and the vehicle is clear', 
   expect(await stockAt(co.companyId, `dist_${distributorLogin.id}`, teaId)).toBe(
     warehouseBefore - 40 + 14,
   );
+  await logout(page);
+});
+
+test('21. a shop on credit hold cannot be billed on credit, but a cash bill goes through', async ({
+  page,
+}) => {
+  const heldShop = await idWhere(co.companyId, 'customers', 'code', 'C003');
+  const distributorUid = await idWhere(co.companyId, 'users', 'role', 'distributor');
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.goto(`/customers/${heldShop}`);
+  await page.getByRole('button', { name: 'Put on credit hold' }).click();
+  const dialog = page.getByRole('dialog', { name: /Put Shop 3 on credit hold/ });
+  await dialog.getByRole('button', { name: 'Put on hold' }).click();
+  await expect(dialog.getByText('Give a reason (up to 200 characters).')).toBeVisible();
+  await dialog.getByRole('textbox', { name: /Reason/ }).fill('Cheque bounced twice');
+  await dialog.getByRole('button', { name: 'Put on hold' }).click();
+  await expect(page.getByText('On credit hold.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Release hold' })).toBeVisible();
+
+  const held = await company(co.companyId).collection('customers').doc(heldShop).get();
+  expect(held.get('creditHold')).toBe(true);
+  expect(held.get('creditHoldReason')).toBe('Cheque bounced twice');
+  expect(held.get('creditHoldBy')).toBe(distributorUid);
+
+  const token = await signIn(distributorLogin.email, distributorLogin.password);
+  const sale = (extra: Record<string, string | number>) => ({
+    type: 'sale',
+    customerId: heldShop,
+    distributorId: distributorLogin.id,
+    total: 50000,
+    date: today(),
+    createdBy: distributorUid,
+    createdAt: new Date(),
+    ...extra,
+  });
+  const base = `companies/${co.companyId}/invoices`;
+  expect(
+    await clientCreate(
+      token,
+      `${base}/inv-hold-credit`,
+      sale({ paymentType: 'credit', paidAmount: 0 }),
+    ),
+  ).toBe(403);
+  expect(
+    await clientCreate(
+      token,
+      `${base}/inv-hold-cash`,
+      sale({ paymentType: 'cash', paidAmount: 50000 }),
+    ),
+  ).toBe(200);
+
+  const credit = await company(co.companyId).collection('invoices').doc('inv-hold-credit').get();
+  const cash = await company(co.companyId).collection('invoices').doc('inv-hold-cash').get();
+  expect(credit.exists).toBe(false);
+  expect(cash.exists).toBe(true);
+
+  // Releasing the hold lets the credit bill through.
+  await page.getByRole('button', { name: 'Release hold' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Release' }).click();
+  await expect(page.getByText('On credit hold.', { exact: true })).toHaveCount(0);
+  expect(
+    await clientCreate(
+      token,
+      `${base}/inv-released-credit`,
+      sale({ paymentType: 'credit', paidAmount: 0 }),
+    ),
+  ).toBe(200);
+  await logout(page);
+});
+
+test('22. a post-dated cheque is deposited once its date comes, then one bounces with a bank charge', async ({
+  page,
+}) => {
+  const shop = await idWhere(co.companyId, 'customers', 'code', 'C004');
+  const distributorUid = await idWhere(co.companyId, 'users', 'role', 'distributor');
+  const token = await signIn(distributorLogin.email, distributorLogin.password);
+  const before = await balanceOf(co.companyId, 'customers', shop);
+
+  const tomorrow = colomboDatePlus(1);
+  const yesterday = colomboDatePlus(-1);
+  const cheque = (chequeNo: string, chequeDate: string, postDated: boolean) => ({
+    type: 'customer',
+    partyId: shop,
+    distributorId: distributorLogin.id,
+    amount: 100000,
+    method: 'cheque',
+    status: 'received',
+    chequeNo,
+    chequeDate,
+    bank: 'Sampath',
+    postDated,
+    allocations: [],
+    receivedBy: distributorUid,
+    createdBy: distributorUid,
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  // Written as the rep app writes it: a create-only fact, which the payment function then applies.
+  const payments = company(co.companyId).collection('payments');
+  await payments.doc('chq-post').set(cheque('900001', tomorrow, true));
+  await payments.doc('chq-ready').set(cheque('900002', yesterday, false));
+
+  // A cheque dated tomorrow cannot go on a slip yet; the function refuses it.
+  await expect(
+    callCallable(
+      'createChequeDeposit',
+      {
+        paymentIds: ['chq-post'],
+        bankName: 'Sampath Bank',
+        date: today(),
+        requestId: 'e2e-early-0001',
+      },
+      token,
+    ),
+  ).rejects.toThrow();
+
+  // The date passes (moved on the document, as the clock cannot be): now it is ready too.
+  await company(co.companyId)
+    .collection('payments')
+    .doc('chq-post')
+    .update({ chequeDate: yesterday });
+
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.goto('/payments/cheques');
+  await expect(page.getByText('900001').first()).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Select all rows' }).check();
+  await page.getByRole('button', { name: /Deposit selected \(2\)/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Deposit these cheques?' });
+  await expect(dialog.getByText('Rs. 2,000.00')).toBeVisible();
+  await dialog.getByRole('textbox', { name: /Bank/ }).fill('Sampath Bank');
+  await dialog.getByRole('button', { name: 'Deposit 2' }).click();
+
+  await expect(page).toHaveURL(/\/payments\/cheques\/deposits\/[^/]+$/);
+  await expect(page.getByRole('heading', { name: 'DEP-000001' })).toBeVisible();
+  await expect(page.getByText('900002')).toBeVisible();
+  const deposits = await company(co.companyId).collection('chequeDeposits').get();
+  expect(deposits.size).toBe(1);
+  expect(deposits.docs[0]?.get('totalAmount')).toBe(200000);
+  for (const id of ['chq-post', 'chq-ready']) {
+    const doc = await company(co.companyId).collection('payments').doc(id).get();
+    expect(doc.get('status')).toBe('banked');
+    expect(doc.get('chequeDepositId')).toBe(deposits.docs[0]?.id);
+  }
+  const afterPayments = await eventually(
+    () => balanceOf(co.companyId, 'customers', shop),
+    (balance) => balance === before - 200000,
+    'shop balance after two cheques',
+  );
+
+  // The bank returns one cheque and charges Rs. 150.00.
+  await page.goto('/payments/chq-ready');
+  await page.getByRole('button', { name: 'Mark bounced' }).click();
+  const bounce = page.getByRole('dialog', { name: /as bounced/ });
+  await bounce.getByRole('textbox', { name: /Reason/ }).fill('Refer to drawer');
+  await bounce.getByRole('textbox', { name: /Bank charge/ }).fill('150');
+  await bounce.getByRole('button', { name: 'Mark bounced' }).click();
+  await expect(bounce).toHaveCount(0);
+
+  const adjustment = await eventually(
+    () => company(co.companyId).collection('balanceAdjustments').doc('bounce_chq-ready').get(),
+    (snap) => snap.exists,
+    'the bounce charge adjustment',
+  );
+  expect(adjustment.get('amount')).toBe(15000);
+  expect(adjustment.get('type')).toBe('correction');
+  expect(adjustment.get('reason')).toBe('Bounce charge');
+  // The cheque comes off the balance again and the bank's fee goes on: +1000.00 +150.00.
+  await eventually(
+    () => balanceOf(co.companyId, 'customers', shop),
+    (balance) => balance === afterPayments + 100000 + 15000,
+    'shop balance after the bounce and its charge',
+  );
+
+  await page.goto(`/customers/${shop}`);
+  await page.getByRole('tab', { name: 'Bounced cheques' }).click();
+  await expect(page.getByText('900002')).toBeVisible();
+  await expect(page.getByText(/1 bounced cheques, Rs\. 150\.00 in bank charges/)).toBeVisible();
   await logout(page);
 });

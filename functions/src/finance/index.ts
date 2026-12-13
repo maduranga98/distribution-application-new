@@ -1,4 +1,12 @@
-export { recalcPartyBalance, setPaymentStatus } from './callables';
+export {
+  createChequeDeposit,
+  recalcPartyBalance,
+  sendCreditReminders,
+  setCreditHold,
+  setPaymentStatus,
+} from './callables';
+export { chequeReminders } from './chequeReminders';
+export { checkCreditRisk } from './creditRisk';
 export { nightlyBalanceCheck } from './drift';
 export {
   onBalanceAdjustmentCreated,
