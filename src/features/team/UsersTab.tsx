@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
+import { Link } from 'react-router-dom';
 import { useCan } from '../../app/useCan';
 import { resetUserPassword, setUserActive } from '../../data/teamApi';
 import { useUserSignIns } from '../../data/useUserSignIns';
@@ -55,9 +56,19 @@ export function UsersTab({ data }: Props) {
         id: 'name',
         header: t('team.users.col.name'),
         accessorFn: (row) => row.displayName,
-        cell: ({ row }) => (
-          <span className="font-medium text-neutral-900">{row.original.displayName}</span>
-        ),
+        cell: ({ row }) =>
+          row.original.role === 'rep' ? (
+            <Link
+              to={`/team/reps/${row.original.uid}?tab=shortages`}
+              onClick={(event) => event.stopPropagation()}
+              aria-label={`${row.original.displayName}: ${t('shortages.rep.openLink')}`}
+              className="font-medium text-neutral-900 hover:underline"
+            >
+              {row.original.displayName}
+            </Link>
+          ) : (
+            <span className="font-medium text-neutral-900">{row.original.displayName}</span>
+          ),
       },
       {
         id: 'role',

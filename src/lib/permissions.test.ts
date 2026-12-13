@@ -51,7 +51,7 @@ describe('permissions table', () => {
       ['loading.read', ['owner', 'manager', 'distributor']],
       ['loading.post', ['distributor']],
       ['closing.read', ['owner', 'manager', 'distributor']],
-      ['closing.review', ['distributor']],
+      ['closing.review', ['owner', 'manager', 'distributor']],
       ['credit.manage', ['owner', 'manager', 'distributor']],
       ['cheque.deposit', ['owner', 'manager', 'distributor']],
       ['marketReturn.read', ['owner', 'manager', 'distributor']],

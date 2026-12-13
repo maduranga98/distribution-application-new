@@ -106,6 +106,51 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/companies/$(companyId)).data.settings.get('mode', 'principal') == 'direct';
     }
 
+    // The declared counts of a day closing: whole numbers only. The stock list is
+    // checked line by line by the functions (rules cannot loop); here its size is bounded.
+    function validDeclared(d) {
+      return d is map
+        && d.keys().hasOnly(['stock', 'cash', 'cheques', 'chequeCount'])
+        && d.stock is list
+        && d.stock.size() <= 200
+        && d.cash is int && d.cash >= 0 && d.cash <= 100000000000
+        && d.cheques is int && d.cheques >= 0 && d.cheques <= 100000000000
+        && d.chequeCount is int && d.chequeCount >= 0 && d.chequeCount <= 1000;
+    }
+
+    // What a rep may write to submit a closing (or resubmit a rejected one): its own
+    // vehicle (from its claims), its own id, its own distributor, status 'submitted',
+    // the declared counts. The key list below is what the finished document may
+    // hold (a resubmitted closing still carries the fields functions wrote); a new
+    // closing is held to the shorter list in its create rule, and a resubmission
+    // may change only a few keys, so a client can never set expected, differences or
+    // the review fields.
+    // Action: closing.read (the rep reads its own)
+    function validClosingSubmission(id, data) {
+      return isRole('rep')
+        && data.keys().hasOnly([
+          'distributorId', 'vehicleId', 'repId', 'date', 'status', 'declared', 'version',
+          'submittedBy', 'submittedAt', 'repNote', 'expected', 'differences', 'expectedVersion',
+          'expectedAt', 'reviewedBy', 'reviewedAt', 'reviewNote', 'history', 'adjustedBy',
+          'adjustedAt', 'hasSurplus', 'shortageCount'
+        ])
+        && sameDistributor(data)
+        && repOwns(data)
+        && hasClaim('vehicleId')
+        && data.vehicleId is string
+        && data.vehicleId == request.auth.token.vehicleId
+        && data.date is string
+        && data.date.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && id == data.vehicleId + '_' + data.date
+        && data.status == 'submitted'
+        && data.version is int
+        && validDeclared(data.declared)
+        && data.submittedBy == request.auth.uid
+        && data.submittedAt == request.time
+        && data.get('repNote', '') is string
+        && data.get('repNote', '').size() <= 300;
+    }
+
     // A GRN that is still a draft: what a client may write. Everything else on a
     // GRN (number, status changes, receipts, discrepancy) is written by the GRN
     // functions. Item lines are checked in full by sendGrn; rules check the shape
@@ -1061,22 +1106,37 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // A rep's day closing: counted cash and stock at the end of the day. A rep
-      // creates its own as 'submitted'; the distributor reviews it, and status
-      // changes (reviewed, reopened) happen only through functions. The rep who
-      // made it, its distributor and staff read it.
+      // A rep's day closing for one vehicle and day. The id is {vehicleId}_{YYYY-MM-DD},
+      // so there is one per vehicle per day. The rep app creates it as 'submitted'
+      // with the declared counts only, for the vehicle in its own claims. A rep never
+      // edits it after submitting, except to resubmit a closing that was rejected
+      // (status back to 'submitted', version + 1, new declared counts). Everything
+      // else on it (expected, differences, status changes, review notes, history) is
+      // written by Cloud Functions: onDayClosingCreated and approveClosing,
+      // rejectClosing, adjustClosing. The rep who made it, its distributor and staff read it.
       // Actions: closing.read, closing.review
       match /dayClosings/{id} {
         allow read: if canReadOwnScoped(companyId, resource.data);
         allow create: if sameCompany(companyId)
+          && validClosingSubmission(id, request.resource.data)
+          && request.resource.data.keys().hasOnly([
+            'distributorId', 'vehicleId', 'repId', 'date', 'status', 'declared', 'version',
+            'submittedBy', 'submittedAt', 'repNote'
+          ])
+          && request.resource.data.version == 1;
+        allow update: if sameCompany(companyId)
           && isRole('rep')
-          && sameDistributor(request.resource.data)
-          && repOwns(request.resource.data)
-          && isCreator()
+          && repOwns(resource.data)
+          && sameDistributor(resource.data)
+          && hasClaim('vehicleId')
+          && resource.data.vehicleId == request.auth.token.vehicleId
+          && resource.data.status == 'rejected'
           && request.resource.data.status == 'submitted'
-          && !hasAnyKey(request.resource.data, ['reviewedBy', 'reviewedAt', 'reviewNote'])
-          && request.resource.data.createdAt == request.time;
-        allow update, delete: if false;
+          && request.resource.data.version == resource.data.version + 1
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['declared', 'status', 'version', 'submittedAt', 'submittedBy', 'repNote'])
+          && validClosingSubmission(id, request.resource.data);
+        allow delete: if false;
       }
 
       // Counters are written only by nextCounter in Cloud Functions. Staff may

@@ -1,9 +1,11 @@
 import { platformEn } from './en.platform';
+import { closingsEn } from './en.closings';
 import { reportsEn } from './en.reports';
 
 /** English dictionary. Add new languages as sibling files with the same keys. */
 export const en = {
   ...reportsEn,
+  ...closingsEn,
   ...platformEn,
   'app.name': 'Company Dashboard',
 

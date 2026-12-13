@@ -6,7 +6,12 @@ import {
 } from 'firebase-admin/firestore';
 import { balanceDistributorId, balanceId, type ParsedLocation } from '../stock/locations';
 import { checkMovement, legsOf, type Movement } from '../stock/movement';
-import type { PlannedMovement } from './plan';
+
+/**
+ * What the ledger needs of a planned movement: its document id and fields.
+ * GRN plans and closing plans both satisfy it; checkMovement validates the fields.
+ */
+export type PlannedMovement = { id: string; data: Record<string, unknown> };
 
 /**
  * Posts stock movements inside the caller's transaction.

@@ -360,6 +360,18 @@ const CLIENT: Q[] = [
     order: [['date', 'asc']],
   },
   { c: 'smsLog', at: 'SMS log page', range: 'createdAt', order: [['createdAt', 'desc']] },
+  // day closings and rep shortages
+  { c: 'dayClosings', at: 'useClosings (company)', order: [['date', 'desc']] },
+  { c: 'dayClosings', at: 'useClosings (distributor)', eq: [D], order: [['date', 'desc']] },
+  { c: 'repShortages', at: 'useRepShortages (company)', order: [['createdAt', 'desc']] },
+  {
+    c: 'repShortages',
+    at: 'useRepShortages (distributor)',
+    eq: [D],
+    order: [['createdAt', 'desc']],
+  },
+  { c: 'loadings', at: 'useLoadingsOn (company)', eq: ['date'] },
+  { c: 'loadings', at: 'useLoadingsOn (distributor)', eq: [D, 'date'] },
   // misc
   { c: 'users', at: 'staff users', eq: ['role'] },
   { c: 'users', at: 'distributor users', eq: [D] },
@@ -385,6 +397,13 @@ const SERVER: Q[] = [
   { c: 'invoices', at: 'idempotent manual bill', eq: ['clientRef'] },
   { c: 'orders', at: 'idempotent placeOrder', eq: ['clientRef'] },
   { c: 'payments', at: 'finance recalc', eq: ['type', 'partyId'] },
+  {
+    c: 'payments',
+    at: 'computeExpected: a rep’s payments for a day',
+    eq: [D, 'receivedBy'],
+    range: 'createdAt',
+  },
+  { c: 'stockBalances', at: 'computeExpected: a vehicle’s stock', eq: ['location'] },
   { c: 'balanceAdjustments', at: 'finance recalc (customer)', eq: ['customerId'] },
   { c: 'balanceAdjustments', at: 'finance recalc (distributor)', eq: ['partyType', 'partyId'] },
   { c: 'financeProcessed', at: 'finance recalc markers', eq: ['partyKey'] },
