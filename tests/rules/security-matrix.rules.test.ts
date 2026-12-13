@@ -411,6 +411,30 @@ describe('derived fields cannot be written by clients', () => {
     await assertSucceeds(db.doc(`${A}/distributors/d9`).set({ name: 'x' }));
   });
 
+  it('distributors: a distributor writes only its own contact fields, never terms or balance', async () => {
+    const own = as(env, 'distributorA1').firestore().doc(`${A}/distributors/d1`);
+    const other = as(env, 'distributorA2').firestore().doc(`${A}/distributors/d1`);
+    await assertSucceeds(own.update({ phone: '+94771112233', notes: 'x', updatedAt: stamp() }));
+    for (const change of [
+      { balance: 1 },
+      { creditLimit: 1 },
+      { tradeDiscountPercent: 1 },
+      { paymentTermsDays: 1 },
+      { code: 'X' },
+      { active: false },
+      { isSelf: true },
+      { name: 'Renamed' },
+    ]) {
+      await assertFails(own.update(change));
+    }
+    await assertFails(other.update({ phone: '+94771112233' }));
+    for (const key of ['storeA', 'repA1', 'ownerB'] as UserKey[]) {
+      await assertFails(
+        as(env, key).firestore().doc(`${A}/distributors/d1`).update({ phone: '+94771112233' }),
+      );
+    }
+  });
+
   it('a customer cannot be moved to another distributor', async () => {
     await assertFails(
       as(env, 'ownerA').firestore().doc(`${A}/customers/c1`).update({

@@ -154,3 +154,30 @@ export async function clientCreate(
   );
   return response.status;
 }
+
+/**
+ * Updates only the named fields of a document as the signed-in user (the REST
+ * equivalent of a client updateDoc), and returns the HTTP status: 200 when the
+ * rules allowed it, 403 when they refused.
+ */
+export async function clientUpdate(
+  idToken: string,
+  path: string,
+  data: Record<string, RestInput>,
+): Promise<number> {
+  const host = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
+  const fields: Record<string, RestValue> = {};
+  for (const [key, value] of Object.entries(data)) fields[key] = toRestValue(value);
+  const mask = Object.keys(data)
+    .map((key) => `updateMask.fieldPaths=${encodeURIComponent(key)}`)
+    .join('&');
+  const response = await fetch(
+    `http://${host}/v1/projects/${PROJECT_ID}/databases/(default)/documents/${path}?${mask}&currentDocument.exists=true`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+      body: JSON.stringify({ fields }),
+    },
+  );
+  return response.status;
+}

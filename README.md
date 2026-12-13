@@ -98,6 +98,7 @@ GCLOUD_PROJECT=demo-distribution npm run seed:platform
 **End-to-end scenarios** (`e2e/principal.spec.ts`, `e2e/direct.spec.ts`) drive the real app in Chromium against the real functions and rules:
 
 - Principal mode: the platform admin creates a company; the owner finishes the setup checklist and imports distributors, products and opening stock; creates a distributor, a rep and a store login; the distributor imports customers; the owner raises and sends a GRN; the distributor receives it 5 short and the shortage returns to the store; the distributor places an order; the company accepts, sends to store, the store confirms it set, the company bills it (10 percent trade discount, 18 percent VAT, due in 30 days: Rs. 2,124.00), dispatches it; exactly one SMS reaches the fake provider; the distributor's payment settles the bill. Stock and balances are read from Firestore and checked after every step.
+- My business: a distributor opens its own profile at `/my-business` (the same tabs staff see at `/distributors/:id`, from one registry in `src/features/distributors/profileTabs.tsx`), edits its contact details, and sees the terms the company set read-only.
 - Direct mode: a company in direct mode hides Orders, Bills and Distributors; a self GRN is approved on the spot and lands in the company's own stock.
 
 Playwright needs Chromium. Where it is not installed: `npx playwright install chromium`. To run one file against emulators you started yourself: `GCLOUD_PROJECT=demo-distribution npx playwright test e2e/direct.spec.ts`.

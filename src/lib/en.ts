@@ -3008,6 +3008,22 @@ export const en = {
   'customers.bounces.empty.title': 'No bounced cheques',
   'customers.bounces.empty.body': 'Cheques from this shop that the bank returns appear here.',
   'distributors.tab.cheques': 'Cheques',
+
+  'nav.myBusiness': 'My business',
+  'distributors.myBusiness.noneTitle': 'No business is linked to this login',
+  'distributors.myBusiness.noneBody': 'Ask the company to check your account.',
+  'distributors.contact.edit': 'Edit contact details',
+  'distributors.contact.title': 'Edit contact details',
+  'distributors.contact.hint':
+    'You can change how the company reaches you. Terms and credit are set by the company.',
+  'distributors.contact.saved': 'Contact details saved',
+  'distributors.terms.title': 'Your terms',
+  'distributors.terms.discount': 'Trade discount',
+  'distributors.terms.discountValue': '{percent}%',
+  'distributors.terms.paymentTerms': 'Payment terms',
+  'distributors.terms.daysValue': '{days} days',
+  'distributors.terms.note':
+    'These terms are set by the company. Contact the company to change them.',
 } as const;
 
 export type MessageKey = keyof typeof en;

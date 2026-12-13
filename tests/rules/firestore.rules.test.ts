@@ -425,6 +425,11 @@ const PROBES: Partial<Record<Action, Probe>> = {
  */
 const NOT_IN_RULES: readonly Action[] = [
   'dashboard.open',
+  // A narrower second update rule on distributors/{id}: a distributor edits its own
+  // contact fields. Owner and manager reach the same fields through masterData.write,
+  // so a per-role probe cannot tell the two apart; tests/rules/distributors.rules.test.ts
+  // and the security matrix pin the allowed and refused fields instead.
+  'distributor.updateContact',
   'order.create',
   'order.advance',
   'grn.send',

@@ -58,6 +58,9 @@ const DistributorImportPage = lazy(() =>
     default: m.DistributorImportPage,
   })),
 );
+const MyBusinessPage = lazy(() =>
+  import('../features/distributors/MyBusinessPage').then((m) => ({ default: m.MyBusinessPage })),
+);
 const DistributorsPage = lazy(() =>
   import('../features/distributors/DistributorsPage').then((m) => ({
     default: m.DistributorsPage,
@@ -301,6 +304,10 @@ export const router = createBrowserRouter([
                   { path: 'distributors', element: <DistributorsPage /> },
                   { path: 'distributors/import', element: <DistributorImportPage /> },
                   { path: 'distributors/:id', element: <DistributorDetailPage /> },
+                  {
+                    element: <RequireRole roles={['distributor']} redirectTo="/" />,
+                    children: [{ path: 'my-business', element: <MyBusinessPage /> }],
+                  },
                   { path: 'products', element: <ProductsPage /> },
                   { path: 'products/import', element: <ProductImportPage /> },
                   { path: 'products/price-lists', element: <PriceListsPage /> },

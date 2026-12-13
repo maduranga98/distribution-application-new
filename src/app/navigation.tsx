@@ -136,6 +136,15 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         modes: PRINCIPAL_ONLY,
       },
       {
+        // The distributor's own profile. In direct mode the profile is the company
+        // settings page, so the item is hidden.
+        to: '/my-business',
+        titleKey: 'nav.myBusiness',
+        icon: DistributorsIcon,
+        roles: ['distributor'],
+        modes: PRINCIPAL_ONLY,
+      },
+      {
         to: '/products',
         titleKey: 'nav.products',
         icon: ProductsIcon,
