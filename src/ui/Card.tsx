@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 type CardProps = {
   title?: string;
@@ -10,11 +10,19 @@ type CardProps = {
 };
 
 export function Card({ title, actions, flush = false, className = '', children }: CardProps) {
+  const titleId = useId();
   return (
-    <section className={`rounded-xl border border-neutral-200 bg-white ${className}`}>
+    <section
+      aria-labelledby={title ? titleId : undefined}
+      className={`rounded-xl border border-neutral-200 bg-white ${className}`}
+    >
       {(title || actions) && (
         <div className="flex items-center justify-between gap-3 border-b border-neutral-100 px-5 py-3">
-          {title && <h2 className="text-sm font-semibold text-neutral-900">{title}</h2>}
+          {title && (
+            <h2 id={titleId} className="text-sm font-semibold text-neutral-900">
+              {title}
+            </h2>
+          )}
           {actions}
         </div>
       )}

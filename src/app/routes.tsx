@@ -156,6 +156,17 @@ const TeamPage = lazy(() =>
 const ReportsPage = lazy(() =>
   import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 );
+const ClosingsPage = lazy(() =>
+  import('../features/closings/ClosingsPage').then((m) => ({ default: m.ClosingsPage })),
+);
+const ClosingDetailPage = lazy(() =>
+  import('../features/closings/ClosingDetailPage').then((m) => ({
+    default: m.ClosingDetailPage,
+  })),
+);
+const RepPage = lazy(() =>
+  import('../features/team/RepPage').then((m) => ({ default: m.RepPage })),
+);
 const ReportRoute = lazy(() =>
   import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportRoute })),
 );
@@ -271,7 +282,8 @@ export const router = createBrowserRouter([
                     ],
                   },
                   { path: 'loading/:id', element: <LoadingDetailPage /> },
-                  { path: 'closings', element: <PlaceholderPage titleKey="nav.closings" /> },
+                  { path: 'closings', element: <ClosingsPage /> },
+                  { path: 'closings/:id', element: <ClosingDetailPage /> },
                   {
                     path: 'market-returns',
                     element: <PlaceholderPage titleKey="nav.marketReturns" />,
@@ -313,6 +325,7 @@ export const router = createBrowserRouter([
                   { path: 'customers/import', element: <CustomerImportPage /> },
                   { path: 'customers/:id', element: <CustomerDetailPage /> },
                   { path: 'team', element: <TeamPage /> },
+                  { path: 'team/reps/:id', element: <RepPage /> },
                   { path: 'reps', element: <Navigate to="/team" replace /> },
                   { path: 'payments', element: <PaymentsPage /> },
                   { path: 'payments/new', element: <RecordPaymentPage /> },

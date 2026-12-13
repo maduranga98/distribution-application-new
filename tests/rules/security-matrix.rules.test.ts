@@ -288,7 +288,8 @@ const MATRIX: Entry[] = [
     readers: OF_D1,
     clientWritable: false,
   })),
-  // A rep creates its own closing (see 'day closings' below); nobody updates it.
+  // A rep creates its own closing and resubmits it once rejected (see 'day closings'
+  // below and closings.rules.test.ts); nobody else writes it from a client.
   {
     path: '/dayClosings/dc1',
     data: { distributorId: 'd1', repId: 'rep1', status: 'submitted' },
@@ -423,40 +424,50 @@ describe('cross-distributor writes', () => {
 });
 
 describe('day closings', () => {
+  const DATE = '2026-12-10';
   const closing = (extra: Record<string, unknown> = {}) => ({
     distributorId: 'd1',
+    vehicleId: 'v1',
     repId: USERS.repA1.uid,
+    date: DATE,
     status: 'submitted',
-    createdBy: USERS.repA1.uid,
-    createdAt: stamp(),
+    version: 1,
+    declared: { stock: [{ productId: 'p1', qty: 5 }], cash: 1000, cheques: 0, chequeCount: 0 },
+    submittedBy: USERS.repA1.uid,
+    submittedAt: stamp(),
     ...extra,
   });
 
-  it('lets a rep create its own submitted closing', async () => {
+  it('lets a rep create its own vehicle’s submitted closing', async () => {
     const db = as(env, 'repA1').firestore();
-    await assertSucceeds(db.doc(`${A}/dayClosings/new1`).set(closing()));
+    await assertSucceeds(db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing()));
   });
 
-  it('refuses a closing for another rep, another distributor, or in another status', async () => {
+  it('refuses a closing for another rep, vehicle or distributor, or in another status', async () => {
     const db = as(env, 'repA1').firestore();
-    await assertFails(db.doc(`${A}/dayClosings/n1`).set(closing({ repId: 'rep2' })));
-    await assertFails(db.doc(`${A}/dayClosings/n2`).set(closing({ createdBy: 'rep2' })));
-    await assertFails(db.doc(`${A}/dayClosings/n3`).set(closing({ distributorId: 'd2' })));
-    await assertFails(db.doc(`${A}/dayClosings/n4`).set(closing({ status: 'reviewed' })));
-    await assertFails(db.doc(`${A}/dayClosings/n5`).set(closing({ reviewedBy: 'x' })));
-    await assertFails(db.doc(`${A}/dayClosings/n6`).set(closing({ createdAt: new Date() })));
+    await assertFails(db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ repId: 'rep2' })));
+    await assertFails(db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ submittedBy: 'rep2' })));
+    await assertFails(db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ distributorId: 'd2' })));
+    await assertFails(db.doc(`${A}/dayClosings/v2_${DATE}`).set(closing({ vehicleId: 'v2' })));
+    await assertFails(db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ status: 'approved' })));
+    await assertFails(db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ reviewedBy: 'x' })));
+    await assertFails(db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ expected: {} })));
+    await assertFails(
+      db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ submittedAt: new Date() })),
+    );
+    await assertFails(db.doc(`${A}/dayClosings/not-the-id`).set(closing()));
   });
 
   it('refuses every other role, and every update or status change', async () => {
     for (const key of ['ownerA', 'managerA', 'storeA', 'distributorA1', 'distributorA2'] as const) {
       const db = as(env, key).firestore();
       await assertFails(
-        db.doc(`${A}/dayClosings/by-${key}`).set(closing({ createdBy: USERS[key].uid })),
+        db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ submittedBy: USERS[key].uid })),
       );
     }
     for (const key of EVERYONE_A) {
       const db = as(env, key).firestore();
-      await assertFails(db.doc(`${A}/dayClosings/dc1`).update({ status: 'reviewed' }));
+      await assertFails(db.doc(`${A}/dayClosings/dc1`).update({ status: 'approved' }));
     }
   });
 

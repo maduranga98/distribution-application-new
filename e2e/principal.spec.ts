@@ -1,11 +1,14 @@
+import { FieldValue } from 'firebase-admin/firestore';
 import { expect, test } from '@playwright/test';
 import {
   PLATFORM_ADMIN,
   balanceOf,
+  callCallable,
   company,
   createCompanyAsPlatformAdmin,
   eventually,
   idWhere,
+  signIn,
   stockAt,
   type CreatedCompany,
 } from './emulators';
@@ -462,18 +465,19 @@ test('15. the distributor loads a vehicle; the warehouse and the vehicle stock m
   const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
   const warehouse = `dist_${distributorLogin.id}`;
   // Vehicles are set up by the company; the fixture stands in for that step.
-  const vehicle = await company(co.companyId)
+  const vehicle = await company(co.companyId).collection('vehicles').add({
+    registrationNo: 'WP CAB-1234',
+    type: 'van',
+    capacityKg: 1000,
+    distributorId: distributorLogin.id,
+    repId: null,
+    locationType: 'vehicle',
+    active: true,
+  });
+  await company(co.companyId)
     .collection('vehicles')
-    .add({
-      registrationNo: 'WP CAB-1234',
-      type: 'van',
-      capacityKg: 1000,
-      distributorId: distributorLogin.id,
-      repId: null,
-      locationType: 'vehicle',
-      active: true,
-    });
-  await company(co.companyId).collection('vehicles').doc(vehicle.id).update({ locationId: vehicle.id });
+    .doc(vehicle.id)
+    .update({ locationId: vehicle.id });
 
   const before = await stockAt(co.companyId, warehouse, teaId);
   expect(before).toBeGreaterThanOrEqual(40);
@@ -515,5 +519,273 @@ test('15. the distributor loads a vehicle; the warehouse and the vehicle stock m
   expect(moves.docs[0]?.get('type')).toBe('load');
   expect(moves.docs[0]?.get('fromLocation')).toBe(warehouse);
   expect(moves.docs[0]?.get('toLocation')).toBe(vehicle.id);
+  await logout(page);
+});
+
+// ---------------------------------------------------------------- day closing
+//
+// The load is posted as the 'load' stock movement the loading function writes
+// (the loading UI itself is covered by test 15). The rep app is not built yet either,
+// so the rep's invoice, payment and closing are written as the rep app will write
+// them (the rules for those writes are covered in tests/rules). Everything after
+// that is real: the stock triggers, onDayClosingCreated and the dashboard.
+
+const VEHICLE_ID = 'veh-closing-1';
+let repUid = '';
+let warehouseBefore = 0;
+let customerId = '';
+
+function today(): string {
+  return colomboDatePlus(0);
+}
+
+test('16. the distributor loads 40 teas onto the vehicle and sees it is not yet closed', async ({
+  page,
+}) => {
+  const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
+  repUid = await idWhere(co.companyId, 'users', 'role', 'rep');
+  customerId = await idWhere(co.companyId, 'customers', 'code', 'C001');
+  const dist = `dist_${distributorLogin.id}`;
+  warehouseBefore = await stockAt(co.companyId, dist, teaId);
+
+  await company(co.companyId).collection('vehicles').doc(VEHICLE_ID).set({
+    registrationNo: 'WP CAB-9999',
+    type: 'van',
+    capacityKg: 1000,
+    distributorId: distributorLogin.id,
+    repId: repUid,
+    locationType: 'vehicle',
+    locationId: VEHICLE_ID,
+    active: true,
+  });
+  await company(co.companyId).collection('loadings').doc('load-e2e-1').set({
+    distributorId: distributorLogin.id,
+    vehicleId: VEHICLE_ID,
+    date: today(),
+    status: 'posted',
+  });
+  await company(co.companyId).collection('stockMovements').doc('load-e2e-1').set({
+    type: 'load',
+    productId: teaId,
+    qty: 40,
+    fromLocation: dist,
+    toLocation: VEHICLE_ID,
+    refType: 'loading',
+    refId: 'load-e2e-1',
+    note: 'Morning load',
+    createdBy: distributorLogin.id,
+    createdAt: FieldValue.serverTimestamp(),
+    distributorId: distributorLogin.id,
+  });
+  await eventually(
+    () => stockAt(co.companyId, VEHICLE_ID, teaId),
+    (qty) => qty === 40,
+    'stock on the vehicle after loading',
+  );
+  expect(await stockAt(co.companyId, dist, teaId)).toBe(warehouseBefore - 40);
+
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.goto('/closings');
+  const strip = page.getByRole('region', { name: 'Not yet closed today' });
+  await expect(strip).toBeVisible();
+  await expect(strip.getByText('WP CAB-9999')).toBeVisible();
+  await logout(page);
+});
+
+test('17. the rep sells 25 teas through the invoice path and takes Rs. 1,500.00 in cash', async () => {
+  const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
+  await company(co.companyId)
+    .collection('invoices')
+    .doc('inv-closing-1')
+    .set({
+      type: 'sale',
+      number: 'INV-RVK-000001',
+      customerId,
+      distributorId: distributorLogin.id,
+      vehicleId: VEHICLE_ID,
+      repId: repUid,
+      lines: [{ productId: teaId, qty: 25 }],
+      total: 250000,
+      date: today(),
+      createdBy: repUid,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  await eventually(
+    () => stockAt(co.companyId, VEHICLE_ID, teaId),
+    (qty) => qty === 15,
+    'stock on the vehicle after the sale',
+  );
+
+  await company(co.companyId).collection('payments').doc('pay-closing-1').set({
+    type: 'customer',
+    partyId: customerId,
+    distributorId: distributorLogin.id,
+    repId: repUid,
+    receivedBy: repUid,
+    createdBy: repUid,
+    amount: 150000,
+    method: 'cash',
+    status: 'received',
+    allocations: [],
+    note: '',
+    createdAt: FieldValue.serverTimestamp(),
+  });
+});
+
+test('18. the rep closes the day one tea and Rs. 10.00 short; the figures are worked out', async ({
+  page,
+}) => {
+  const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
+  const id = `${VEHICLE_ID}_${today()}`;
+  await company(co.companyId)
+    .collection('dayClosings')
+    .doc(id)
+    .set({
+      distributorId: distributorLogin.id,
+      vehicleId: VEHICLE_ID,
+      repId: repUid,
+      date: today(),
+      status: 'submitted',
+      version: 1,
+      declared: {
+        stock: [{ productId: teaId, qty: 14 }],
+        cash: 140000,
+        cheques: 0,
+        chequeCount: 0,
+      },
+      submittedBy: repUid,
+      submittedAt: FieldValue.serverTimestamp(),
+    });
+
+  // onDayClosingCreated writes what the books expect, and the differences.
+  const closing = await eventually(
+    () => company(co.companyId).collection('dayClosings').doc(id).get(),
+    (snap) => snap.get('expectedVersion') === 1,
+    'the expected figures',
+  );
+  expect(closing.get('expected')).toEqual({
+    stock: [{ productId: teaId, qty: 15 }],
+    cash: 150000,
+    cheques: 0,
+    chequeCount: 0,
+  });
+  expect(closing.get('differences')).toEqual({
+    stock: [{ productId: teaId, qty: -1 }],
+    cash: -10000,
+    cheques: 0,
+  });
+
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.goto('/closings');
+  await expect(
+    page.getByRole('region', { name: 'Not yet closed today' }).getByText('WP CAB-9999'),
+  ).toHaveCount(0);
+  await page.getByRole('row', { name: /WP CAB-9999/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/closings/${id}$`));
+  const stock = page.getByRole('region', { name: 'Stock' });
+  await expect(stock.getByRole('row', { name: /Tea 100g/ })).toContainText('15 pcs');
+  await expect(stock.getByRole('row', { name: /Tea 100g/ })).toContainText('14 pcs');
+  await expect(stock.getByRole('row', { name: /Tea 100g/ })).toContainText('-1 pcs');
+  await expect(page.getByRole('region', { name: 'Cash' })).toContainText('-Rs. 100.00');
+  await logout(page);
+});
+
+test('19. the distributor approves: the counted teas return to the warehouse, one stays on the vehicle', async ({
+  page,
+}) => {
+  const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
+  const id = `${VEHICLE_ID}_${today()}`;
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.goto(`/closings/${id}`);
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Approve' }).click();
+
+  await eventually(
+    async () => (await company(co.companyId).collection('dayClosings').doc(id).get()).get('status'),
+    (status) => status === 'approved',
+    'closing approved',
+  );
+
+  // Warehouse: 55 + the 14 counted. Vehicle: 15 expected - 14 unloaded = 1 left, not written off.
+  await eventually(
+    () => stockAt(co.companyId, `dist_${distributorLogin.id}`, teaId),
+    (qty) => qty === warehouseBefore - 40 + 14,
+    'warehouse stock after the unload',
+  );
+  expect(await stockAt(co.companyId, VEHICLE_ID, teaId)).toBe(1);
+
+  const unload = await company(co.companyId)
+    .collection('stockMovements')
+    .doc(`clo_${id}_ul_${teaId}`)
+    .get();
+  expect(unload.data()).toMatchObject({ type: 'unload', qty: 14, refType: 'closing', refId: id });
+
+  const shortage = await company(co.companyId)
+    .collection('repShortages')
+    .doc(`sh_${id}_${teaId}`)
+    .get();
+  expect(shortage.data()).toMatchObject({
+    kind: 'stock',
+    qty: 1,
+    valueAtCost: 8000,
+    status: 'open',
+    repId: repUid,
+  });
+  const handover = await company(co.companyId).collection('cashHandovers').doc(id).get();
+  expect(handover.data()).toMatchObject({
+    expectedCash: 150000,
+    receivedCash: 140000,
+    difference: -10000,
+  });
+  const cash = await company(co.companyId).collection('repShortages').doc(`sh_${id}_cash`).get();
+  expect(cash.data()).toMatchObject({ kind: 'cash', valueAtCost: 10000, status: 'open' });
+
+  // Approving again writes nothing: the second call reports it was already done.
+  const before = (await company(co.companyId).collection('stockMovements').get()).size;
+  const token = await signIn(distributorLogin.email, distributorLogin.password);
+  const second = await callCallable<{ alreadyDone: boolean }>(
+    'approveClosing',
+    { closingId: id },
+    token,
+  );
+  expect(second.alreadyDone).toBe(true);
+  expect((await company(co.companyId).collection('stockMovements').get()).size).toBe(before);
+  expect(await stockAt(co.companyId, `dist_${distributorLogin.id}`, teaId)).toBe(
+    warehouseBefore - 40 + 14,
+  );
+  await logout(page);
+});
+
+test('20. the distributor writes off the missing tea and the vehicle is clear', async ({
+  page,
+}) => {
+  const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.goto('/closings');
+  await page.getByRole('button', { name: 'View shortages' }).click();
+  await page
+    .getByRole('row', { name: /Tea 100g/ })
+    .getByRole('button', { name: 'Resolve' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Resolve this shortage' });
+  await chooseOption(dialog.getByRole('combobox', { name: 'How is it resolved?' }), 'Written off');
+  await dialog.getByRole('button', { name: 'Resolve' }).click();
+  await expect(dialog.getByText('A note is required to write off or waive.')).toBeVisible();
+  await dialog.getByRole('textbox', { name: /Note/ }).fill('Damaged on the road');
+  await dialog.getByRole('button', { name: 'Resolve' }).click();
+
+  await eventually(
+    () => stockAt(co.companyId, VEHICLE_ID, teaId),
+    (qty) => qty === 0,
+    'vehicle stock after the write-off',
+  );
+  const open = await company(co.companyId)
+    .collection('repShortages')
+    .where('status', '==', 'open')
+    .get();
+  expect(open.docs.map((d) => d.get('kind'))).toEqual(['cash']);
+  expect(await stockAt(co.companyId, `dist_${distributorLogin.id}`, teaId)).toBe(
+    warehouseBefore - 40 + 14,
+  );
   await logout(page);
 });
