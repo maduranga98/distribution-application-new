@@ -4,6 +4,7 @@ import { nextStatuses, type Payment } from '../../lib/payments';
 import { t } from '../../lib/i18n';
 import { Button, ConfirmDialog, useToast } from '../../ui';
 import { ReasonModal } from '../grn/ReasonModal';
+import { BounceModal } from './BounceModal';
 
 type Props = {
   payment: Payment;
@@ -58,6 +59,19 @@ export function PaymentActions({ payment, allowed, size = 'md' }: Props) {
     close();
   };
 
+  const bounce = async (values: { reason: string; charge: number; date: string }) => {
+    try {
+      await setPaymentStatus(payment.id, 'bounced', values.reason, {
+        charge: values.charge,
+        date: values.date,
+      });
+    } catch (caught) {
+      throw new Error(financeErrorMessage(caught), { cause: caught });
+    }
+    toast.show(t('payments.toast.bounced', { number: label }), { tone: 'success' });
+    close();
+  };
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       {next.includes('banked') && (
@@ -71,7 +85,12 @@ export function PaymentActions({ payment, allowed, size = 'md' }: Props) {
         </Button>
       )}
       {next.includes('cancelled') && (
-        <Button size={size} variant="ghost" className="text-red-700" onClick={() => setDialog('cancel')}>
+        <Button
+          size={size}
+          variant="ghost"
+          className="text-red-700"
+          onClick={() => setDialog('cancel')}
+        >
           {t('payments.action.cancel')}
         </Button>
       )}
@@ -85,15 +104,11 @@ export function PaymentActions({ payment, allowed, size = 'md' }: Props) {
         onCancel={close}
         onConfirm={() => void bank()}
       />
-      <ReasonModal
+      <BounceModal
         open={dialog === 'bounce'}
         title={t('payments.bounce.title', { number: label })}
-        description={t('payments.bounce.body')}
-        label={t('payments.reason')}
-        confirmLabel={t('payments.action.bounce')}
-        required
         onClose={close}
-        onSubmit={reverse('bounced')}
+        onSubmit={bounce}
       />
       <ReasonModal
         open={dialog === 'cancel'}

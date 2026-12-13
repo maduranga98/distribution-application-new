@@ -45,6 +45,14 @@ describe('parseNotification', () => {
   });
 });
 
+describe('notificationKey for cheque reminders', () => {
+  it('tells due cheques from stale ones', () => {
+    const base = { status: 'placed', audience: 'distributor', kind: 'cheques' } as const;
+    expect(notificationKey({ ...base, variant: 'due' })).toBe('notifications.cheques.due');
+    expect(notificationKey({ ...base, variant: 'stale' })).toBe('notifications.cheques.stale');
+  });
+});
+
 describe('notificationKey', () => {
   it('has a message for every status a bell can show', () => {
     expect(notificationKey({ status: 'placed', audience: 'company' })).toBe(

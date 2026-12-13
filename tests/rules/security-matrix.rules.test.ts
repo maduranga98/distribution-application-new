@@ -275,7 +275,6 @@ const MATRIX: Entry[] = [
     'cashHandovers',
     'repShortages',
     'stocktakes',
-    'followUps',
     'chequeDeposits',
     'cashbook',
     'expenses',
@@ -288,6 +287,21 @@ const MATRIX: Entry[] = [
     readers: OF_D1,
     clientWritable: false,
   })),
+  // Follow-ups on a shop's balance: the distributor and company staff write them
+  // within the distributor (tests/rules/credit.rules.test.ts); a rep reads only its own.
+  {
+    path: '/followUps/x1',
+    data: {
+      distributorId: 'd1',
+      customerId: 'c1',
+      type: 'call',
+      status: 'open',
+      dueDate: '2026-12-13',
+      note: '',
+    },
+    readers: OF_D1,
+    clientWritable: true,
+  },
   // A rep creates its own closing and resubmits it once rejected (see 'day closings'
   // below and closings.rules.test.ts); nobody else writes it from a client.
   {
@@ -376,6 +390,11 @@ describe('derived fields cannot be written by clients', () => {
     const db = as(env, 'distributorA1').firestore();
     await assertFails(db.doc(`${A}/customers/c1`).update({ balance: 5000 }));
     await assertFails(db.doc(`${A}/customers/c1`).update({ lastBillAt: new Date() }));
+    await assertFails(db.doc(`${A}/customers/c1`).update({ creditHold: true }));
+    await assertFails(db.doc(`${A}/customers/c1`).update({ creditHoldReason: 'x' }));
+    await assertFails(
+      db.doc(`${A}/customers/new2`).set({ distributorId: 'd1', name: 'N', creditHold: true }),
+    );
     await assertFails(
       db.doc(`${A}/customers/new`).set({ distributorId: 'd1', name: 'N', balance: 1 }),
     );

@@ -6,7 +6,7 @@ import { isRecord, readDate, readInt, readText } from './readers';
 export type OrderNotification = {
   id: string;
   /** 'order' for an order event; 'sms' for a message that failed for good; 'loading' for a cancelled loading; 'finance' for a balance drift. */
-  kind: 'order' | 'sms' | 'finance' | 'loading';
+  kind: 'order' | 'sms' | 'finance' | 'loading' | 'credit' | 'cheques';
   audience: 'company' | 'store' | 'distributor';
   orderId: string;
   orderNo: string;
@@ -18,6 +18,8 @@ export type OrderNotification = {
   lineCount: number;
   /** For a finance note: how many balances differ from their documents. */
   count: number;
+  /** For a cheques or credit note: which kind ('due' or 'stale'), or ''. */
+  variant: string;
   createdAt: Date | null;
 };
 
@@ -28,7 +30,11 @@ export function parseNotification(id: string, raw: unknown): OrderNotification {
   return {
     id,
     kind:
-      data.kind === 'sms' || data.kind === 'finance' || data.kind === 'loading'
+      data.kind === 'sms' ||
+      data.kind === 'finance' ||
+      data.kind === 'loading' ||
+      data.kind === 'credit' ||
+      data.kind === 'cheques'
         ? data.kind
         : 'order',
     audience: audience === 'store' || audience === 'distributor' ? audience : 'company',
@@ -40,17 +46,23 @@ export function parseNotification(id: string, raw: unknown): OrderNotification {
     distributorName: readText(data, 'distributorName'),
     lineCount: readInt(data, 'lineCount'),
     count: readInt(data, 'count'),
+    variant: readText(data, 'type'),
     createdAt: readDate(data, 'createdAt'),
   };
 }
 
 /** The message key of an event, as seen by the audience it was written for. */
 export function notificationKey(
-  note: Pick<OrderNotification, 'status' | 'audience'> & Partial<Pick<OrderNotification, 'kind'>>,
+  note: Pick<OrderNotification, 'status' | 'audience'> &
+    Partial<Pick<OrderNotification, 'kind' | 'variant'>>,
 ): MessageKey {
   if (note.kind === 'sms') return 'notifications.sms.failed';
   if (note.kind === 'finance') return 'notifications.finance.drift';
   if (note.kind === 'loading') return 'notifications.loading.cancelled';
+  if (note.kind === 'credit') return 'notifications.credit.risk';
+  if (note.kind === 'cheques') {
+    return note.variant === 'stale' ? 'notifications.cheques.stale' : 'notifications.cheques.due';
+  }
   if (note.status === 'cancelled') {
     return note.audience === 'company'
       ? 'notifications.order.cancelledByDistributor'

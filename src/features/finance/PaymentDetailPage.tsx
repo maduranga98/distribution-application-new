@@ -5,6 +5,7 @@ import { useCustomer } from '../../data/useCustomer';
 import { useDistributor } from '../../data/useDistributors';
 import { useInvoiceNumbers } from '../../data/useInvoiceNumbers';
 import { usePayment, usePaymentShares } from '../../data/usePayments';
+import { DEPOSITS_PATH } from '../../lib/cheques';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { t } from '../../lib/i18n';
 import { formatLkr } from '../../lib/money';
@@ -70,7 +71,10 @@ function PaymentDetail({ payment }: { payment: Payment }) {
   const access = useFinanceAccess();
   const company = useCompanySettings(access.companyId);
   const isDistributorPayment = payment.type === 'distributor';
-  const distributor = useDistributor(isDistributorPayment ? access.companyId : null, payment.partyId);
+  const distributor = useDistributor(
+    isDistributorPayment ? access.companyId : null,
+    payment.partyId,
+  );
   const customer = useCustomer(isDistributorPayment ? null : access.companyId, payment.partyId);
   const shares = usePaymentShares(access.companyId, payment.id, access.distributorId);
 
@@ -82,14 +86,21 @@ function PaymentDetail({ payment }: { payment: Payment }) {
   const numberOf = (invoiceId: string) =>
     (numbers.status === 'ready' ? numbers.value.get(invoiceId) : undefined) ?? invoiceId;
 
-  const party =
-    isDistributorPayment
-      ? distributor.status === 'ready'
-        ? { name: distributor.distributor.name, address: distributor.distributor.address, phone: distributor.distributor.phone }
-        : null
-      : customer.status === 'ready'
-        ? { name: customer.value.name, address: customer.value.address, phone: customer.value.phones[0] ?? '' }
-        : null;
+  const party = isDistributorPayment
+    ? distributor.status === 'ready'
+      ? {
+          name: distributor.distributor.name,
+          address: distributor.distributor.address,
+          phone: distributor.distributor.phone,
+        }
+      : null
+    : customer.status === 'ready'
+      ? {
+          name: customer.value.name,
+          address: customer.value.address,
+          phone: customer.value.phones[0] ?? '',
+        }
+      : null;
   const partyName = party?.name ?? payment.partyId;
 
   const applied = shareRows.filter((row) => row.status === 'applied');
@@ -158,8 +169,33 @@ function PaymentDetail({ payment }: { payment: Payment }) {
             {payment.statusReason && (
               <Fact label={t('payments.detail.reason')} value={payment.statusReason} />
             )}
+            {payment.status === 'bounced' && payment.bouncedAt !== '' && (
+              <Fact label={t('payments.detail.bouncedAt')} value={formatDate(payment.bouncedAt)} />
+            )}
+            {payment.bounceCharge > 0 && (
+              <Fact
+                label={t('payments.detail.bounceCharge')}
+                value={formatLkr(payment.bounceCharge)}
+              />
+            )}
+            {payment.chequeDepositId !== '' && (
+              <div>
+                <dt className="text-sm text-neutral-500">{t('payments.detail.deposit')}</dt>
+                <dd className="mt-0.5 text-sm">
+                  <Link
+                    to={`${DEPOSITS_PATH}/${payment.chequeDepositId}`}
+                    className="font-medium text-accent-700 hover:underline"
+                  >
+                    {t('payments.detail.depositLink')}
+                  </Link>
+                </dd>
+              </div>
+            )}
             {payment.statusChangedAt && (
-              <Fact label={t('payments.detail.changedAt')} value={formatDateTime(payment.statusChangedAt)} />
+              <Fact
+                label={t('payments.detail.changedAt')}
+                value={formatDateTime(payment.statusChangedAt)}
+              />
             )}
           </dl>
           <p className="mt-5 text-sm">
@@ -180,8 +216,12 @@ function PaymentDetail({ payment }: { payment: Payment }) {
             </p>
           ) : shareRows.length === 0 ? (
             <EmptyState
-              title={t(payment.receiptNo ? 'payments.alloc.none.title' : 'payments.alloc.processing.title')}
-              description={t(payment.receiptNo ? 'payments.alloc.none.body' : 'payments.alloc.processing.body')}
+              title={t(
+                payment.receiptNo ? 'payments.alloc.none.title' : 'payments.alloc.processing.title',
+              )}
+              description={t(
+                payment.receiptNo ? 'payments.alloc.none.body' : 'payments.alloc.processing.body',
+              )}
             />
           ) : (
             <table className="w-full text-sm">
@@ -204,7 +244,9 @@ function PaymentDetail({ payment }: { payment: Payment }) {
                         numberOf(row.invoiceId)
                       )}
                     </td>
-                    <td className="px-5 py-2 text-neutral-600">{t(`payments.share.${shareStatus(row.status)}`)}</td>
+                    <td className="px-5 py-2 text-neutral-600">
+                      {t(`payments.share.${shareStatus(row.status)}`)}
+                    </td>
                     <td className="px-5 py-2 text-right tabular-nums">{formatLkr(row.amount)}</td>
                   </tr>
                 ))}

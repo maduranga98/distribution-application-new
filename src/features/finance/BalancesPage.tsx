@@ -1,20 +1,31 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useCan } from '../../app/useCan';
+import { useCompanySettings } from '../../data/useCompanySettings';
+import { useFollowUps } from '../../data/useFollowUps';
 import { useBalanceCustomers } from '../../data/useBalanceCustomers';
 import { useDistributor, useDistributors } from '../../data/useDistributors';
 import { useBalanceSources } from '../../data/useFinanceSources';
 import { downloadCsv } from '../../lib/csv';
 import { startOfMonth, todayColombo } from '../../lib/dates';
 import {
+  ageFacts,
   ageingByParty,
   balancesCsv,
+  lastPaymentDates,
   buildBalanceRows,
   openItemOf,
   totalBalances,
   type BalanceRow,
   type PartyInfo,
   type OpenItem,
+  type RowExtras,
 } from '../../lib/balances';
+import { applyCreditFilters, NO_FILTERS, type CreditFilters } from '../../lib/creditFilters';
+import { toLocalPhone } from '../../lib/customers';
+import type { ReminderShop } from '../../lib/creditReminder';
+import { customersWithOpenPromise } from '../../lib/followUps';
+import { SETTINGS_DEFAULTS } from '../../lib/settings';
 import { t } from '../../lib/i18n';
 import { formatLkr } from '../../lib/money';
 import { groupMovements } from '../../lib/statement';
@@ -22,6 +33,8 @@ import type { PartyType } from '../../lib/financeSources';
 import { Button, Card, DateRange, EmptyState, PageHeader, StatCard, Tabs } from '../../ui';
 import { SELF_DISTRIBUTOR_ID } from '../../data/constants';
 import { BalancesTable } from './BalancesTable';
+import { CreditFilterBar } from './CreditFilterBar';
+import { ReminderModal } from './ReminderModal';
 import { useFinanceAccess } from './financeAccess';
 
 function isTab(value: string | null): value is PartyType {
@@ -38,17 +51,30 @@ export function BalancesPage() {
   const [params, setParams] = useSearchParams();
   const today = todayColombo();
   const [range, setRange] = useState({ from: startOfMonth(today), to: today });
+  const [filters, setFilters] = useState<CreditFilters>(NO_FILTERS);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [reminding, setReminding] = useState(false);
+  const canRemind = useCan('credit.manage');
   const from = range.from || '0000-01-01';
   const to = range.to || today;
 
   const showDistributors = !access.direct;
   const requested = params.get('tab');
-  const tab: PartyType = isTab(requested) && (requested === 'customer' || showDistributors) ? requested : showDistributors ? 'distributor' : 'customer';
+  const tab: PartyType =
+    isTab(requested) && (requested === 'customer' || showDistributors)
+      ? requested
+      : showDistributors
+        ? 'distributor'
+        : 'customer';
 
   const companyId = access.scope ? access.companyId : null;
   const sources = useBalanceSources(companyId, access.scope);
   const customers = useBalanceCustomers(companyId, access.scope);
-  const allDistributors = useDistributors(showDistributors && !access.isDistributor ? companyId : null);
+  const followUps = useFollowUps(companyId, access.scope, { openOnly: true });
+  const settings = useCompanySettings(companyId);
+  const allDistributors = useDistributors(
+    showDistributors && !access.isDistributor ? companyId : null,
+  );
   const ownDistributor = useDistributor(
     showDistributors && access.isDistributor ? companyId : null,
     access.distributorId,
@@ -69,6 +95,8 @@ export function BalancesPage() {
       customerMovements: groupMovements('customer', data),
       distributorAgeing: ageingByParty(billItems, today),
       customerAgeing: ageingByParty(shopItems, today),
+      customerFacts: ageFacts(shopItems, today),
+      customerLastPayment: lastPaymentDates(groupMovements('customer', data)),
     };
   }, [sources, today]);
 
@@ -90,8 +118,16 @@ export function BalancesPage() {
         balance: item.balance,
         creditLimit: item.creditLimit,
       }));
-    return buildBalanceRows('distributor', parties, model.distributorMovements, model.distributorAgeing, from, to)
-      .filter((row) => row.balance !== 0 || row.billed !== 0 || row.paid !== 0 || row.adjustments !== 0);
+    return buildBalanceRows(
+      'distributor',
+      parties,
+      model.distributorMovements,
+      model.distributorAgeing,
+      from,
+      to,
+    ).filter(
+      (row) => row.balance !== 0 || row.billed !== 0 || row.paid !== 0 || row.adjustments !== 0,
+    );
   }, [model, allDistributors, ownDistributor, from, to]);
 
   const customerRows = useMemo<BalanceRow[]>(() => {
@@ -103,16 +139,66 @@ export function BalancesPage() {
       distributorId: customer.distributorId,
       balance: customer.balance,
       creditLimit: customer.creditLimit,
+      creditHold: customer.creditHold,
     }));
-    return buildBalanceRows('customer', parties, model.customerMovements, model.customerAgeing, from, to);
-  }, [model, customers, from, to]);
+    const promised =
+      followUps.status === 'ready' ? customersWithOpenPromise(followUps.rows) : new Set<string>();
+    const extras = new Map<string, Partial<RowExtras>>();
+    for (const customer of customers.state.value) {
+      extras.set(customer.id, {
+        ...model.customerFacts.get(customer.id),
+        lastPaymentDate: model.customerLastPayment.get(customer.id) ?? '',
+        hasOpenPromise: promised.has(customer.id),
+      });
+    }
+    return buildBalanceRows(
+      'customer',
+      parties,
+      model.customerMovements,
+      model.customerAgeing,
+      from,
+      to,
+      extras,
+    );
+  }, [model, customers, followUps, from, to]);
+
+  const shownCustomerRows = useMemo(
+    () => applyCreditFilters(customerRows, filters),
+    [customerRows, filters],
+  );
+
+  const distributorNames = useMemo(() => {
+    const names = new Map<string, string>();
+    if (allDistributors.status === 'ready') {
+      for (const item of allDistributors.distributors) names.set(item.id, item.name);
+    } else if (ownDistributor.status === 'ready') {
+      names.set(ownDistributor.distributor.id, ownDistributor.distributor.name);
+    }
+    return names;
+  }, [allDistributors, ownDistributor]);
+
+  const reminderShops = useMemo<ReminderShop[]>(() => {
+    if (customers.state.status !== 'ready') return [];
+    return customers.state.value
+      .filter((customer) => selected.has(customer.id))
+      .map((customer) => ({
+        id: customer.id,
+        name: customer.name,
+        distributorName: distributorNames.get(customer.distributorId) ?? '',
+        balance: customer.balance,
+        hasNumber: customer.phones.some((phone) => /^07\d{8}$/.test(toLocalPhone(phone))),
+      }));
+  }, [customers, selected, distributorNames]);
 
   if (!access.scope) {
     return (
       <>
         <PageHeader title={t('balances.title')} />
         <Card>
-          <EmptyState title={t('payments.noDistributor.title')} description={t('payments.noDistributor.body')} />
+          <EmptyState
+            title={t('payments.noDistributor.title')}
+            description={t('payments.noDistributor.body')}
+          />
         </Card>
       </>
     );
@@ -132,21 +218,36 @@ export function BalancesPage() {
     allDistributors.status === 'loading' ||
     ownDistributor.status === 'loading';
   const rows = tab === 'distributor' ? distributorRows : customerRows;
+  const shownRows = tab === 'distributor' ? distributorRows : shownCustomerRows;
   const totals = totalBalances(rows);
   const reload = () => {
     sources.reload();
     customers.reload();
   };
-  const exportCsv = () => downloadCsv(`balances-${tab}-${today}.csv`, balancesCsv(rows, t));
+  const exportCsv = () => downloadCsv(`balances-${tab}-${today}.csv`, balancesCsv(shownRows, t));
+  const smsSettings = settings.status === 'ready' ? settings.doc.settings : SETTINGS_DEFAULTS;
 
   const table = (partyType: PartyType) => (
     <BalancesTable
-      rows={partyType === 'distributor' ? distributorRows : customerRows}
+      rows={partyType === 'distributor' ? distributorRows : shownCustomerRows}
       loading={loading}
+      showCredit={partyType === 'customer'}
+      toolbar={
+        partyType === 'customer' ? (
+          <CreditFilterBar value={filters} onChange={setFilters} />
+        ) : undefined
+      }
+      selection={
+        partyType === 'customer' && canRemind
+          ? { selectedIds: selected, onChange: setSelected }
+          : undefined
+      }
       error={failure}
       onExport={exportCsv}
       exportFileName={`balances-${partyType}`}
-      emptyTitle={t(partyType === 'distributor' ? 'balances.empty.distributors' : 'balances.empty.customers')}
+      emptyTitle={t(
+        partyType === 'distributor' ? 'balances.empty.distributors' : 'balances.empty.customers',
+      )}
       emptyDescription={t('balances.empty.body')}
     />
   );
@@ -157,15 +258,34 @@ export function BalancesPage() {
         title={t('balances.title')}
         description={t('balances.description')}
         actions={
-          <Button variant="secondary" onClick={reload} disabled={loading}>
-            {t('balances.refresh')}
-          </Button>
+          <>
+            {tab === 'customer' && canRemind && (
+              <Button disabled={selected.size === 0} onClick={() => setReminding(true)}>
+                {t('balances.remind', { count: selected.size })}
+              </Button>
+            )}
+            <Button variant="secondary" onClick={reload} disabled={loading}>
+              {t('balances.refresh')}
+            </Button>
+          </>
         }
       />
       <div className="mb-4 grid gap-4 sm:grid-cols-3">
-        <StatCard label={t('balances.stat.outstanding')} value={formatLkr(totals.balance)} loading={loading} />
-        <StatCard label={t('balances.stat.overdue')} value={formatLkr(totals.overdue)} loading={loading} />
-        <StatCard label={t('balances.stat.over90')} value={formatLkr(totals.ageing.over90)} loading={loading} />
+        <StatCard
+          label={t('balances.stat.outstanding')}
+          value={formatLkr(totals.balance)}
+          loading={loading}
+        />
+        <StatCard
+          label={t('balances.stat.overdue')}
+          value={formatLkr(totals.overdue)}
+          loading={loading}
+        />
+        <StatCard
+          label={t('balances.stat.over90')}
+          value={formatLkr(totals.ageing.over90)}
+          loading={loading}
+        />
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <DateRange value={range} onChange={setRange} />
@@ -187,12 +307,27 @@ export function BalancesPage() {
           }}
           items={[
             ...(showDistributors
-              ? [{ value: 'distributor', label: t('balances.tab.distributors'), content: table('distributor') }]
+              ? [
+                  {
+                    value: 'distributor',
+                    label: t('balances.tab.distributors'),
+                    content: table('distributor'),
+                  },
+                ]
               : []),
             { value: 'customer', label: t('balances.tab.customers'), content: table('customer') },
           ]}
         />
       </Card>
+      <ReminderModal
+        open={reminding}
+        shops={reminderShops}
+        template={smsSettings.smsCreditReminderTemplate}
+        costPerPart={smsSettings.smsCostPerPart}
+        smsEnabled={smsSettings.smsEnabled}
+        onClose={() => setReminding(false)}
+        onSent={() => setSelected(new Set())}
+      />
     </>
   );
 }

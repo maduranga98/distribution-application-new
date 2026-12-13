@@ -16,6 +16,8 @@ function bellLink(note: OrderNotification): string {
   if (note.kind === 'sms') return '/sms?status=failed';
   if (note.kind === 'finance') return '/balances';
   if (note.kind === 'loading') return `/loading/${note.loadingId}`;
+  if (note.kind === 'credit') return '/balances?tab=customer';
+  if (note.kind === 'cheques') return '/payments/cheques';
   return `/orders/${note.orderId}`;
 }
 

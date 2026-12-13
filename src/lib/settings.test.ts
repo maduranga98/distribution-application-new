@@ -138,6 +138,7 @@ describe('stockSchema and salesSchema', () => {
       defaultPaymentTermsDays: 30,
       maxRepDiscountPercent: 5,
       creditLimitMode: 'warn',
+      creditGraceDays: 0,
       allowFreeReturns: false,
       attendanceRequired: true,
       companySeesShopData: true,
@@ -147,6 +148,22 @@ describe('stockSchema and salesSchema', () => {
     expect(salesSchema.safeParse({ ...base, vatRate: 17.5 }).success).toBe(false);
     expect(salesSchema.safeParse({ ...base, defaultPaymentTermsDays: 366 }).success).toBe(false);
     expect(salesSchema.safeParse({ ...base, creditLimitMode: 'ignore' }).success).toBe(false);
+  });
+
+  it('keeps the credit grace days a whole number from 0 to 365', () => {
+    const base = {
+      vatRate: 18,
+      defaultPaymentTermsDays: 30,
+      maxRepDiscountPercent: 5,
+      creditLimitMode: 'warn',
+      allowFreeReturns: false,
+      attendanceRequired: true,
+      companySeesShopData: true,
+    };
+    expect(salesSchema.safeParse({ ...base, creditGraceDays: 7 }).success).toBe(true);
+    expect(salesSchema.safeParse({ ...base, creditGraceDays: -1 }).success).toBe(false);
+    expect(salesSchema.safeParse({ ...base, creditGraceDays: 366 }).success).toBe(false);
+    expect(salesSchema.safeParse({ ...base, creditGraceDays: 1.5 }).success).toBe(false);
   });
 });
 
@@ -159,6 +176,7 @@ describe('messagingSchema', () => {
       dailySummaryEmail: false,
       smsCostPerPart: 58,
       smsTemplate: 'Hi {name}',
+      smsCreditReminderTemplate: '',
     });
     expect(result.success).toBe(false);
   });
@@ -170,6 +188,7 @@ describe('messagingSchema', () => {
       orderEmailEnabled: false,
       dailySummaryEmail: false,
       smsTemplate: '',
+      smsCreditReminderTemplate: '',
     };
     expect(messagingSchema.safeParse({ ...base, smsCostPerPart: 58 }).success).toBe(true);
     expect(messagingSchema.safeParse({ ...base, smsCostPerPart: 0.58 }).success).toBe(false);
@@ -185,6 +204,7 @@ describe('messagingSchema', () => {
         dailySummaryEmail: false,
         smsCostPerPart: 58,
         smsTemplate: '',
+        smsCreditReminderTemplate: '',
       }).success,
     ).toBe(true);
     expect(
@@ -195,6 +215,7 @@ describe('messagingSchema', () => {
         dailySummaryEmail: false,
         smsCostPerPart: 58,
         smsTemplate: '  ',
+        smsCreditReminderTemplate: '',
       }).success,
     ).toBe(false);
   });

@@ -29,9 +29,10 @@ export function usePartyNames(
   const distributors = useDistributors(staff ? companyId : null);
   const customerIds = useMemo(
     () =>
-      [
-        ...new Set(payments.filter((p) => p.type === 'customer').map((p) => p.partyId)),
-      ].slice(0, CUSTOMER_LOOKUPS),
+      [...new Set(payments.filter((p) => p.type === 'customer').map((p) => p.partyId))].slice(
+        0,
+        CUSTOMER_LOOKUPS,
+      ),
     [payments],
   );
   const key = customerIds.length === 0 ? null : `${companyId}/${customerIds.join(',')}`;
@@ -55,14 +56,18 @@ export function usePartyNames(
     const distributorNames = new Map(
       distributors.status === 'ready' ? distributors.distributors.map((d) => [d.id, d.name]) : [],
     );
-    const customerNames = customers.status === 'ready' ? customers.value : new Map<string, string>();
+    const customerNames =
+      customers.status === 'ready' ? customers.value : new Map<string, string>();
     return {
       distributorNames,
-      loading: distributors.status === 'loading' || (key !== null && customers.status === 'loading'),
+      // A distributor does not load the distributor list at all, so it must not wait for it.
+      loading:
+        (staff && distributors.status === 'loading') ||
+        (key !== null && customers.status === 'loading'),
       nameOf: (payment) =>
         (payment.type === 'distributor'
           ? distributorNames.get(payment.partyId)
           : customerNames.get(payment.partyId)) ?? payment.partyId,
     };
-  }, [distributors, customers, key]);
+  }, [distributors, customers, key, staff]);
 }

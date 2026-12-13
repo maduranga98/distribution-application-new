@@ -9,6 +9,8 @@ import { SETTINGS_DEFAULTS } from '../../lib/settings';
 import { Button, EmptyState, PageHeader, Spinner, Tabs, type TabItem } from '../../ui';
 import { BillsTab, CustomersTab, OrdersTab, PaymentsTab } from './ActivityTabs';
 import { CreateLoginModal } from './CreateLoginModal';
+import { ChequesPage } from '../finance/ChequesPage';
+import { CreditTab } from './CreditTab';
 import { DeactivateDialog } from './DeactivateDialog';
 import { DistributorFormModal } from './DistributorFormModal';
 import { LoadingList } from '../loading/LoadingList';
@@ -36,6 +38,8 @@ export function DistributorDetailPage() {
   const canWrite = useCan('masterData.write');
   const canCreateUsers = useCan('user.create');
   const canReadLoadings = useCan('loading.read');
+  const canReadReports = useCan('report.read');
+  const canReadPayments = useCan('payment.read');
   const state = useDistributor(session.companyId, id);
   const list = useDistributors(session.companyId);
   const settings = useCompanySettings(session.companyId);
@@ -112,6 +116,24 @@ export function DistributorDetailPage() {
             value: 'loadings',
             label: t('distributors.tab.loadings'),
             content: <LoadingList distributorId={distributor.id} embedded />,
+          },
+        ]
+      : []),
+    ...(canReadReports
+      ? [
+          {
+            value: 'credit',
+            label: t('distributors.tab.credit'),
+            content: <CreditTab distributorId={distributor.id} />,
+          },
+        ]
+      : []),
+    ...(canReadPayments
+      ? [
+          {
+            value: 'cheques',
+            label: t('distributors.tab.cheques'),
+            content: <ChequesPage distributorId={distributor.id} />,
           },
         ]
       : []),

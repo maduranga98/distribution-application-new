@@ -63,10 +63,7 @@ export function openItemOf(invoice: InvoiceSource): OpenItem | null {
   };
 }
 
-export function ageingByParty(
-  items: readonly OpenItem[],
-  today: string,
-): Map<string, Ageing> {
+export function ageingByParty(items: readonly OpenItem[], today: string): Map<string, Ageing> {
   const map = new Map<string, Ageing>();
   for (const item of items) {
     if (item.due <= 0) continue;
@@ -146,19 +143,75 @@ export function summarizePeriod(
   };
 }
 
-export type BalanceRow = PeriodSummary & {
-  partyType: PartyType;
-  partyId: string;
-  code: string;
-  name: string;
-  distributorId: string;
-  /** What the party owes now (the stored balance). */
-  balance: number;
-  creditLimit: number;
-  ageing: Ageing;
-  overdue: number;
-  usagePercent: number | null;
+/** What the credit view adds to a row: hold, how old the oldest unpaid invoice is, last payment, open promise. */
+export type RowExtras = {
+  creditHold: boolean;
+  /** Days since the oldest unpaid invoice was issued; null when none is unpaid. */
+  oldestDays: number | null;
+  /** Days the most overdue unpaid invoice is past its due date; 0 when none is overdue. */
+  overdueDays: number;
+  /** YYYY-MM-DD of the latest payment received (and not bounced or cancelled), or ''. */
+  lastPaymentDate: string;
+  hasOpenPromise: boolean;
 };
+
+export const NO_EXTRAS: RowExtras = {
+  creditHold: false,
+  oldestDays: null,
+  overdueDays: 0,
+  lastPaymentDate: '',
+  hasOpenPromise: false,
+};
+
+/** Per party: the age of the oldest unpaid invoice and how far the worst one is past due. */
+export function ageFacts(
+  items: readonly OpenItem[],
+  today: string,
+): Map<string, Pick<RowExtras, 'oldestDays' | 'overdueDays'>> {
+  const facts = new Map<string, Pick<RowExtras, 'oldestDays' | 'overdueDays'>>();
+  for (const item of items) {
+    if (item.due <= 0) continue;
+    const anchor = item.dueDate || item.date;
+    const age = item.date === '' ? null : Math.max(0, daysBetween(item.date, today));
+    const late = anchor === '' ? 0 : Math.max(0, daysBetween(anchor, today));
+    const known = facts.get(item.partyId) ?? { oldestDays: null, overdueDays: 0 };
+    facts.set(item.partyId, {
+      oldestDays: age === null ? known.oldestDays : Math.max(known.oldestDays ?? 0, age),
+      overdueDays: Math.max(known.overdueDays, late),
+    });
+  }
+  return facts;
+}
+
+/** Per party: the date of the latest payment among its movements. */
+export function lastPaymentDates(
+  movements: ReadonlyMap<string, readonly Movement[]>,
+): Map<string, string> {
+  const dates = new Map<string, string>();
+  for (const [partyId, list] of movements) {
+    let latest = '';
+    for (const movement of list) {
+      if (movement.kind === 'payment' && movement.date > latest) latest = movement.date;
+    }
+    if (latest !== '') dates.set(partyId, latest);
+  }
+  return dates;
+}
+
+export type BalanceRow = PeriodSummary &
+  RowExtras & {
+    partyType: PartyType;
+    partyId: string;
+    code: string;
+    name: string;
+    distributorId: string;
+    /** What the party owes now (the stored balance). */
+    balance: number;
+    creditLimit: number;
+    ageing: Ageing;
+    overdue: number;
+    usagePercent: number | null;
+  };
 
 export type PartyInfo = {
   id: string;
@@ -167,6 +220,7 @@ export type PartyInfo = {
   distributorId: string;
   balance: number;
   creditLimit: number;
+  creditHold?: boolean;
 };
 
 export function buildBalanceRows(
@@ -176,12 +230,19 @@ export function buildBalanceRows(
   ageing: ReadonlyMap<string, Ageing>,
   from: string,
   to: string,
+  extras: ReadonlyMap<string, Partial<RowExtras>> = new Map(),
 ): BalanceRow[] {
   return parties.map((party) => {
     const own = ageing.get(party.id) ?? emptyAgeing();
+    const extra: RowExtras = {
+      ...NO_EXTRAS,
+      ...extras.get(party.id),
+      creditHold: party.creditHold === true,
+    };
     const summary = summarizePeriod(movements.get(party.id) ?? [], party.balance, from, to);
     return {
       ...summary,
+      ...extra,
       partyType,
       partyId: party.id,
       code: party.code,
@@ -222,10 +283,7 @@ export function totalBalances(rows: readonly BalanceRow[]): BalanceTotals {
   return totals;
 }
 
-export function balancesCsv(
-  rows: readonly BalanceRow[],
-  t: (key: MessageKey) => string,
-): string {
+export function balancesCsv(rows: readonly BalanceRow[], t: (key: MessageKey) => string): string {
   const header: CsvCell[] = [
     t('balances.col.code'),
     t('balances.col.name'),
@@ -237,6 +295,9 @@ export function balancesCsv(
     ...AGE_BUCKETS.map((bucket) => t(AGE_BUCKET_KEYS[bucket])),
     t('balances.col.creditLimit'),
     t('balances.col.usage'),
+    t('balances.col.hold'),
+    t('balances.col.oldest'),
+    t('balances.col.lastPayment'),
   ];
   const body = rows.map<CsvCell[]>((row) => [
     row.code,
@@ -249,6 +310,9 @@ export function balancesCsv(
     ...AGE_BUCKETS.map((bucket) => centsToDecimal(row.ageing[bucket])),
     row.creditLimit > 0 ? centsToDecimal(row.creditLimit) : '',
     row.usagePercent === null ? '' : `${row.usagePercent}%`,
+    row.creditHold ? 'Yes' : '',
+    row.oldestDays === null ? '' : row.oldestDays,
+    row.lastPaymentDate,
   ]);
   return toCsv([header, ...body]);
 }
