@@ -21,7 +21,11 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const PAYMENT_STATUSES = ['received', 'banked', 'bounced', 'cancelled'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
-export const ADJUSTMENT_TYPES = ['opening', 'correction', 'write_off'] as const;
+/**
+ * credit_note is written only by functions (a market return's shop credit); the
+ * firestore rules never let a client create one.
+ */
+export const ADJUSTMENT_TYPES = ['opening', 'correction', 'write_off', 'credit_note'] as const;
 export type AdjustmentType = (typeof ADJUSTMENT_TYPES)[number];
 
 /** Most invoices one payment can be allocated to (rules enforce the same). */
@@ -318,7 +322,7 @@ export function readAdjustment(data: Record<string, unknown> | undefined): Parse
   ) {
     return reject('invalid_amount');
   }
-  if (type === 'write_off' && amount > 0) return reject('invalid_amount');
+  if ((type === 'write_off' || type === 'credit_note') && amount > 0) return reject('invalid_amount');
 
   return {
     ok: true,

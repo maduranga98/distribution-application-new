@@ -1,12 +1,16 @@
 import { loadingEn } from './en.loading';
 import { platformEn } from './en.platform';
 import { closingsEn } from './en.closings';
+import { cashbookEn } from './en.cashbook';
+import { marketReturnsEn } from './en.marketReturns';
 import { reportsEn } from './en.reports';
 
 /** English dictionary. Add new languages as sibling files with the same keys. */
 export const en = {
   ...reportsEn,
   ...closingsEn,
+  ...marketReturnsEn,
+  ...cashbookEn,
   ...loadingEn,
   ...platformEn,
   'app.name': 'Company Dashboard',
@@ -2771,6 +2775,7 @@ export const en = {
   'adjust.type.opening': 'Opening balance',
   'adjust.type.correction': 'Correction',
   'adjust.type.write_off': 'Write-off',
+  'adjust.type.creditNote': 'Credit note',
   'adjust.error.type': 'Choose a type.',
   'adjust.error.direction': 'Choose the effect.',
   'adjust.error.amount': 'Enter an amount above zero.',
@@ -3008,6 +3013,8 @@ export const en = {
   'customers.bounces.empty.title': 'No bounced cheques',
   'customers.bounces.empty.body': 'Cheques from this shop that the bank returns appear here.',
   'distributors.tab.cheques': 'Cheques',
+  'distributors.tab.returns': 'Returns',
+  'distributors.tab.cashbook': 'Cash book',
 
   'nav.myBusiness': 'My business',
   'distributors.myBusiness.noneTitle': 'No business is linked to this login',

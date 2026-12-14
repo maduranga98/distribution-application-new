@@ -16,6 +16,7 @@ export {
   resolveShortage,
 } from './closing';
 export { cancelLoading, postLoading } from './loading';
+export { inspectMarketReturn, receiveMarketReturn, submitClaim } from './marketReturns';
 export { nightlyFirestoreExport } from './backup/export';
 export { setCompanyMode } from './companyMode';
 export {
@@ -88,3 +89,10 @@ export const health = onCall(() => ({
   ok: true,
   time: new Date().toISOString(),
 }));
+export {
+  closeCashDay,
+  onExpenseCreatedCashbook,
+  onPaymentCreatedCashbook,
+  onPaymentStatusChangedCashbook,
+  recordBankDeposit,
+} from './cashbook';

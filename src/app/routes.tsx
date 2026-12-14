@@ -7,7 +7,6 @@ import { t } from '../lib/i18n';
 import { DASHBOARD_ROLES } from '../lib/permissions';
 import { Layout } from './Layout';
 import { NotFoundPage } from './NotFoundPage';
-import { PlaceholderPage } from './PlaceholderPage';
 import { GuestOnly, RequireAuth } from './RequireAuth';
 import { RequirePlatformAdmin } from './RequirePlatformAdmin';
 import { RequireRole } from './RequireRole';
@@ -170,6 +169,24 @@ const ClosingDetailPage = lazy(() =>
     default: m.ClosingDetailPage,
   })),
 );
+const MarketReturnsPage = lazy(() =>
+  import('../features/marketReturns/MarketReturnsPage').then((m) => ({
+    default: m.MarketReturnsPage,
+  })),
+);
+const MarketReturnDetailPage = lazy(() =>
+  import('../features/marketReturns/MarketReturnDetailPage').then((m) => ({
+    default: m.MarketReturnDetailPage,
+  })),
+);
+const ClaimDetailPage = lazy(() =>
+  import('../features/marketReturns/ClaimDetailPage').then((m) => ({
+    default: m.ClaimDetailPage,
+  })),
+);
+const CashbookPage = lazy(() =>
+  import('../features/cashbook/CashbookPage').then((m) => ({ default: m.CashbookPage })),
+);
 const RepPage = lazy(() =>
   import('../features/team/RepPage').then((m) => ({ default: m.RepPage })),
 );
@@ -290,11 +307,10 @@ export const router = createBrowserRouter([
                   { path: 'loading/:id', element: <LoadingDetailPage /> },
                   { path: 'closings', element: <ClosingsPage /> },
                   { path: 'closings/:id', element: <ClosingDetailPage /> },
-                  {
-                    path: 'market-returns',
-                    element: <PlaceholderPage titleKey="nav.marketReturns" />,
-                  },
-                  { path: 'cashbook', element: <PlaceholderPage titleKey="nav.cashbook" /> },
+                  { path: 'market-returns', element: <MarketReturnsPage /> },
+                  { path: 'market-returns/claims/:id', element: <ClaimDetailPage /> },
+                  { path: 'market-returns/:id', element: <MarketReturnDetailPage /> },
+                  { path: 'cashbook', element: <CashbookPage /> },
                   { path: 'bills', element: <BillsPage /> },
                   {
                     element: <RequireRole roles={['owner', 'manager']} redirectTo="/bills" />,

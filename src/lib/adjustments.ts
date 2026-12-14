@@ -7,10 +7,11 @@
 
 import { z } from 'zod';
 import { isDateString } from './dates';
-import { ADJUSTMENT_TYPES, type AdjustmentType, type PartyType } from './financeSources';
+import { type AdjustmentType, type PartyType } from './financeSources';
 import type { MessageKey } from './i18n';
 
-export { ADJUSTMENT_TYPES };
+/** The types a person may post by hand. credit_note is written only by functions. */
+export const ADJUSTMENT_TYPES = ['opening', 'correction', 'write_off'] as const;
 
 export const ADJUSTMENT_DIRECTIONS = ['increase', 'decrease'] as const;
 export type AdjustmentDirection = (typeof ADJUSTMENT_DIRECTIONS)[number];
@@ -22,6 +23,7 @@ export const ADJUSTMENT_TYPE_KEYS: Record<AdjustmentType, MessageKey> = {
   opening: 'adjust.type.opening',
   correction: 'adjust.type.correction',
   write_off: 'adjust.type.write_off',
+  credit_note: 'adjust.type.creditNote',
 };
 
 export const adjustmentFormSchema = z

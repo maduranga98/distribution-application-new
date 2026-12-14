@@ -40,6 +40,8 @@ beforeEach(async () => {
     await storage.ref(`companies/${COMPANY_A}/attachments/company/memo.pdf`).put(bytes(10), PDF);
     await storage.ref(`companies/${COMPANY_A}/stockPhotos/d1/seed.png`).put(bytes(10), PNG);
     await storage.ref(`companies/${COMPANY_A}/stockPhotos/d2/seed.png`).put(bytes(10), PNG);
+    await storage.ref(`companies/${COMPANY_A}/expenseReceipts/d1/seed.png`).put(bytes(10), PNG);
+    await storage.ref(`companies/${COMPANY_A}/expenseReceipts/d2/seed.png`).put(bytes(10), PNG);
   });
 });
 
@@ -166,5 +168,33 @@ describe('stock photos', () => {
   it('is never deleted by a client', async () => {
     await assertFails(as(env, 'ownerA').storage().ref(photo('d1', 'seed.png')).delete());
     await assertFails(as(env, 'distributorA1').storage().ref(photo('d1', 'seed.png')).delete());
+  });
+});
+
+describe('expense receipts', () => {
+  const receipt = (scope: string, name: string) =>
+    `companies/${COMPANY_A}/expenseReceipts/${scope}/${name}`;
+  const read = (key: UserKey, path: string) => as(env, key).storage().ref(path).getMetadata();
+
+  it('can be added by a distributor to its own folder only, as an image', async () => {
+    await assertSucceeds(upload('distributorA1', receipt('d1', 'new.png'), 100, PNG));
+    await assertFails(upload('distributorA1', receipt('d2', 'new.png'), 100, PNG));
+    await assertFails(upload('distributorA1', receipt('company', 'new.png'), 100, PNG));
+    await assertFails(upload('distributorA1', receipt('d1', 'n.pdf'), 100, PDF));
+    await assertFails(upload('distributorA1', receipt('d1', 'big.png'), 6 * 1024 * 1024, PNG));
+    await assertFails(upload('ownerB', receipt('d1', 'b.png'), 100, PNG));
+  });
+
+  it('is write-once and never deleted by a client', async () => {
+    await assertFails(upload('distributorA1', receipt('d1', 'seed.png'), 100, PNG));
+    await assertFails(as(env, 'distributorA1').storage().ref(receipt('d1', 'seed.png')).delete());
+    await assertFails(as(env, 'ownerA').storage().ref(receipt('d1', 'seed.png')).delete());
+  });
+
+  it('is read within its scope: the distributor and staff, never another distributor', async () => {
+    await assertSucceeds(read('distributorA1', receipt('d1', 'seed.png')));
+    await assertSucceeds(read('managerA', receipt('d2', 'seed.png')));
+    await assertFails(read('distributorA1', receipt('d2', 'seed.png')));
+    await assertFails(read('ownerB', receipt('d1', 'seed.png')));
   });
 });

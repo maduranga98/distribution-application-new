@@ -5,6 +5,8 @@ import { parseInput } from '../auth/schemas';
 import type { Caller } from '../auth/policy';
 import { isStaffRole, mayActFor } from '../stock/access';
 import { loadBalances, simulate, stageMovements } from '../grn/ledger';
+import { handoverEntry, entryId, shortageRecoveryEntry } from '../cashbook/plan';
+import { createEntry } from '../cashbook/write';
 import { colomboDate } from './dates';
 import {
   isClosingStatus,
@@ -260,6 +262,14 @@ export async function runApproveClosing(
         receivedBy: caller.uid,
         at: FieldValue.serverTimestamp(),
       });
+      // The cash the distributor counted in enters its cash book, once, with the closing's day.
+      const entry = handoverEntry({
+        closingId,
+        distributorId: stored.distributorId,
+        receivedCash: plan.handover.receivedCash,
+        date: text(snap.get('date')) || colomboDate(),
+      });
+      if (entry) createEntry(tx, companyRef, entry, caller.uid);
     }
 
     tx.update(closingRef, {
@@ -465,22 +475,19 @@ export async function runResolveShortage(
     }
 
     let cashbookId = '';
-    if (resolution === 'recovered' && cents > 0) {
-      cashbookId = `shortage_${input.shortageId}`;
+    if (resolution === 'recovered') {
       // Cash taken from the rep: one cash book entry, keyed by the shortage so it can be made once.
-      tx.create(companyRef.collection('cashbook').doc(cashbookId), {
+      const entry = shortageRecoveryEntry({
+        shortageId: input.shortageId,
         distributorId,
-        direction: 'in',
-        kind: 'rep_shortage_recovery',
         amount: cents,
-        refType: 'repShortage',
-        refId: input.shortageId,
-        repId: text(snap.get('repId')),
         date: colomboDate(),
         note: input.note,
-        createdBy: caller.uid,
-        createdAt: FieldValue.serverTimestamp(),
       });
+      if (entry) {
+        cashbookId = entryId(entry.kind, entry.refId);
+        createEntry(tx, companyRef, entry, caller.uid);
+      }
     }
 
     tx.update(shortageRef, {

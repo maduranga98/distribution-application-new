@@ -31,7 +31,7 @@ Most serious first.
 | 10  | **A crash in a page blanked the whole app**, and missing Firebase settings gave a white screen.                                                                                                           | Error boundary around the app and each route, router error screen, global error handlers, and a start-up screen that names what is missing.                                            |
 | 11  | **The first screen was 583 KB gzipped (one 2 MB chunk).**                                                                                                                                                 | Every page lazy-loaded, Firebase and React split into vendor chunks: 257 KB. `check:bundle` enforces 400 KB and runs in CI.                                                            |
 | 12  | **The line chart crashed with duplicate keys when every value was zero** (an empty company's overview).                                                                                                   | Ticks keyed by position.                                                                                                                                                               |
-| 13  | **A platform admin had no page to land on** (no company, so the role guard looped).                                                                                                                       | Platform console route and guard (merged with the console from main); the role guard sends a company-less platform admin there.                                                                                                 |
+| 13  | **A platform admin had no page to land on** (no company, so the role guard looped).                                                                                                                       | Platform console route and guard (merged with the console from main); the role guard sends a company-less platform admin there.                                                        |
 | 14  | **No backup, no restore procedure, no way to rebuild derived data in one go.**                                                                                                                            | `nightlyFirestoreExport`, `docs/BACKUP-RESTORE.md`, `npm run recalc:all` (stock, balances, totals).                                                                                    |
 | 15  | **The emulator wrote `functions/.env.local` with `SMS_PROVIDER=dialog`**, overriding the fake provider the end-to-end test needs.                                                                         | `functions/.env.demo-distribution` (read only for the demo project id) sets the fake provider, which is ignored outside the emulator.                                                  |
 | 16  | **A bulk load of stock movements could be refused for lack of stock** and then never applied, because a refused movement gets a permanent marker. Found while writing the demo seed.                      | Not a defect of normal use (a person works in order). The seed writes and applies its movements in three ordered phases. Documented in the seed.                                       |
@@ -60,8 +60,32 @@ Indexes: all 91 queries used by the app and the functions (71 in the browser, 20
 
 **Skipped, on purpose.**
 
-- *Send statement link* on StatementPage: no public link mechanism exists in the repo (every read goes through signed-in claims and the rules), so there is nothing safe to link to. Statements stay print/PDF. Revisit when a signed, expiring link function exists.
-- *SMS opt-out and quiet hours*: neither setting exists today, so the reminder SMS cannot honour them. Add `smsOptOut` on the customer and quiet hours in the SMS settings, then check both in `runSendCreditReminders` before queuing.
-- *Distributor profile registry* (`DistributorProfile`, `profileTabs.tsx`, `/my-business`): not present in this repository. The Credit and Cheques tabs are added to `DistributorDetailPage` in its existing style; moving them into a registry later is a one-line change per tab.
-- *Deposit slip route* is `/payments/cheques/deposits/:id` (the cheques register lives under `/payments/cheques`).
-- *Index to deploy*: `chequeDeposits (distributorId, createdAt desc)` was added to `firestore.indexes.json`.
+- _Send statement link_ on StatementPage: no public link mechanism exists in the repo (every read goes through signed-in claims and the rules), so there is nothing safe to link to. Statements stay print/PDF. Revisit when a signed, expiring link function exists.
+- _SMS opt-out and quiet hours_: neither setting exists today, so the reminder SMS cannot honour them. Add `smsOptOut` on the customer and quiet hours in the SMS settings, then check both in `runSendCreditReminders` before queuing.
+- _Distributor profile registry_ (`DistributorProfile`, `profileTabs.tsx`, `/my-business`): not present in this repository. The Credit and Cheques tabs are added to `DistributorDetailPage` in its existing style; moving them into a registry later is a one-line change per tab.
+- _Deposit slip route_ is `/payments/cheques/deposits/:id` (the cheques register lives under `/payments/cheques`).
+- _Index to deploy_: `chequeDeposits (distributorId, createdAt desc)` was added to `firestore.indexes.json`.
+
+## Market returns and claims: what is in, and what is not
+
+**In.** `marketReturns` (created by the rep app as a 'collected' fact), `receiveMarketReturn`, `inspectMarketReturn` (resell, claim, destroy, back to supplier, with the shop credit) and `submitClaim` in `functions/src/marketReturns`; the Market returns page (`/market-returns`), return and claim detail pages, the printable claim form and the Returns profile tab. Goods wait in `ret_{distributorId}` (a tracked location that is never sold from) until inspected. A shop credit is a `credit_note` balance adjustment (negative amount) written only by `inspectMarketReturn`, once, under the id `mr_{returnId}`; clients cannot create one.
+
+**Contract for the other apps.** The rep app posts the collection from `cust_{customerId}` to `ret_{distributorId}` (type `return`, refType `marketReturn`), never to `{vehicleId}_returns`, and creates the document with the shape in `firestore.rules`. The company app's `decideClaim` must write the company's credit note as a `credit_note` adjustment against the distributor, and set `creditNoteNo`, `approvedValue`, `decidedAt`, `decisionNote` and the claim `status` on `marketClaims`.
+
+**Skipped, on purpose.**
+
+- _Company decision and settlement_ (`decideClaim`, the write-off from `ret_` when the company takes the goods back): belong to the company pack, not built here. The claim page shows the credit note and approved value once those fields exist.
+- _Short receipts_: when less arrives than the rep collected, the difference stays in `ret_` and is flagged on the return. Inspection works on the received quantity only.
+- _Returns value card on the distributor overview_: part of the overview work, not this module.
+
+## Cash book and expenses: what is in, and what is not
+
+**In.** The cash book (`/cashbook`, and a Cash book tab on the distributor profile): a day (opening cash, entries grouped by kind with a running total, closing cash, the counted difference) and a month (collections, expenses by category, net). Entries are written only by functions, each under a deterministic id `{kind}_{refId}`, so a retried trigger writes it once. `recordBankDeposit` (idempotent by `requestId`) and `closeCashDay` are the two callables. Expenses are create-only for the distributor, with an optional receipt photo (`expenseReceipts/{distributorId}/…` in Storage); a mistake is put right with a reversing expense. The Expenses and Cash summary reports are in the reports list.
+
+**One rule worth knowing.** Cash a rep collects enters the book at the day closing, as `handover_in` with the amount the distributor counted in; cash the distributor's own office takes enters as a `collection` when the payment is recorded. A payment with a `repId` is never also a collection, so the same cash is not counted twice. Cheques never enter the book. A cash payment that is cancelled or bounced writes a reversing `adjustment` entry.
+
+**Skipped, on purpose.**
+
+- _Opening cash entry_: the book starts at zero. The `opening` kind is read and shown, but nothing creates it yet; add a small callable if a distributor needs to start with cash in hand.
+- _Day lock_: closing a day records the count; it does not stop later entries dated on that day.
+- _Direct mode_: the cash book works the same for the single `self` distributor.

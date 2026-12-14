@@ -85,7 +85,8 @@ export function parseInvoiceSource(id: string, raw: unknown): InvoiceSource | nu
   };
 }
 
-export const ADJUSTMENT_TYPES = ['opening', 'correction', 'write_off'] as const;
+/** credit_note is written only by functions (a market return's shop credit), never by a client. */
+export const ADJUSTMENT_TYPES = ['opening', 'correction', 'write_off', 'credit_note'] as const;
 export type AdjustmentType = (typeof ADJUSTMENT_TYPES)[number];
 
 export function isAdjustmentType(value: unknown): value is AdjustmentType {

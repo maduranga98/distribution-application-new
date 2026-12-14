@@ -4,6 +4,7 @@ import { parseDistributor } from '../lib/distributors';
 import { parseProduct } from '../lib/products';
 import { parseRoute } from '../lib/routes';
 import { parseStore } from '../lib/stores';
+import { parseVehicle } from '../lib/vehicles';
 import { parseTeamUser } from '../lib/teamUsers';
 import type { Scope } from '../lib/scope';
 import { readCache, writeCache } from './queryCache';
@@ -83,6 +84,20 @@ export function routeNames(companyId: string, scope: Scope): Promise<NameMap> {
       snapshot.docs.map((item) => {
         const route = parseRoute(item.id, item.data());
         return [item.id, route.name || route.code || item.id] as const;
+      }),
+    );
+  });
+}
+
+export function vehicleNames(companyId: string, scope: Scope): Promise<NameMap> {
+  return remembered(`names/${companyId}/vehicles/${scopeText(scope)}`, async () => {
+    const snapshot = await getDocs(
+      scopedQuery(collection(db, 'companies', companyId, 'vehicles'), scope),
+    );
+    return new Map(
+      snapshot.docs.map((item) => {
+        const vehicle = parseVehicle(item.id, item.data());
+        return [item.id, vehicle.registrationNo || item.id] as const;
       }),
     );
   });
