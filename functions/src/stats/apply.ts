@@ -6,7 +6,11 @@ import {
   isEmptyDelta,
   negateDelta,
   planAttendanceStats,
+  marketReturnMarkerId,
   planInvoiceStats,
+  planShopVisitStats,
+  shopVisitMarkerId,
+  planMarketReturnStats,
   planMovementStats,
   planPaymentStats,
   planSmsStats,
@@ -159,11 +163,27 @@ export async function applyInvoiceStats(
   if (!isSafeId(invoiceId)) throw new Error('invoiceId is invalid');
   const plan = planInvoiceStats(data);
   const isBill = data?.type === 'distributor_sale';
-  return countOnce(db, companyId, `inv_${invoiceId}`, plan, {
+  const counted = await countOnce(db, companyId, `inv_${invoiceId}`, plan, {
     keepDelta: isBill,
     kind: 'invoice',
     markIgnored: isBill,
   });
+  // A rep's shop visit is counted once per rep, shop and day, whatever the invoice count.
+  const visit = planShopVisitStats(data);
+  if (visit.ok) {
+    await countOnce(
+      db,
+      companyId,
+      shopVisitMarkerId(
+        visit.plan.date,
+        visit.plan.repId,
+        String(data?.customerId ?? ''),
+      ),
+      visit,
+      { keepDelta: false, kind: 'shopVisit' },
+    );
+  }
+  return counted;
 }
 
 /** A company bill that was cancelled leaves the billed totals. */
@@ -220,6 +240,21 @@ export async function applyAttendanceStats(
     plan,
     { keepDelta: false, kind: 'attendance' },
   );
+}
+
+/** A market return collected from a shop, counted once (at price) on the day it was collected. */
+export async function applyMarketReturnStats(
+  companyId: string,
+  returnNo: string,
+  data: Record<string, unknown> | undefined,
+  db: Firestore = adminDb(),
+): Promise<StatsResult> {
+  assertCompany(companyId);
+  if (!isSafeId(returnNo)) throw new Error('returnNo is invalid');
+  return countOnce(db, companyId, marketReturnMarkerId(returnNo), planMarketReturnStats(data), {
+    keepDelta: false,
+    kind: 'marketReturn',
+  });
 }
 
 /** A new stock movement, counted by type. */

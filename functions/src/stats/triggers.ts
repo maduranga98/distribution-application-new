@@ -16,6 +16,7 @@ import {
   applyAttendanceStats,
   applyBalanceChanges,
   applyInvoiceStats,
+  applyMarketReturnStats,
   applyMovementStats,
   applyPaymentStats,
   applySmsStats,
@@ -98,6 +99,16 @@ export const onAttendanceCreatedStats = onDocumentCreated(
   async (event) => {
     const result = await applyAttendanceStats(event.params.companyId, event.data?.data());
     note('Attendance stats', event.params, result.status, result.reason);
+  },
+);
+
+/** A market return collected from a shop: its value at price joins the day's totals. */
+export const onMarketReturnCreatedStats = onDocumentCreated(
+  { document: `${COMPANY}/marketReturns/{returnNo}`, retry: true },
+  async (event) => {
+    const { companyId, returnNo } = event.params;
+    const result = await applyMarketReturnStats(companyId, returnNo, event.data?.data());
+    note('Market return stats', { companyId, returnNo }, result.status, result.reason);
   },
 );
 

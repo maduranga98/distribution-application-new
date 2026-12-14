@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { adminDb } from '../admin';
+import { rebuildMarketReturnStats } from './rebuildMarketReturns';
 import {
   applyAttendanceStats,
   applyBalanceChanges,
   applyInvoiceStats,
+  applyMarketReturnStats,
   applyPaymentStats,
   applySmsStats,
   reverseInvoiceStats,
@@ -139,5 +141,35 @@ describe('attendance, sms and balances', () => {
     const d1 = (await db.doc(`companies/${co}/statsTotals/d_d1`).get()).data();
     expect(company).toMatchObject({ shopReceivable: 3_000, distributorReceivable: 7_000 });
     expect(d1).toMatchObject({ shopReceivable: 3_000, distributorReceivable: 7_000, distributorId: 'd1' });
+  });
+});
+
+describe('market return stats', () => {
+  const ret = {
+    distributorId: 'd1',
+    repId: 'rep1',
+    date: DAY,
+    totalAtPrice: 42_500,
+    totalAtCost: 30_000,
+  };
+
+  it('counts a market return once at price', async () => {
+    const co = companyId();
+    expect((await applyMarketReturnStats(co, 'MR-1', ret)).status).toBe('applied');
+    expect((await applyMarketReturnStats(co, 'MR-1', ret)).status).toBe('duplicate');
+    expect(await stats(co, 'company')).toMatchObject({ marketReturnValue: 42_500, marketReturnCount: 1 });
+    expect(await stats(co, 'd_d1')).toMatchObject({ marketReturnValue: 42_500 });
+  });
+
+  it('back-fills old days once and leaves counted ones alone', async () => {
+    const co = companyId();
+    await db.doc(`companies/${co}/marketReturns/MR-1`).set(ret);
+    await db.doc(`companies/${co}/marketReturns/MR-2`).set({ ...ret, totalAtPrice: 10_000 });
+    await applyMarketReturnStats(co, 'MR-1', ret);
+    const first = await rebuildMarketReturnStats(co);
+    expect(first).toMatchObject({ scanned: 2, applied: 1, duplicate: 1 });
+    const second = await rebuildMarketReturnStats(co);
+    expect(second).toMatchObject({ applied: 0, duplicate: 2 });
+    expect(await stats(co, 'company')).toMatchObject({ marketReturnValue: 52_500, marketReturnCount: 2 });
   });
 });

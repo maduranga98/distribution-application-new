@@ -280,13 +280,27 @@ const MATRIX: Entry[] = [
     'expenses',
     'marketReturns',
     'marketClaims',
-    'targets',
   ].map((name): Entry => ({
     path: `/${name}/x1`,
     data: { distributorId: 'd1', status: 'counting' },
     readers: OF_D1,
     clientWritable: false,
   })),
+  // Targets: a distributor sets them for its own reps (tests/rules/targets.rules.test.ts);
+  // company staff read them. No delete.
+  {
+    path: '/targets/rep1_2026-12',
+    data: {
+      distributorId: 'd1',
+      repId: 'rep1',
+      month: '2026-12',
+      salesTarget: 100,
+      collectionTarget: 100,
+      note: '',
+    },
+    readers: OF_D1,
+    clientWritable: true,
+  },
   // A day's cash count: its id is {distributorId}_{date}, and a distributor's read is
   // checked on that id (the page listens before the day is closed).
   {
@@ -320,6 +334,56 @@ const MATRIX: Entry[] = [
   },
   { path: '/counters/order', data: { value: 4 }, readers: STAFF, clientWritable: false },
   { path: '/auditLog/au1', data: { what: 'x' }, readers: STAFF, clientWritable: true },
+  // Distributor books: money and claim records are written by functions only.
+  {
+    path: '/cashbook/cb1',
+    data: { distributorId: 'd1', kind: 'expense', amount: -100 },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/marketClaims/mc1',
+    data: { distributorId: 'd1', status: 'submitted', approvedValue: 0, creditNoteNo: null },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/cashHandovers/ch1',
+    data: { distributorId: 'd1', amount: 100 },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/chequeDeposits/cd1',
+    data: { distributorId: 'd1', status: 'deposited' },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  {
+    path: '/repShortages/rs1',
+    data: { distributorId: 'd1', amount: 100 },
+    readers: OF_D1,
+    clientWritable: false,
+  },
+  // Facts a client may append (the create rules are tested elsewhere):
+  {
+    path: '/marketReturns/MR-000001',
+    data: { distributorId: 'd1', repId: 'rep1', status: 'collected' },
+    readers: OF_D1,
+    clientWritable: true,
+  },
+  {
+    path: '/expenses/ex1',
+    data: { distributorId: 'd1', amount: 100 },
+    readers: OF_D1,
+    clientWritable: true,
+  },
+  {
+    path: '/stocktakes/st1',
+    data: { distributorId: 'd1', status: 'counting', counts: {} },
+    readers: OF_D1,
+    clientWritable: true,
+  },
   // Never reachable by any client:
   { path: '/statsProcessed/k1', data: { x: 1 }, readers: [], clientWritable: false },
   { path: '/stockProcessed/k1', data: { x: 1 }, readers: [], clientWritable: false },
@@ -441,6 +505,34 @@ describe('derived fields cannot be written by clients', () => {
         as(env, key).firestore().doc(`${A}/distributors/d1`).update({ phone: '+94771112233' }),
       );
     }
+  });
+
+  it('targets: only the distributor of the rep writes them', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`${A}/users/rep1`).set({ role: 'rep', distributorId: 'd1' });
+    });
+    const body = {
+      distributorId: 'd1',
+      repId: 'rep1',
+      month: '2027-01',
+      salesTarget: 100,
+      collectionTarget: 100,
+      note: '',
+      createdBy: USERS.distributorA1.uid,
+      createdAt: stamp(),
+    };
+    const path = `${A}/targets/rep1_2027-01`;
+    for (const key of [
+      'distributorA2',
+      'ownerA',
+      'managerA',
+      'storeA',
+      'repA1',
+      'ownerB',
+    ] as UserKey[]) {
+      await assertFails(as(env, key).firestore().doc(path).set(body));
+    }
+    await assertSucceeds(as(env, 'distributorA1').firestore().doc(path).set(body));
   });
 
   it('a customer cannot be moved to another distributor', async () => {

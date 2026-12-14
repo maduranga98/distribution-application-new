@@ -286,7 +286,10 @@ The overview and every report read **precomputed** data only: one `dailyStats` d
 - Invoices are read as `type` (`sale`, `return`, `distributor_sale`), `distributorId`, `repId` or `createdBy`, `routeId`, `total`, `paymentType`, `paidAmount`, `issueDate` or `date`, and `lines[{productId, qty, lineTotal}]`. Attendance is `{repId, distributorId, date, createdAt}`. Payments use `repId`, `method`, `status`.
 - **Daily email**: turn on Settings → Messaging → Daily summary email. `dailySummaryEmail` runs at 06:30 Colombo time and writes `mail/summary_{companyId}_{date}` for the Firebase Trigger Email extension to send to the owner.
 - **Reports** live in `src/features/reports/reports`. A report is a query, its columns and its own filters passed to `ReportPage`, which adds the date range, saved filters (kept in `localStorage`), the cached last result, skeletons, totals, and CSV and PDF export. Register new ones in `registry.ts`. Each is a separate chunk.
+- **Monthly sales and Rep performance** read `dailyStats` only (`marketReturnValue`, `shopVisits` counters are added by `onMarketReturnCreatedStats` and the invoice trigger). Back-fill market returns for old days with `npm run rebuild:market-returns -- --company <id> [--emulator]`.
+- **Targets**: `companies/{c}/targets/{repId}_{YYYY-MM}`, set by the distributor in Team → Targets.
 - Deploy `firestore.indexes.json` (new composite indexes) with the rules.
+- Distributor screens, callables and data flow: see `docs/DISTRIBUTOR-VIEW.md`.
 
 ## Platform console (`/platform`)
 

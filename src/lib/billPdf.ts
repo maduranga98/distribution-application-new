@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { openPdfForPrint } from './pdfOpen';
 import {
   billPdfFileName,
   buildBillPrint,
@@ -404,13 +405,5 @@ export function printBillPdf(
   logo: PdfLogo | null,
 ): void {
   const doc = buildBillPdf(input, layout, logo);
-  doc.autoPrint();
-  const url = URL.createObjectURL(doc.output('blob'));
-  const opened = window.open(url, '_blank');
-  if (opened === null) {
-    URL.revokeObjectURL(url);
-    doc.save(billPdfFileName(input.bill));
-    return;
-  }
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  openPdfForPrint(doc, billPdfFileName(input.bill));
 }

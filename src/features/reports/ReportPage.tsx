@@ -4,6 +4,7 @@ import { useReadySession } from '../../app/session-context';
 import { useCachedLoad } from '../../data/useCachedLoad';
 import { downloadCsv } from '../../lib/csv';
 import { formatDate, formatDateTime, startOfMonth, todayColombo } from '../../lib/dates';
+import { monthBounds } from '../../lib/monthlySales';
 import { t } from '../../lib/i18n';
 import {
   rememberLast,
@@ -28,6 +29,7 @@ import {
   DataTable,
   DateRange,
   EmptyState,
+  MonthPicker,
   PageHeader,
   TableSkeleton,
   type DateRangeValue,
@@ -49,6 +51,13 @@ type ReportPageProps<F extends ReportFilters, Row> = {
   description: string;
   /** False for a report that is as of today and has no date range. */
   dateRange?: boolean;
+  /**
+   * 'month' replaces the free date range with a month picker; the query then
+   * always gets the first and last day of that month. Default 'range'.
+   */
+  period?: 'range' | 'month';
+  /** Draws a column's cell itself (a progress bar, a link). CSV and PDF still use `value`. */
+  cellRenderers?: Record<string, (row: Row) => ReactNode>;
   defaultFilters: F;
   /** The report's own filter controls, shown beside the date range. */
   filterFields?: (props: FilterFieldsProps<F>) => ReactNode;
@@ -81,6 +90,8 @@ export function ReportPage<F extends ReportFilters, Row>({
   title,
   description,
   dateRange = true,
+  period = 'range',
+  cellRenderers,
   defaultFilters,
   filterFields,
   query,
@@ -102,6 +113,8 @@ export function ReportPage<F extends ReportFilters, Row>({
       title={title}
       description={description}
       dateRange={dateRange}
+      period={period}
+      cellRenderers={cellRenderers}
       defaultFilters={defaultFilters}
       filterFields={filterFields}
       query={query}
@@ -120,6 +133,7 @@ type ReportBodyProps<F extends ReportFilters, Row> = Required<
     | 'title'
     | 'description'
     | 'dateRange'
+    | 'period'
     | 'defaultFilters'
     | 'query'
     | 'columns'
@@ -127,7 +141,7 @@ type ReportBodyProps<F extends ReportFilters, Row> = Required<
     | 'totalLabel'
   >
 > &
-  Pick<ReportPageProps<F, Row>, 'filterFields' | 'describeFilters'> & { ctx: ReportContext };
+  Pick<ReportPageProps<F, Row>, 'filterFields' | 'describeFilters' | 'cellRenderers'> & { ctx: ReportContext };
 
 function ReportBody<F extends ReportFilters, Row>({
   ctx,
@@ -135,6 +149,8 @@ function ReportBody<F extends ReportFilters, Row>({
   title,
   description,
   dateRange,
+  period,
+  cellRenderers,
   defaultFilters,
   filterFields,
   query,
@@ -150,12 +166,14 @@ function ReportBody<F extends ReportFilters, Row>({
   const [store, setStore] = useState(() => readStore(storage, key, defaultFilters));
   const [filters, setFilters] = useState<F>(() => (store.last ?? defaultFilters) as F);
   const [range, setRange] = useState<DateRangeValue>({ from: startOfMonth(today), to: today });
+  const [month, setMonth] = useState(() => today.slice(0, 7));
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
 
   // An open end of the range falls back to this month, so a query is always bounded.
-  const from = dateRange ? range.from || startOfMonth(today) : '';
-  const to = dateRange ? range.to || today : '';
+  const byMonth = dateRange && period === 'month';
+  const from = byMonth ? monthBounds(month).from : dateRange ? range.from || startOfMonth(today) : '';
+  const to = byMonth ? monthBounds(month).to : dateRange ? range.to || today : '';
 
   const persist = (next: typeof store) => {
     setStore(next);
@@ -181,16 +199,18 @@ function ReportBody<F extends ReportFilters, Row>({
         id: column.id,
         header: column.header,
         accessorFn: (row) => column.value(row),
-        cell: ({ row }) => formatCell(column.kind, column.value(row.original)),
+        cell: ({ row }) =>
+          cellRenderers?.[column.id]?.(row.original) ??
+          formatCell(column.kind, column.value(row.original)),
         meta: isNumeric(column.kind) ? { align: 'right' as const } : undefined,
       })),
-    [columns],
+    [columns, cellRenderers],
   );
 
   const rows = result.state.status === 'ready' ? result.state.value.rows : [];
   const notice = result.state.status === 'ready' ? result.state.value.notice : undefined;
 
-  const period = dateRange ? `${formatDate(from)} – ${formatDate(to)}` : '';
+  const periodText = dateRange ? `${formatDate(from)} – ${formatDate(to)}` : '';
   const exportCsv = () => {
     downloadCsv(reportFileName(id, from, to, 'csv'), reportCsv(columns, rows, totalLabel));
   };
@@ -203,7 +223,7 @@ function ReportBody<F extends ReportFilters, Row>({
         {
           title,
           companyName: ctx.companyName,
-          period,
+          period: periodText,
           filterLines: describeFilters?.(filters, ctx) ?? [],
           columns,
           rows,
@@ -245,7 +265,11 @@ function ReportBody<F extends ReportFilters, Row>({
       />
       <Card className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
-          {dateRange && <DateRange value={range} onChange={setRange} />}
+          {byMonth ? (
+            <MonthPicker value={month} onChange={setMonth} max={today.slice(0, 7)} />
+          ) : (
+            dateRange && <DateRange value={range} onChange={setRange} />
+          )}
           {filterFields?.({ ctx, filters, setFilter })}
           <SavedFilters
             saved={store.saved}

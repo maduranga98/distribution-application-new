@@ -9,7 +9,7 @@ This page records the hardening pass before the demo and the first pilot. No fea
 | End to end       | 16 Playwright tests, principal and direct mode, against the emulators, with a fake SMS provider         | `npm run e2e`                                          |
 | Security rules   | 108-test role matrix (every collection × every role), forbidden reads and writes, plus per-module tests | `npm run test:emulator`                                |
 | Functions        | Unit tests (596) and emulator tests, including the demo seed                                            | `npm --prefix functions test`, `npm run test:emulator` |
-| Web app          | Unit tests (about 800) and the Firestore index check (100)                                              | `npm test`                                             |
+| Web app          | Unit tests (1,204) and the Firestore index check (142)                                                  | `npm test`                                             |
 | Bundle           | First screen 257 KB gzipped, budget 400 KB                                                              | `npm run build && npm run check:bundle`                |
 | Continuous check | `.github/workflows/ci.yml` runs all of the above on every pull request                                  |                                                        |
 
@@ -89,3 +89,17 @@ Indexes: all 91 queries used by the app and the functions (71 in the browser, 20
 - _Opening cash entry_: the book starts at zero. The `opening` kind is read and shown, but nothing creates it yet; add a small callable if a distributor needs to start with cash in hand.
 - _Day lock_: closing a day records the count; it does not stop later entries dated on that day.
 - _Direct mode_: the cash book works the same for the single `self` distributor.
+
+## Reports, targets and the distributor home: what is in, and what is not
+
+**In.** Monthly sales and Rep performance reports (dailyStats only), a month filter on Sales by product, targets (`/team/targets`, `target.write`, distributor only), the distributor home with twelve cards, and a Distributor statement PDF. All printable PDFs now open through one helper (`src/lib/pdfOpen.ts`). Web and functions vocabularies (`parseLocation`, movement types, adjustment types, payment statuses) are checked against each other in `src/lib/webFunctionsParity.test.ts`. The security matrix now covers `cashbook`, `marketClaims`, `cashHandovers`, `chequeDeposits`, `repShortages`, `marketReturns`, `expenses`, `stocktakes` and `targets` for every role.
+
+**Test counts at this point.** Web unit 1,204; rules suite 665 passing (all Firestore files; `storage.rules` needs the storage emulator); index check 142.
+
+**Known gaps.**
+
+- There is no Sales by shop report and no per-shop daily stats, so the month filter is on Sales by product only.
+- Shops visited counts one visit per rep, shop and day from the day the counter shipped; older days show 0. Market return value for older days needs `npm run rebuild:market-returns`.
+- Staff cannot write targets (`target.write` is distributor only); they read them in Rep performance.
+- The scripted end-to-end flow for prompt 11, the direct-mode copy of it, the concurrency tests, the extended demo seed and the 500-row pagination tests are **not written yet**. `decideClaim` does not exist in the repository; the company pack must write the credit note as described in `docs/DISTRIBUTOR-VIEW.md`.
+- The functions and e2e suites need the Auth and Functions emulators and were not run in the authoring environment.

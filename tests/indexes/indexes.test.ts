@@ -397,6 +397,20 @@ const CLIENT: Q[] = [
     order: [['date', 'asc']],
   },
   { c: 'smsLog', at: 'SMS log page', range: 'createdAt', order: [['createdAt', 'desc']] },
+  // targets, rep performance and the distributor home (equality filters only: no composite index)
+  { c: 'targets', at: 'useTargets / loadTargets (company staff)', eq: ['month'] },
+  { c: 'targets', at: 'useTargets / loadTargets (distributor)', eq: [D, 'month'] },
+  { c: 'dayClosings', at: 'home: closings waiting for approval', eq: [D, 'status'] },
+  {
+    c: 'payments',
+    at: 'home: cheques due today and tomorrow',
+    eq: [D, 'method', 'status', 'chequeDate'],
+  },
+  { c: 'followUps', at: 'home: broken promises', eq: [D, 'status'] },
+  { c: 'marketReturns', at: 'home: returns still in the returns area', eq: [D, 'status'] },
+  { c: 'marketClaims', at: 'home: open claims', eq: [D, 'status'] },
+  { c: 'cashbook', at: 'home: cash entries of one day', eq: [D, 'date'] },
+  { c: 'stockBalances', at: 'home: stock value', eq: [D] },
   // day closings and rep shortages
   { c: 'dayClosings', at: 'useClosings (company)', order: [['date', 'desc']] },
   { c: 'dayClosings', at: 'useClosings (distributor)', eq: [D], order: [['date', 'desc']] },

@@ -187,6 +187,9 @@ const ClaimDetailPage = lazy(() =>
 const CashbookPage = lazy(() =>
   import('../features/cashbook/CashbookPage').then((m) => ({ default: m.CashbookPage })),
 );
+const TargetsRoutePage = lazy(() =>
+  import('../features/team/TargetsPage').then((m) => ({ default: m.TargetsRoutePage })),
+);
 const RepPage = lazy(() =>
   import('../features/team/RepPage').then((m) => ({ default: m.RepPage })),
 );
@@ -352,6 +355,10 @@ export const router = createBrowserRouter([
                   { path: 'customers/:id', element: <CustomerDetailPage /> },
                   { path: 'team', element: <TeamPage /> },
                   { path: 'team/reps/:id', element: <RepPage /> },
+                  {
+                    element: <RequireRole roles={['distributor']} redirectTo="/team" />,
+                    children: [{ path: 'team/targets', element: <TargetsRoutePage /> }],
+                  },
                   { path: 'reps', element: <Navigate to="/team" replace /> },
                   { path: 'payments', element: <PaymentsPage /> },
                   { path: 'payments/new', element: <RecordPaymentPage /> },

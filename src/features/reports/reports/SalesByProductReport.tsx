@@ -56,6 +56,7 @@ export default function SalesByProductReport() {
       id="sales-by-product"
       title={t('reports.salesByProduct.title')}
       description={t('reports.salesByProduct.description')}
+      period="month"
       defaultFilters={DEFAULT_FILTERS}
       filterFields={({ ctx, filters, setFilter }) => (
         <DistributorFilter

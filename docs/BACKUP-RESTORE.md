@@ -6,6 +6,8 @@ Three layers protect the data:
 2. **Point-in-time recovery** (recommended, switch it on once): any moment in the last 7 days.
 3. **Recalculate everything**: derived values (stock, balances, totals) can always be rebuilt from the facts, so a restore never has to be perfect about them.
 
+The nightly export covers the whole database, so every distributor collection is inside it with no extra setup: `loadings`, `dayClosings`, `cashbook`, `cashHandovers`, `chequeDeposits`, `expenses`, `marketReturns`, `marketClaims`, `repShortages`, `stocktakes`, `followUps` and `targets`. After a restore, rebuild derived values (see below); market return statistics for old days can be re-applied with `npm run rebuild:market-returns -- --company <id>`.
+
 Firebase Auth users are not part of a Firestore export. Export them separately (below).
 
 ## One-time setup per project

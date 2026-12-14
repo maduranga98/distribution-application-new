@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { openPdfForPrint } from './pdfOpen';
 import { slipFileName } from './cheques';
 import type { PdfLogo } from './billPdf';
 import { buildDeposit, type DepositContent, type DepositInput } from './depositPrint';
@@ -145,12 +146,5 @@ export function downloadDepositPdf(input: DepositInput, logo: PdfLogo | null): v
 /** Opens the print dialog in a new tab; downloads the file when the browser blocks the tab. */
 export function printDepositPdf(input: DepositInput, logo: PdfLogo | null): void {
   const doc = buildDepositPdf(input, logo);
-  doc.autoPrint();
-  const url = URL.createObjectURL(doc.output('blob'));
-  if (window.open(url, '_blank') === null) {
-    URL.revokeObjectURL(url);
-    doc.save(slipFileName(input.deposit, 'pdf'));
-    return;
-  }
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  openPdfForPrint(doc, slipFileName(input.deposit, 'pdf'));
 }

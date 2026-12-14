@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { openPdfForPrint } from './pdfOpen';
 import type { PdfLogo } from './billPdf';
 import { pdfText } from './grnPrint';
 import {
@@ -255,13 +256,5 @@ export function printReceiptPdf(
   logo: PdfLogo | null,
 ): void {
   const doc = buildReceiptPdf(input, layout, logo);
-  doc.autoPrint();
-  const url = URL.createObjectURL(doc.output('blob'));
-  const opened = window.open(url, '_blank');
-  if (opened === null) {
-    URL.revokeObjectURL(url);
-    doc.save(receiptFileName(input.payment));
-    return;
-  }
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  openPdfForPrint(doc, receiptFileName(input.payment));
 }

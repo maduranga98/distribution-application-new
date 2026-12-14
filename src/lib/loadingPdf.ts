@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { openPdfForPrint } from './pdfOpen';
 import { loadPdfLogo, type PdfLogo } from './billPdf';
 import { pdfText } from './grnPrint';
 import { t } from './i18n';
@@ -373,13 +374,5 @@ export function printLoadingPdf(
   logo: PdfLogo | null,
 ): void {
   const doc = buildLoadingPdf(input, layout, logo);
-  doc.autoPrint();
-  const url = URL.createObjectURL(doc.output('blob'));
-  const opened = window.open(url, '_blank');
-  if (opened === null) {
-    URL.revokeObjectURL(url);
-    doc.save(loadingPdfFileName(input.loading));
-    return;
-  }
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  openPdfForPrint(doc, loadingPdfFileName(input.loading));
 }
