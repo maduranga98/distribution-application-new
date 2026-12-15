@@ -1,4 +1,5 @@
 export { Badge } from './Badge';
+export { BarChart } from './BarChart';
 export { BarList, type BarItem } from './BarList';
 export { Button, type ButtonProps } from './Button';
 export { Card } from './Card';
@@ -13,6 +14,7 @@ export { IconButton, type IconButtonProps } from './IconButton';
 export { Input, type InputProps } from './Input';
 export { LineChart } from './LineChart';
 export { Modal, type ModalProps } from './Modal';
+export { MonthPicker } from './MonthPicker';
 export { MoneyInput } from './MoneyInput';
 export { PageHeader } from './PageHeader';
 export { Popover } from './Popover';

@@ -3,11 +3,13 @@ import { platformEn } from './en.platform';
 import { closingsEn } from './en.closings';
 import { cashbookEn } from './en.cashbook';
 import { marketReturnsEn } from './en.marketReturns';
+import { distributorHomeEn } from './en.distributorHome';
 import { reportsEn } from './en.reports';
 
 /** English dictionary. Add new languages as sibling files with the same keys. */
 export const en = {
   ...reportsEn,
+  ...distributorHomeEn,
   ...closingsEn,
   ...marketReturnsEn,
   ...cashbookEn,

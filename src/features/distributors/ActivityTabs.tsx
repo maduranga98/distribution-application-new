@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useReadySession } from '../../app/session-context';
 import { useDistributorDocs } from '../../data/useDistributorDocs';
@@ -167,8 +168,21 @@ export function PaymentsTab({ distributorId }: TabProps) {
     [],
   );
   const rows = state.status === 'ready' ? state.rows : [];
+  const { company } = useReadySession();
   return (
     <div>
+      {company.mode === 'principal' && (
+        // The distributor's own statement (opening, bills, payments, credit notes, closing),
+        // the same page and PDF code as a shop's statement with the distributor as the party.
+        <div className="mb-3 flex justify-end">
+          <Link
+            to={`/balances/statement/distributor/${distributorId}`}
+            className="text-sm font-medium text-accent-700 hover:underline"
+          >
+            {t('distributors.payments.statement')}
+          </Link>
+        </div>
+      )}
       <DataTable
         columns={columns}
         data={rows}

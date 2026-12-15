@@ -61,6 +61,7 @@ export {
   onDistributorBalanceStats,
   onInvoiceCancelledStats,
   onInvoiceCreatedStats,
+  onMarketReturnCreatedStats,
   onPaymentCreatedStats,
   onPaymentStatusChangedStats,
   onSmsLogWrittenStats,

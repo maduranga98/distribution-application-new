@@ -22,6 +22,7 @@ import {
 import type { MessageKey } from './i18n';
 import { isEffective, paymentDate, type Payment } from './payments';
 import { toColomboDate } from './dates';
+import { ADJUSTMENT_TYPE_KEYS } from './adjustments';
 
 export type MovementKind =
   | 'sale'
@@ -57,6 +58,19 @@ export const MOVEMENT_KEYS: Record<MovementKind, MessageKey> = {
   payment_reversed: 'statement.kind.payment_reversed',
   adjustment: 'statement.kind.adjustment',
 };
+
+/**
+ * The label of a statement line's type. A credit note (from a market return claim or
+ * a shop return) is named as such, so a distributor's statement reads: opening,
+ * bills, payments, credit notes, closing.
+ */
+export function movementLabelKey(
+  line: Pick<Movement, 'kind' | 'adjustmentType'>,
+): MessageKey {
+  return line.kind === 'adjustment' && line.adjustmentType === 'credit_note'
+    ? ADJUSTMENT_TYPE_KEYS.credit_note
+    : MOVEMENT_KEYS[line.kind];
+}
 
 export type MovementSources = {
   invoices: readonly InvoiceSource[];

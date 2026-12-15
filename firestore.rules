@@ -309,6 +309,35 @@ service cloud.firestore {
           'balanceAtPromise', 'status', 'note', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'brokenAt']);
     }
 
+    // A monthly target for one rep: one document per rep and month, id {repId}_{YYYY-MM}.
+    // Money is integer cents; visitsTarget is optional.
+    function validTarget(data) {
+      return data.get('distributorId', '') is string
+        && data.get('distributorId', '') != ''
+        && data.get('repId', '') is string
+        && data.get('repId', '') != ''
+        && data.get('month', '') is string
+        && data.get('month', '').matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && data.get('salesTarget', -1) is int
+        && data.salesTarget >= 0
+        && data.salesTarget <= 100000000000
+        && data.get('collectionTarget', -1) is int
+        && data.collectionTarget >= 0
+        && data.collectionTarget <= 100000000000
+        && (!('visitsTarget' in data) || (data.visitsTarget is int && data.visitsTarget >= 0 && data.visitsTarget <= 100000))
+        && data.get('note', '') is string
+        && data.get('note', '').size() <= 300
+        && data.keys().hasOnly(['distributorId', 'repId', 'month', 'salesTarget', 'collectionTarget',
+          'visitsTarget', 'note', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt']);
+    }
+
+    // The rep named on a target is a rep of the same company and of the caller's distributor.
+    function targetRepIsOwn(companyId, data) {
+      return exists(/databases/$(database)/documents/companies/$(companyId)/users/$(data.repId))
+        && get(/databases/$(database)/documents/companies/$(companyId)/users/$(data.repId)).data.get('role', '') == 'rep'
+        && get(/databases/$(database)/documents/companies/$(companyId)/users/$(data.repId)).data.get('distributorId', '') == request.auth.token.distributorId;
+    }
+
     // An expense a distributor records. Positive amounts are spending; a negative amount
     // is a reversing entry and must name the expense it reverses and give a reason.
     function validExpense(data) {
@@ -1318,11 +1347,30 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Sales targets of a distributor and its reps. Functions write it.
-      // Action: target.write
+      // Monthly sales and collection targets for a distributor's reps. A distributor
+      // creates and updates the targets of its own reps (id {repId}_{YYYY-MM}); the
+      // distributor, rep, month and creator never change, and nobody deletes one.
+      // Company staff read them. Action: target.write
       match /targets/{id} {
         allow read: if canReadScoped(companyId, resource.data);
-        allow write: if false;
+        allow create: if sameCompany(companyId)
+          && isRole('distributor')
+          && validTarget(request.resource.data)
+          && sameDistributor(request.resource.data)
+          && id == request.resource.data.repId + '_' + request.resource.data.month
+          && targetRepIsOwn(companyId, request.resource.data)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && !('updatedAt' in request.resource.data);
+        allow update: if sameCompany(companyId)
+          && isRole('distributor')
+          && sameDistributor(resource.data)
+          && validTarget(request.resource.data)
+          && sameDistributor(request.resource.data)
+          && !changesAny(['distributorId', 'repId', 'month', 'createdBy', 'createdAt'])
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
       }
 
       // A rep's day closing for one vehicle and day. The id is {vehicleId}_{YYYY-MM-DD},

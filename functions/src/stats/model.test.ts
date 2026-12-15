@@ -9,7 +9,11 @@ import {
   isCancelledStatus,
   negateDelta,
   planAttendanceStats,
+  marketReturnMarkerId,
   planInvoiceStats,
+  planMarketReturnStats,
+  planShopVisitStats,
+  shopVisitMarkerId,
   planMovementStats,
   planPaymentStats,
   planSmsStats,
@@ -251,5 +255,80 @@ describe('balances and dates', () => {
     expect(isCancelledStatus('cancelled')).toBe(true);
     expect(isCancelledStatus('Void')).toBe(true);
     expect(isCancelledStatus('paid')).toBe(false);
+  });
+});
+
+describe('planMarketReturnStats', () => {
+  const base = {
+    distributorId: 'd1',
+    repId: 'rep1',
+    date: '2026-12-09',
+    totalAtPrice: 42_500,
+    totalAtCost: 30_000,
+    lines: [{ qty: 5, unitPrice: 8_500 }],
+  };
+
+  it('counts the value at price on the day collected, for company, distributor and rep', () => {
+    const result = planMarketReturnStats(base, NOW);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.plan.date).toBe('2026-12-09');
+    expect(result.plan.delta.totals).toEqual({ marketReturnValue: 42_500, marketReturnCount: 1 });
+    expect(result.plan.delta.maps.byRep.rep1).toEqual({ marketReturnValue: 42_500, marketReturnCount: 1 });
+    expect(scopesOf(result.plan.distributorId, result.plan.repId).map((s) => s.key)).toEqual([
+      'company',
+      'd_d1',
+      'r_rep1',
+    ]);
+  });
+
+  it('is kept apart from rep sales returns', () => {
+    const result = planMarketReturnStats(base, NOW);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.plan.delta.totals.returns).toBeUndefined();
+  });
+
+  it('falls back to the lines when totalAtPrice is missing', () => {
+    const result = planMarketReturnStats({ ...base, totalAtPrice: undefined }, NOW);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.plan.delta.totals.marketReturnValue).toBe(42_500);
+  });
+
+  it('does not count a return without a distributor or without value', () => {
+    expect(planMarketReturnStats({ ...base, distributorId: '' }, NOW)).toEqual({
+      ok: false,
+      reason: 'invalid_distributor',
+    });
+    expect(planMarketReturnStats({ ...base, totalAtPrice: 0, lines: [] }, NOW)).toEqual({
+      ok: false,
+      reason: 'no_value',
+    });
+  });
+
+  it('uses a marker of its own so a retry counts it once', () => {
+    expect(marketReturnMarkerId('MR-000012')).toBe('mret_MR-000012');
+  });
+});
+
+describe('planShopVisitStats', () => {
+  const sale = {
+    type: 'sale',
+    distributorId: 'd1',
+    repId: 'rep1',
+    customerId: 'c1',
+    issueDate: '2026-12-10',
+  };
+
+  it('counts one visit for a rep, shop and day', () => {
+    const result = planShopVisitStats(sale, NOW);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.plan.delta.totals).toEqual({ shopVisits: 1 });
+    expect(result.plan.delta.maps.byRep.rep1).toEqual({ shopVisits: 1 });
+    expect(shopVisitMarkerId('2026-12-10', 'rep1', 'c1')).toBe('vis_2026-12-10_rep1_c1');
+  });
+
+  it('ignores returns, bills and sales without a shop', () => {
+    expect(planShopVisitStats({ ...sale, type: 'return' }, NOW).ok).toBe(false);
+    expect(planShopVisitStats({ ...sale, customerId: '' }, NOW).ok).toBe(false);
+    expect(planShopVisitStats({ ...sale, repId: '' }, NOW).ok).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { openPdfForPrint } from './pdfOpen';
 import {
   companyLines,
   discrepancyLines,
@@ -241,14 +242,5 @@ export function downloadGrnPdf(input: PrintInput): void {
  */
 export function printGrnPdf(input: PrintInput): void {
   const doc = buildGrnPdf(input);
-  doc.autoPrint();
-  const url = URL.createObjectURL(doc.output('blob'));
-  const opened = window.open(url, '_blank');
-  if (opened === null) {
-    URL.revokeObjectURL(url);
-    doc.save(pdfFileName(input));
-    return;
-  }
-  // The new tab needs the URL until it has loaded it.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  openPdfForPrint(doc, pdfFileName(input));
 }

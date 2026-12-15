@@ -16,6 +16,7 @@
     "seed:platform": "tsx scripts/seed-platform.ts",
     "check:bundle": "tsx scripts/check-bundle.ts",
     "recalc:all": "npm --prefix functions run build && node functions/lib/ops/recalcAll.cli.js",
+    "rebuild:market-returns": "npm --prefix functions run build && node functions/lib/stats/rebuildMarketReturns.cli.js",
     "seed:demo": "npm --prefix functions run build && node functions/lib/demo/seed.cli.js",
     "e2e": "npm --prefix functions run build && firebase emulators:exec --project demo-distribution --only auth,firestore,functions,storage \"playwright test --trace off\"",
     "platform-admin": "tsx scripts/create-platform-admin.ts"

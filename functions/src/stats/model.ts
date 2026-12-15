@@ -423,6 +423,86 @@ export function planMovementStats(data: Record<string, unknown> | undefined, now
   };
 }
 
+// ------------------------------------------------------------ shop visits
+
+/** The marker id of one rep visiting one shop on one day. */
+export function shopVisitMarkerId(date: string, repId: string, customerId: string): string {
+  return `vis_${date}_${repId}_${customerId}`;
+}
+
+/**
+ * A shop a rep billed on a day counts as one visit (`shopVisits`, in shop-days),
+ * however many invoices the visit produced. Only sales with a customer count.
+ */
+export function planShopVisitStats(
+  data: Record<string, unknown> | undefined,
+  now = new Date(),
+): PlanResult {
+  const source = data ?? {};
+  if (source.type !== 'sale') return { ok: false, reason: 'not_counted' };
+  const distributorId = safeIdOf(source.distributorId);
+  const repId = safeIdOf(source.repId) || safeIdOf(source.createdBy);
+  const customerId = safeIdOf(source.customerId);
+  if (distributorId === '' || repId === '' || customerId === '') {
+    return { ok: false, reason: 'no_shop' };
+  }
+  const date = dateOf(source.issueDate ?? source.date, source.createdAt, colomboToday(now));
+  const delta = emptyDelta();
+  addTotal(delta, 'shopVisits', 1);
+  addEntry(delta, 'byRep', repId, 'shopVisits', 1);
+  addEntry(delta, 'byDistributor', distributorId, 'shopVisits', 1);
+  return { ok: true, plan: { date, distributorId, repId, delta } };
+}
+
+// ------------------------------------------------------------ market returns
+
+/** The marker id of one market return: it is counted once, on the day it was collected. */
+export function marketReturnMarkerId(returnNo: string): string {
+  return `mret_${returnNo}`;
+}
+
+/**
+ * What a collected market return adds: `marketReturnValue` (its totalAtPrice, in
+ * cents) and `marketReturnCount`, in the company, distributor and rep documents.
+ * Market returns are kept apart from `returns` (rep sales returns on invoices) so
+ * the monthly report can show both. Fields read: distributorId, repId, date or
+ * createdAt, totalAtPrice (else the lines' qty × unitPrice).
+ */
+export function planMarketReturnStats(
+  data: Record<string, unknown> | undefined,
+  now = new Date(),
+): PlanResult {
+  const source = data ?? {};
+  const distributorId = safeIdOf(source.distributorId);
+  if (distributorId === '') return { ok: false, reason: 'invalid_distributor' };
+  const declared = source.totalAtPrice;
+  let value = 0;
+  if (typeof declared === 'number' && Number.isSafeInteger(declared) && declared >= 0) {
+    value = declared;
+  } else if (Array.isArray(source.lines)) {
+    for (const line of source.lines.slice(0, MAX_INVOICE_LINES) as unknown[]) {
+      if (!isRecord(line)) continue;
+      const qty = line.qty;
+      const price = line.unitPrice;
+      if (typeof qty !== 'number' || !Number.isSafeInteger(qty) || qty < 1) continue;
+      if (typeof price !== 'number' || !Number.isSafeInteger(price) || price < 0) continue;
+      value += qty * price;
+    }
+  }
+  if (value > MAX_AMOUNT) return { ok: false, reason: 'invalid_total' };
+  if (value === 0) return { ok: false, reason: 'no_value' };
+  const repId = safeIdOf(source.repId);
+  const date = dateOf(source.date, source.createdAt, colomboToday(now));
+  const delta = emptyDelta();
+  const counters: Counters = { marketReturnValue: value, marketReturnCount: 1 };
+  for (const [key, amount] of Object.entries(counters)) {
+    addTotal(delta, key, amount);
+    addEntry(delta, 'byDistributor', distributorId, key, amount);
+    addEntry(delta, 'byRep', repId, key, amount);
+  }
+  return { ok: true, plan: { date, distributorId, repId, delta } };
+}
+
 // ------------------------------------------------------------ running totals
 
 /** What the balance triggers add to statsTotals, per distributor and for the whole company. */

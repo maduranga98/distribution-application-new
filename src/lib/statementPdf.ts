@@ -1,11 +1,12 @@
 import { jsPDF } from 'jspdf';
+import { openPdfForPrint } from './pdfOpen';
 import type { PdfLogo } from './billPdf';
 import { formatDate } from './dates';
 import { companyLines, pdfText, type PrintCompany } from './grnPrint';
 import { t } from './i18n';
 import { formatLkr } from './money';
 import type { PartyType } from './financeSources';
-import { MOVEMENT_KEYS, type Statement } from './statement';
+import { movementLabelKey, type Statement } from './statement';
 
 const PAGE = { width: 210, height: 297, margin: 14 } as const;
 const INK = 20;
@@ -103,7 +104,12 @@ export function buildStatementPdf(input: StatementPrintInput, logo: PdfLogo | nu
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   ink(doc);
-  doc.text(pdfText(t('statement.title')).toUpperCase(), right, y + 5, { align: 'right' });
+  doc.text(
+    pdfText(t(input.partyType === 'distributor' ? 'statement.distributorTitle' : 'statement.title')).toUpperCase(),
+    right,
+    y + 5,
+    { align: 'right' },
+  );
   y = Math.max(headerY, y + (logo ? 20 : 14)) + 3;
   doc.setDrawColor(RULE);
   doc.line(margin, y, right, y);
@@ -143,7 +149,7 @@ export function buildStatementPdf(input: StatementPrintInput, logo: PdfLogo | nu
   for (const item of statement.lines) {
     line([
       item.date === '' ? '—' : formatDate(item.date),
-      t(MOVEMENT_KEYS[item.kind]),
+      t(movementLabelKey(item)),
       item.number,
       item.text,
       item.debit ? formatLkr(item.debit) : '',
@@ -185,13 +191,5 @@ export function downloadStatementPdf(input: StatementPrintInput, logo: PdfLogo |
 /** Opens the statement with the print dialog; downloads it when the browser blocks the tab. */
 export function printStatementPdf(input: StatementPrintInput, logo: PdfLogo | null): void {
   const doc = buildStatementPdf(input, logo);
-  doc.autoPrint();
-  const url = URL.createObjectURL(doc.output('blob'));
-  const opened = window.open(url, '_blank');
-  if (opened === null) {
-    URL.revokeObjectURL(url);
-    doc.save(statementFileName(input));
-    return;
-  }
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  openPdfForPrint(doc, statementFileName(input));
 }

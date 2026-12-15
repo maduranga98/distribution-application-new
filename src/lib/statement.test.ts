@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AdjustmentSource, InvoiceSource } from './financeSources';
 import { parsePayment } from './payments';
-import { buildStatement, groupMovements, statementCsv } from './statement';
+import { buildStatement, groupMovements, movementLabelKey, statementCsv } from './statement';
 
 const invoice = (over: Partial<InvoiceSource>): InvoiceSource => ({
   id: 'i1',
@@ -112,5 +112,17 @@ describe('buildStatement', () => {
   it('exports every line plus opening and closing', () => {
     const statement = buildStatement(movements, 900, '2026-01-01', '2026-12-31');
     expect(statementCsv(statement, (key) => key).split('\n')).toHaveLength(2 + 3 + 1);
+  });
+});
+
+describe('movementLabelKey', () => {
+  it('names a credit note as a credit note and everything else by its kind', () => {
+    expect(movementLabelKey({ kind: 'adjustment', adjustmentType: 'credit_note' })).toBe(
+      'adjust.type.creditNote',
+    );
+    expect(movementLabelKey({ kind: 'adjustment', adjustmentType: 'correction' })).toBe(
+      'statement.kind.adjustment',
+    );
+    expect(movementLabelKey({ kind: 'bill' })).toBe('statement.kind.bill');
   });
 });

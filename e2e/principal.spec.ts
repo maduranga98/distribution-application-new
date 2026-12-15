@@ -1321,3 +1321,62 @@ test('24. the cash book: a cash payment, an expense and a bank deposit set the c
   expect(await sum()).toBe(before - 20000 - 100000);
   await logout(page);
 });
+
+test('25. the distributor home shows every card, and the month figures and target progress match a hand sum', async ({
+  page,
+}) => {
+  const month = today().slice(0, 7);
+  const invoices = await company(co.companyId)
+    .collection('invoices')
+    .where('distributorId', '==', distributorLogin.id)
+    .get();
+  // The hand sum: every sale invoice of the distributor this month, in cents.
+  const sold = invoices.docs
+    .filter((doc) => doc.get('type') === 'sale' && String(doc.get('date')).startsWith(month))
+    .reduce((sum, doc) => sum + Number(doc.get('total')), 0);
+  expect(sold).toBeGreaterThan(0);
+
+  // Half of the target is reached: the bar must show 50 percent.
+  await company(co.companyId)
+    .collection('targets')
+    .doc(`${repUid}_${month}`)
+    .set({
+      distributorId: distributorLogin.id,
+      repId: repUid,
+      month,
+      salesTarget: sold * 2,
+      collectionTarget: 0,
+      note: '',
+      createdBy: distributorLogin.id,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+
+  await login(page, distributorLogin.email, distributorLogin.password);
+  const cards: [string, string][] = [
+    ['Today', '/reports/monthly-sales'],
+    ['Month to date against target', '/team?tab=targets'],
+    ['Stock value', '/stock'],
+    ['Loading board', '/loading'],
+    ['Closings to approve', '/closings'],
+    ['Cheques due', '/payments/cheques'],
+    ['Broken promises', '/balances'],
+    ['Returns and claims', '/market-returns'],
+    ['Cash today', '/cashbook'],
+  ];
+  for (const [title] of cards) {
+    await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
+  }
+  for (const [, href] of cards) {
+    await expect(page.locator(`main a[href="${href}"]`).first()).toBeVisible();
+  }
+
+  // The monthly report shows the hand-summed total.
+  await page.goto('/reports/monthly-sales');
+  const rupees = (sold / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
+  await expect(page.getByText(`Rs. ${rupees}`).first()).toBeVisible();
+
+  // The rep's progress bar is sales divided by target: 50 percent.
+  await page.goto('/reports/rep-performance');
+  await expect(page.getByRole('progressbar').first()).toHaveAttribute('aria-valuenow', '50');
+  await logout(page);
+});
