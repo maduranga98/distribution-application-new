@@ -59,7 +59,7 @@ async function query(q: ReportQuery<ReportFilters>): Promise<ReportResult<Row>> 
     q.ctx.names.products(balances.map((b) => b.productId)),
     balances.some((b) => b.locationType === 'store') ? storeNames(q.ctx.companyId) : null,
     balances.some((b) => b.locationType === 'distributor')
-      ? distributorNames(q.ctx.companyId)
+      ? distributorNames(q.ctx.companyId, q.ctx.scope)
       : null,
   ]);
   const rows = balances

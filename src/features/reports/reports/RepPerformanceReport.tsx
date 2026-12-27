@@ -81,7 +81,7 @@ async function query(q: ReportQuery<ReportFilters>): Promise<ReportResult<RepPer
   const [days, reps, distributors, targets] = await Promise.all([
     loadDays(q),
     q.ctx.names.reps(),
-    distributorNames(q.ctx.companyId),
+    distributorNames(q.ctx.companyId, q.ctx.scope),
     loadTargets(q.ctx.companyId, only, q.from.slice(0, 7)),
   ]);
   const byRep = sumMap(days, 'byRep');

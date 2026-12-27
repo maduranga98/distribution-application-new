@@ -48,7 +48,7 @@ async function query(q: ReportQuery<ReportFilters>): Promise<ReportResult<Row>> 
   const [days, reps, distributors] = await Promise.all([
     loadDays(q),
     q.ctx.names.reps(),
-    distributorNames(q.ctx.companyId),
+    distributorNames(q.ctx.companyId, q.ctx.scope),
   ]);
   const present = new Map(
     mapEntries(days, 'byRep', ['attendance']).map(([id, c]) => [id, counter(c, 'attendance')]),

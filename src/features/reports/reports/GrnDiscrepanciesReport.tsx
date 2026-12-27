@@ -76,7 +76,7 @@ async function query(q: ReportQuery<ReportFilters>): Promise<ReportResult<Row>> 
   ];
   const [snapshot, names] = await Promise.all([
     getDocs(fsQuery(collection(db, 'companies', q.ctx.companyId, 'grns'), ...constraints)),
-    distributorNames(q.ctx.companyId),
+    distributorNames(q.ctx.companyId, q.ctx.scope),
   ]);
   const rows = snapshot.docs.map((doc) => {
     const grn = parseGrn(doc.id, doc.data());

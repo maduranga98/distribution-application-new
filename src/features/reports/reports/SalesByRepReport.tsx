@@ -21,7 +21,7 @@ async function query(q: ReportQuery<ReportFilters>): Promise<ReportResult<MapRow
   const [days, reps, distributors] = await Promise.all([
     loadDays(q),
     q.ctx.names.reps(),
-    distributorNames(q.ctx.companyId),
+    distributorNames(q.ctx.companyId, q.ctx.scope),
   ]);
   const byId = new Map(reps.map((rep) => [rep.id, rep]));
   const rows = mapEntries(days, 'byRep', ['sales', 'returns', 'collections']).map(([id, c]) => {

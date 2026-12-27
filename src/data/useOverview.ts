@@ -137,7 +137,12 @@ export async function loadLowStock(
       balances.map((row) => row.productId),
     ),
     balances.some((row) => row.locationType === 'store') ? storeNames(companyId) : null,
-    balances.some((row) => row.locationType === 'distributor') ? distributorNames(companyId) : null,
+    balances.some((row) => row.locationType === 'distributor')
+      ? distributorNames(
+          companyId,
+          distributorId === null ? { kind: 'company' } : { kind: 'distributor', distributorId },
+        )
+      : null,
   ]);
   return balances.map((row) => {
     const product = products.get(row.productId);
