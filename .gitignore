@@ -1,6 +1,5 @@
 node_modules
 dist
-dist-rep
 *.local
 .env
 .env.*

@@ -6,9 +6,6 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "dev:rep": "vite -c rep/vite.config.ts",
-    "build:rep": "tsc -b && vite build -c rep/vite.config.ts",
-    "deploy:rep": "npm run build:rep && firebase deploy --config firebase.rep.json --only hosting",
     "test": "vitest run",
     "lint": "eslint .",
     "emulators": "npm --prefix functions run build && firebase emulators:start",

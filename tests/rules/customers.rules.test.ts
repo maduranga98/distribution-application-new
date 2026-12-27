@@ -5,7 +5,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
-import { COMPANY_A, COMPANY_B, as, createEnv, type UserKey } from './helpers';
+import { COMPANY_A, COMPANY_B, USERS, as, createEnv, type UserKey } from './helpers';
 
 const A = `companies/${COMPANY_A}`;
 const B = `companies/${COMPANY_B}`;
@@ -446,5 +446,74 @@ describe('ledger reads are scoped to the distributor', () => {
         .where('customerId', '==', 'c2')
         .get(),
     );
+  });
+});
+
+describe('outlets a rep adds in the field', () => {
+  const outlet = (user: UserKey, overrides: Record<string, unknown> = {}) => ({
+    code: 'ABC-1A2B3C',
+    name: 'Corner Shop',
+    nameLower: 'corner shop',
+    ownerName: '',
+    phones: ['+94771234567'],
+    address: '',
+    area: '',
+    latitude: 6.9,
+    longitude: 79.8,
+    routeId: '',
+    repId: USERS[user].uid,
+    priceListId: '',
+    creditLimit: 0,
+    creditDays: 14,
+    customerType: 'retail',
+    notes: '',
+    active: true,
+    distributorId: 'd1',
+    createdBy: USERS[user].uid,
+    updatedBy: USERS[user].uid,
+    createdAt: stamp(),
+    updatedAt: stamp(),
+    ...overrides,
+  });
+
+  it('lets a rep create one for its own distributor and nothing wider', async () => {
+    const db = as(env, 'repA1').firestore();
+    await assertSucceeds(db.doc(`${A}/customers/n1`).set(outlet('repA1')));
+    for (const [id, change] of Object.entries({
+      other: { distributorId: 'd2' },
+      spoof: { repId: 'someone-else' },
+      balance: { balance: 0 },
+      limit: { creditLimit: 5000 },
+      prices: { priceListId: 'cheap' },
+      extra: { creditHold: false },
+    })) {
+      await assertFails(db.doc(`${A}/customers/${id}`).set(outlet('repA1', change)));
+    }
+    await assertFails(db.doc(`${A}/customers/n1`).update({ name: 'Renamed' }));
+  });
+
+  const photo = (user: UserKey, overrides: Record<string, unknown> = {}) => ({
+    distributorId: 'd1',
+    repId: USERS[user].uid,
+    image: 'data:image/jpeg;base64,abcd',
+    createdBy: USERS[user].uid,
+    createdAt: stamp(),
+    ...overrides,
+  });
+
+  it('keeps an outlet photo write-once, small and inside the distributor', async () => {
+    const db = as(env, 'repA1').firestore();
+    await assertSucceeds(db.doc(`${A}/customerPhotos/n1`).set(photo('repA1')));
+    await assertFails(db.doc(`${A}/customerPhotos/n1`).set(photo('repA1')));
+    await assertFails(
+      db.doc(`${A}/customerPhotos/n2`).set(photo('repA1', { image: 'https://example.com/x.jpg' })),
+    );
+    await assertFails(
+      db
+        .doc(`${A}/customerPhotos/n3`)
+        .set(photo('repA1', { image: `data:image/jpeg;base64,${'a'.repeat(300_000)}` })),
+    );
+    await assertSucceeds(as(env, 'ownerA').firestore().doc(`${A}/customerPhotos/n1`).get());
+    await assertSucceeds(db.doc(`${A}/customerPhotos/none`).get());
   });
 });

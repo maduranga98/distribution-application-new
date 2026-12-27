@@ -25,19 +25,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   outputDir: 'e2e/.results',
-  webServer: [
-    {
-      command: 'npx vite --mode e2e --host 127.0.0.1 --port 5174 --strictPort',
-      url: 'http://127.0.0.1:5174',
-      reuseExistingServer: true,
-      timeout: 120_000,
-    },
-    // The rep field app (e2e/rep.spec.ts).
-    {
-      command: 'npx vite -c rep/vite.config.ts --mode e2e --host 127.0.0.1 --port 5175 --strictPort',
-      url: 'http://127.0.0.1:5175',
-      reuseExistingServer: true,
-      timeout: 120_000,
-    },
-  ],
+  webServer: {
+    command: 'npx vite --mode e2e --host 127.0.0.1 --port 5174 --strictPort',
+    url: 'http://127.0.0.1:5174',
+    reuseExistingServer: true,
+    timeout: 120_000,
+  },
 });

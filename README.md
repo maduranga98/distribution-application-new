@@ -151,29 +151,7 @@ The platform admin signs in to the same web app and lands on the platform page (
 
 ## Rep app
 
-The sales rep's phone app is an installable web app in `rep/`, on the same Firebase project, rules and functions as this dashboard. Its data code is in `src/data/rep`, its pure logic in `src/lib/rep*.ts`.
-
-```bash
-npm run dev:rep            # http://localhost:5174 (uses the same .env.local)
-npm run build:rep          # builds into dist-rep/
-```
-
-**First deployment**
-
-1. Create its hosting site once: `firebase hosting:sites:create distro-tracker-pro-rep`. If that id is taken, choose another and put it in `firebase.rep.json`.
-2. Deploy rules and indexes first: `firebase deploy --only firestore:rules,firestore:indexes`.
-3. `npm run deploy:rep`.
-4. Set `VITE_REP_APP_URL` to the site's address and redeploy the dashboard, so a rep who signs in there is pointed to the app.
-
-The GitHub workflows deploy the dashboard only; the rep app is released with `npm run deploy:rep`.
-
-**Signing in.** A rep uses the rep code and password made under Team. A new phone also needs the company ID once: open `https://<rep site>/login?c=<companyId>` or type it in.
-
-**Offline.** The phone must be online to sign in the first time and to reserve bill numbers (300 at a time, topped up automatically). Bills, payments, returns, attendance and the day closing are saved on the phone and sent when the signal returns; the home screen shows what is still waiting. Stock and balances are still written only by Cloud Functions.
-
-**Pricing.** A shop bill charges the listed price of the shop's price list. No VAT line is added.
-
-**Printing.** Receipts are 80 mm PDFs, shared or printed through the phone. Bluetooth thermal printers are not driven directly.
+The sales reps' phone app lives in [distro_application_rep_app](https://github.com/maduranga98/distro_application_rep_app). It uses this repository's rules, indexes and functions, so deploy those first. Set `VITE_REP_APP_URL` to the rep app's address so a rep who signs in here is pointed to it.
 
 ## 4. Operating it
 
