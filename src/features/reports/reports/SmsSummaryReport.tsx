@@ -31,7 +31,7 @@ const columns: ReportColumn<MapRow>[] = [
 ];
 
 async function query(q: ReportQuery<ReportFilters>): Promise<ReportResult<MapRow>> {
-  const [days, names] = await Promise.all([loadDays(q), distributorNames(q.ctx.companyId)]);
+  const [days, names] = await Promise.all([loadDays(q), distributorNames(q.ctx.companyId, q.ctx.scope)]);
   const rows = mapEntries(days, 'byDistributor', ['smsMessages', 'smsSent', 'smsFailed']).map(
     ([id, c]) => ({
       id,

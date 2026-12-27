@@ -21,7 +21,7 @@ export function useReportContext(): ReportContext | null {
       scope,
       isStaff: scope.kind === 'company',
       names: {
-        distributors: () => distributorNames(companyId),
+        distributors: () => distributorNames(companyId, scope),
         reps: () => repDirectory(companyId, scope),
         routes: () => routeNames(companyId, scope),
         products: (ids) => productNames(companyId, ids),

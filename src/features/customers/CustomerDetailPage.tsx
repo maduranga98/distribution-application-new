@@ -33,6 +33,7 @@ import {
   Tabs,
   useToast,
 } from '../../ui';
+import { CustomerPhoto } from '../../ui/CustomerPhoto';
 import { CreditHoldDialog } from './CreditHoldDialog';
 import { CustomerFormModal } from './CustomerFormModal';
 import { BouncesTab } from './BouncesTab';
@@ -286,6 +287,11 @@ export function CustomerDetailPage() {
         </Card>
         <div className="flex flex-col gap-6">
           <Card title={t('customers.detail.location')}>
+            <CustomerPhoto
+              companyId={context.companyId}
+              customerId={customer.id}
+              className="mb-3 max-h-56 w-full"
+            />
             {customer.latitude !== null && customer.longitude !== null && (
               <p className="mb-2 text-sm text-neutral-600">
                 {customer.latitude}, {customer.longitude}

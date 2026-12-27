@@ -1688,6 +1688,7 @@ export const en = {
   'customers.detail.status': 'Status',
   'customers.detail.profile': 'Profile',
   'customers.detail.location': 'Location',
+  'customers.detail.photo': 'Outlet photo',
   'customers.detail.mergedFrom': 'Merged from',
   'customers.detail.tabs': 'Customer records',
   'customers.detail.ledger': 'Ledger',

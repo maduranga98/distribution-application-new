@@ -72,7 +72,7 @@ async function loadBills(
         limit(MAX_OPEN),
       ),
     ),
-    distributorNames(q.ctx.companyId),
+    distributorNames(q.ctx.companyId, q.ctx.scope),
   ]);
   const items = snapshot.docs.map((doc) => {
     const bill = parseBill(doc.id, doc.data());

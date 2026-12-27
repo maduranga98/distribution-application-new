@@ -30,7 +30,7 @@ function withNet(map: Record<string, Counters>): Record<string, Counters> {
 /** The ten distributors (or reps) with the most net sales this month. */
 export function TopPartiesCard({ companyId, scope, kind, summary, selfName }: TopPartiesCardProps) {
   const load = useCallback(
-    () => (kind === 'distributors' ? distributorNames(companyId) : repNames(companyId, scope)),
+    () => (kind === 'distributors' ? distributorNames(companyId, scope) : repNames(companyId, scope)),
     [companyId, scope, kind],
   );
   const names = useCachedLoad(`overview/${companyId}/${kind}Names/${scope.kind}`, load, 300_000);

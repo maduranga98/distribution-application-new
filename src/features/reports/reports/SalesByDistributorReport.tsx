@@ -7,7 +7,7 @@ import type { ReportFilters, ReportQuery, ReportResult } from '../types';
 const columns = salesColumns({ header: t('reports.col.distributor') });
 
 async function query(q: ReportQuery<ReportFilters>): Promise<ReportResult<MapRow>> {
-  const [days, names] = await Promise.all([loadDays(q), distributorNames(q.ctx.companyId)]);
+  const [days, names] = await Promise.all([loadDays(q), distributorNames(q.ctx.companyId, q.ctx.scope)]);
   const rows = mapEntries(days, 'byDistributor', ['sales', 'returns', 'collections']).map(
     ([id, c]) => ({
       id,

@@ -54,13 +54,15 @@ export function parseInvoiceEntry(id: string, raw: unknown): LedgerSource {
   const due = hasDue
     ? readInt(data, 'balanceDue', 0)
     : total - Math.abs(readInt(data, 'paidAmount', 0));
+  // A rep's sales return is an invoice of type 'return': it lowers what the shop owes.
+  const isReturn = data.type === 'return';
   return {
     id,
-    kind: 'invoice',
+    kind: isReturn ? 'return' : 'invoice',
     number: readText(data, 'number') || id,
     date: readLedgerDate(data),
     amount: total,
-    due: Math.max(0, due),
+    due: isReturn ? 0 : Math.max(0, due),
     dueDate: readText(data, 'dueDate'),
     note: readText(data, 'status'),
     voided: isVoided(data),

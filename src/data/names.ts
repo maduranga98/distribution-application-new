@@ -1,4 +1,4 @@
-import { collection, documentId, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, documentId, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { parseDistributor } from '../lib/distributors';
 import { parseProduct } from '../lib/products';
@@ -31,12 +31,17 @@ async function remembered<T>(key: string, load: () => Promise<T>): Promise<T> {
   return value;
 }
 
-export function distributorNames(companyId: string): Promise<NameMap> {
-  return remembered(`names/${companyId}/distributors`, async () => {
-    const snapshot = await getDocs(collection(db, 'companies', companyId, 'distributors'));
+/** A distributor may read only its own record; listing the collection is refused. */
+export function distributorNames(companyId: string, scope: Scope): Promise<NameMap> {
+  return remembered(`names/${companyId}/distributors/${scopeText(scope)}`, async () => {
+    const all = collection(db, 'companies', companyId, 'distributors');
+    const found =
+      scope.kind === 'company'
+        ? (await getDocs(all)).docs
+        : [await getDoc(doc(all, scope.distributorId))].filter((item) => item.exists());
     return new Map(
-      snapshot.docs.map((item) => {
-        const distributor = parseDistributor(item.id, item.data());
+      found.map((item) => {
+        const distributor = parseDistributor(item.id, item.data() ?? {});
         return [item.id, distributor.name || distributor.code || item.id] as const;
       }),
     );

@@ -56,7 +56,9 @@ beforeEach(async () => {
       status: 'received',
       createdBy: 'owner-a',
     });
-    await db.doc(`${A}/financeProcessed/pay_p-c1`).set({ status: 'applied', partyKey: 'customer:c1' });
+    await db
+      .doc(`${A}/financeProcessed/pay_p-c1`)
+      .set({ status: 'applied', partyKey: 'customer:c1' });
     await db.doc(`${A}/balanceAdjustments/a1`).set({
       type: 'correction',
       partyType: 'distributor',
@@ -91,7 +93,13 @@ const payment = (user: UserKey, overrides: Record<string, unknown> = {}) => {
 };
 
 const distributorPayment = (user: UserKey, overrides: Record<string, unknown> = {}) =>
-  payment(user, { type: 'distributor', partyId: 'd1', distributorId: 'd1', repId: undefined, ...overrides });
+  payment(user, {
+    type: 'distributor',
+    partyId: 'd1',
+    distributorId: 'd1',
+    repId: undefined,
+    ...overrides,
+  });
 
 function clean(data: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
@@ -120,10 +128,18 @@ describe('creating a payment', () => {
       db.doc(`${A}/payments/chq2`).set(payment('repA1', { method: 'cheque', chequeNo: '' })),
     );
     await assertFails(
-      db.doc(`${A}/payments/chq3`).set(
-        payment('repA1', { method: 'cheque', chequeNo: '1', chequeDate: '30/12/2026' }),
-      ),
+      db
+        .doc(`${A}/payments/chq3`)
+        .set(payment('repA1', { method: 'cheque', chequeNo: '1', chequeDate: '30/12/2026' })),
     );
+  });
+
+  it('lets a rep stamp the business day of a payment, in YYYY-MM-DD form only', async () => {
+    const db = as(env, 'repA1').firestore();
+    await assertSucceeds(
+      db.doc(`${A}/payments/dated`).set(payment('repA1', { date: '2026-12-27' })),
+    );
+    await assertFails(db.doc(`${A}/payments/bad`).set(payment('repA1', { date: '27/12/2026' })));
   });
 
   it('lets a distributor record a payment from its own customer only', async () => {
@@ -141,9 +157,7 @@ describe('creating a payment', () => {
   it('lets owner and manager record a distributor payment, and nothing else', async () => {
     for (const user of ['ownerA', 'managerA'] as const) {
       const db = as(env, user).firestore();
-      await assertSucceeds(
-        db.doc(`${A}/payments/d-${user}`).set(clean(distributorPayment(user))),
-      );
+      await assertSucceeds(db.doc(`${A}/payments/d-${user}`).set(clean(distributorPayment(user))));
       await assertFails(db.doc(`${A}/payments/c-${user}`).set(payment(user)));
     }
   });
@@ -278,7 +292,9 @@ describe('manual balance adjustments', () => {
     await assertFails(
       db.doc(`${A}/balanceAdjustments/r3`).set(clean(manual({ reason: undefined }))),
     );
-    await assertFails(db.doc(`${A}/balanceAdjustments/r4`).set(manual({ reason: 'x'.repeat(201) })));
+    await assertFails(
+      db.doc(`${A}/balanceAdjustments/r4`).set(manual({ reason: 'x'.repeat(201) })),
+    );
   });
 
   it('refuses zero, fractional amounts, a positive write-off and unknown types', async () => {
@@ -318,9 +334,7 @@ describe('manual balance adjustments', () => {
     await assertSucceeds(
       as(env, 'distributorA1').firestore().doc(`${A}/balanceAdjustments/a1`).get(),
     );
-    await assertFails(
-      as(env, 'distributorA2').firestore().doc(`${A}/balanceAdjustments/a1`).get(),
-    );
+    await assertFails(as(env, 'distributorA2').firestore().doc(`${A}/balanceAdjustments/a1`).get());
   });
 });
 

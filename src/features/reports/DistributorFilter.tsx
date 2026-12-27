@@ -17,7 +17,7 @@ type DistributorFilterProps = {
  * has a single distributor.
  */
 export function DistributorFilter({ ctx, value, onChange }: DistributorFilterProps) {
-  const load = useCallback(() => distributorNames(ctx.companyId), [ctx.companyId]);
+  const load = useCallback(() => distributorNames(ctx.companyId, ctx.scope), [ctx.companyId, ctx.scope]);
   const names = useCachedLoad(`reports/${ctx.companyId}/distributorNames`, load, 300_000);
   const options = useMemo(
     () =>

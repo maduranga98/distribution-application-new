@@ -1331,10 +1331,15 @@ test('25. the distributor home shows every card, and the month figures and targe
     .where('distributorId', '==', distributorLogin.id)
     .get();
   // The hand sum: every sale invoice of the distributor this month, in cents.
-  const sold = invoices.docs
-    .filter((doc) => doc.get('type') === 'sale' && String(doc.get('date')).startsWith(month))
-    .reduce((sum, doc) => sum + Number(doc.get('total')), 0);
-  expect(sold).toBeGreaterThan(0);
+  const sales = invoices.docs.filter(
+    (doc) => doc.get('type') === 'sale' && String(doc.get('date')).startsWith(month),
+  );
+  const totalOf = (docs: typeof sales) =>
+    docs.reduce((sum, doc) => sum + Number(doc.get('total')), 0);
+  const sold = totalOf(sales);
+  // The rep's own bills: the distributor also has bills no rep made.
+  const repSold = totalOf(sales.filter((doc) => doc.get('repId') === repUid));
+  expect(repSold).toBeGreaterThan(0);
 
   // Half of the target is reached: the bar must show 50 percent.
   await company(co.companyId)
@@ -1344,7 +1349,7 @@ test('25. the distributor home shows every card, and the month figures and targe
       distributorId: distributorLogin.id,
       repId: repUid,
       month,
-      salesTarget: sold * 2,
+      salesTarget: repSold * 2,
       collectionTarget: 0,
       note: '',
       createdBy: distributorLogin.id,
