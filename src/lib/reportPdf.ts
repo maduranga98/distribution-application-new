@@ -31,7 +31,11 @@ export type ReportPdfInput<Row> = {
 
 export function buildReportPdf<Row>(input: ReportPdfInput<Row>): jsPDF {
   const landscape = input.columns.length > 6;
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' });
+  const doc = new jsPDF({
+    unit: 'mm',
+    format: 'a4',
+    orientation: landscape ? 'landscape' : 'portrait',
+  });
   const width = landscape ? 297 : 210;
   const height = landscape ? 210 : 297;
   const right = width - MARGIN;
@@ -50,9 +54,10 @@ export function buildReportPdf<Row>(input: ReportPdfInput<Row>): jsPDF {
   );
 
   const body = textRows(input.columns, input.rows);
-  const footer = input.rows.length > 0 && input.columns.some((c) => c.total !== undefined)
-    ? totalCells(input.columns, input.rows, input.totalLabel)
-    : null;
+  const footer =
+    input.rows.length > 0 && input.columns.some((c) => c.total !== undefined)
+      ? totalCells(input.columns, input.rows, input.totalLabel)
+      : null;
 
   let y = MARGIN;
   doc.setTextColor(INK);
@@ -68,7 +73,11 @@ export function buildReportPdf<Row>(input: ReportPdfInput<Row>): jsPDF {
     doc.text(pdfText(line), MARGIN, y);
     y += 4.4;
   }
-  doc.text(pdfText(t('reports.pdf.generated', { when: formatDateTime(input.generatedAt) })), MARGIN, y);
+  doc.text(
+    pdfText(t('reports.pdf.generated', { when: formatDateTime(input.generatedAt) })),
+    MARGIN,
+    y,
+  );
   y += 4;
   doc.setDrawColor(RULE);
   doc.line(MARGIN, y, right, y);

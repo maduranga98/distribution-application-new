@@ -5,6 +5,9 @@
       "path": "./tsconfig.app.json"
     },
     {
+      "path": "./rep/tsconfig.json"
+    },
+    {
       "path": "./tsconfig.node.json"
     },
     {

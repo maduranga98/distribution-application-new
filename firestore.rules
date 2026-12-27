@@ -547,7 +547,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'type', 'partyId', 'distributorId', 'repId', 'amount', 'method', 'reference',
           'chequeNo', 'chequeDate', 'bank', 'postDated', 'note', 'allocations',
-          'receivedBy', 'createdBy', 'createdAt', 'status'
+          'receivedBy', 'createdBy', 'createdAt', 'status', 'date'
         ])
         && data.type in ['customer', 'distributor']
         && data.partyId is string
@@ -575,6 +575,9 @@ service cloud.firestore {
         && data.get('postDated', false) is bool
         && data.get('note', '') is string
         && data.get('note', '').size() <= 200
+        && data.get('date', '') is string
+        && (data.get('date', '') == ''
+          || data.get('date', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
         && data.allocations is list
         && data.allocations.size() <= 50
         && data.receivedBy == request.auth.uid

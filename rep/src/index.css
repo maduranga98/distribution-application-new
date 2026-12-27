@@ -1,0 +1,15 @@
+@import '../../src/index.css';
+@source '../../src/ui';
+
+@layer base {
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  input,
+  select,
+  textarea {
+    /* Below 16px iOS zooms into a focused field. */
+    font-size: 16px !important;
+  }
+}

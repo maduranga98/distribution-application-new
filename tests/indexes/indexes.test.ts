@@ -201,6 +201,7 @@ const CLIENT: Q[] = [
     eq: [D, 'repId'],
     range: 'invoiceSeq',
   },
+  { c: 'invoices', at: 'useRepData recent', eq: [D, 'repId'], range: 'date' },
   // payments
   { c: 'payments', at: 'usePayments (company)', order: [['createdAt', 'desc']] },
   { c: 'payments', at: 'usePayments (distributor)', eq: [D], order: [['createdAt', 'desc']] },
