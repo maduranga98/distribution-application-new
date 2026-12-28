@@ -41,6 +41,7 @@ export function ProductDetailPage() {
   const session = useReadySession();
   const toast = useToast();
   const canWrite = useCan('masterData.write');
+  const canAdjust = useCan('stock.adjust');
   const state = useProduct(session.companyId, id);
   const list = useProducts(session.companyId);
   const categories = useCatalog(session.companyId, 'categories');
@@ -151,6 +152,14 @@ export function ProductDetailPage() {
         actions={
           <>
             <StatusBadge active={product.active} />
+            {canAdjust && product.active && (
+              <Link
+                to={`/stock/add?product=${encodeURIComponent(product.id)}`}
+                className="inline-flex h-10 items-center rounded-lg bg-accent-600 px-4 text-sm font-medium text-white hover:bg-accent-700"
+              >
+                {t('stock.add.open')}
+              </Link>
+            )}
             {canWrite && (
               <>
                 <Button variant="secondary" onClick={() => setDialog('edit')}>
