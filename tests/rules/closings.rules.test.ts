@@ -97,6 +97,30 @@ describe('a rep submits a closing', () => {
     );
   });
 
+  it('may only mark the day as ended, with nothing counted', async () => {
+    const marked: Record<string, unknown> = submission({ date: '2026-12-11' });
+    delete marked.declared;
+    await assertSucceeds(rep().doc(`${A}/dayClosings/v1_2026-12-11`).set(marked));
+  });
+
+  it('can end the day again after a rejection, once the functions have written their figures', async () => {
+    await env.withSecurityRulesDisabled((context) =>
+      context
+        .firestore()
+        .doc(`${A}/dayClosings/${ID}`)
+        .update({ summary: { bills: 1 }, counted: false }),
+    );
+    await assertSucceeds(
+      rep().doc(`${A}/dayClosings/${ID}`).update({
+        status: 'submitted',
+        version: 2,
+        declared: firebase.firestore.FieldValue.delete(),
+        submittedBy: USERS.repA1.uid,
+        submittedAt: stamp(),
+      }),
+    );
+  });
+
   it('cannot set expected, differences, review fields or history', async () => {
     const forbidden: Record<string, unknown> = {
       expected: DECLARED,

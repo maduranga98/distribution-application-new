@@ -4,12 +4,19 @@ import { adminDb } from '../admin';
 import { dayRange, isDateString } from './dates';
 import { readTotals, type StockLine, type Totals } from './model';
 import { computeDifferences, summarisePayments } from './plan';
+import { planInvoiceMovements } from '../stock/invoices';
 import { summariseDay } from './summary';
 
 /**
  * Fills in what the books say a rep should hand in, and the differences, on a
  * closing the rep has just submitted. Clients can never write these fields; the
  * rules refuse them and this function (Admin SDK) is the only writer.
+ *
+ * The app only marks the day as ended: with nothing declared, what the books say
+ * is taken as handed in (`counted: false`) and the distributor corrects it if
+ * the unloading differs. Because those figures move stock, the function first
+ * waits for the day's bills to reach the vehicle's balances. Older app versions
+ * still send counts, which are compared as before.
  *
  * `expectedVersion` records which version of the closing the figures belong to.
  * A closing whose expectedVersion equals its version is already done, so a
@@ -22,6 +29,16 @@ export type ExpectedOutcome =
   | { status: 'already_done' }
   | { status: 'missing' }
   | { status: 'invalid'; reason: string };
+
+/** After this long the figures are worked out even if a bill's stock never arrived. */
+const STOCK_WAIT_MS = 10 * 60 * 1000;
+
+/** The stockProcessed ids that exist once a bill has reached the balances. */
+function stockMarkers(invoiceId: string, data: unknown): string[] {
+  const plan = planInvoiceMovements(invoiceId, data);
+  if (plan.kind === 'ignored') return [];
+  return [`invoice_${invoiceId}`, ...plan.movements.map((movement) => movement.id)];
+}
 
 function versionOf(value: unknown): number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 ? value : 1;
@@ -49,13 +66,15 @@ export async function computeExpected(
     const repId: unknown = snap.get('repId');
     const distributorId: unknown = snap.get('distributorId');
     const date: unknown = snap.get('date');
-    const declared = readTotals(snap.get('declared'));
+    const sent: unknown = snap.get('declared');
+    const counted = sent !== undefined;
+    const declared = counted ? readTotals(sent) : null;
     if (
       typeof vehicleId !== 'string' ||
       typeof repId !== 'string' ||
       typeof distributorId !== 'string' ||
       !isDateString(date) ||
-      declared === null
+      (counted && declared === null)
     ) {
       // The counts cannot be used: send it back so the rep counts again, rather than leave it waiting.
       tx.update(closingRef, {
@@ -87,6 +106,19 @@ export async function computeExpected(
           .where('createdAt', '<', Timestamp.fromDate(end)),
       ),
     ]);
+
+    const submitted: unknown = snap.get('submittedAt');
+    const waiting =
+      submitted instanceof Timestamp && Date.now() - submitted.toMillis() < STOCK_WAIT_MS;
+    if (!counted && waiting) {
+      const markers = invoices.docs.flatMap((doc) => stockMarkers(doc.id, doc.data()));
+      const refs = markers.map((id) => companyRef.collection('stockProcessed').doc(id));
+      const found = refs.length > 0 ? await tx.getAll(...refs) : [];
+      // Thrown so the trigger runs again once the stock has caught up.
+      if (found.some((marker) => !marker.exists)) {
+        throw new Error(`Stock for closing ${closingId} is still being applied.`);
+      }
+    }
 
     const stock: StockLine[] = [];
     for (const doc of balances.docs) {
@@ -120,7 +152,9 @@ export async function computeExpected(
     tx.update(closingRef, {
       expected,
       summary,
-      differences: computeDifferences(expected, declared),
+      counted,
+      ...(declared === null ? { declared: expected } : {}),
+      differences: computeDifferences(expected, declared ?? expected),
       expectedVersion: version,
       expectedAt: FieldValue.serverTimestamp(),
     });

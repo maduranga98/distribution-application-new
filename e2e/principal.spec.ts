@@ -1062,19 +1062,8 @@ test('23. a market return is received and inspected: one item resold, one claime
   const returns = `ret_${kdy}`;
   const returnNo = 'MR-REP1-000001';
 
-  // The rep app collects 6 teas (expired) and 4 biscuits (damaged) and posts them to the
-  // returns area. Seeded as that fact: the balance the rep's movement would have left, and the document.
-  const balance = (productId: string, qty: number) =>
-    company(co.companyId).collection('stockBalances').doc(`${returns}_${productId}`).set({
-      productId,
-      location: returns,
-      locationType: 'returns',
-      locationId: kdy,
-      distributorId: kdy,
-      qty,
-    });
-  await balance(teaId, 6);
-  await balance(biscuitId, 4);
+  // The rep app collects 6 teas (expired) and 4 biscuits (damaged); the functions move
+  // them from the shop into the returns area.
   await company(co.companyId)
     .collection('marketReturns')
     .doc(returnNo)
@@ -1110,6 +1099,14 @@ test('23. a market return is received and inspected: one item resold, one claime
       photoPaths: [],
       createdAt: FieldValue.serverTimestamp(),
     });
+  await eventually(
+    async () => [
+      await stockAt(co.companyId, returns, teaId),
+      await stockAt(co.companyId, returns, biscuitId),
+    ],
+    ([tea, biscuit]) => tea === 6 && biscuit === 4,
+    'the collected goods to reach the returns area',
+  );
 
   const warehouseTea = await stockAt(co.companyId, `dist_${kdy}`, teaId);
   const warehouseBiscuit = await stockAt(co.companyId, `dist_${kdy}`, biscuitId);

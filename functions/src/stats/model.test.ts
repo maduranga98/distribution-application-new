@@ -81,6 +81,34 @@ describe('planInvoiceStats', () => {
     expect(plan.repId).toBe('rep1');
   });
 
+  it('counts a bill with returns as its items sold and the goods given back', () => {
+    const result = planInvoiceStats(
+      {
+        type: 'sale',
+        distributorId: 'd1',
+        createdBy: 'rep1',
+        total: 8_000,
+        itemsTotal: 10_000,
+        returnTotal: 2_000,
+        paymentType: 'cash',
+        lines: [{ productId: 'p1', qty: 2, lineTotal: 10_000 }],
+        returnLines: [{ productId: 'p1', qty: 1, lineTotal: 2_000 }],
+      },
+      NOW,
+    );
+    expect(result.ok && result.plan.delta.totals).toMatchObject({
+      sales: 10_000,
+      cashSales: 10_000,
+      returns: 2_000,
+    });
+    expect(result.ok && result.plan.delta.maps.byProduct.p1).toEqual({
+      qty: 2,
+      sales: 10_000,
+      returnQty: 1,
+      returns: 2_000,
+    });
+  });
+
   it('counts a company bill as billed, nothing else', () => {
     const plan = planOf(
       planInvoiceStats({ type: 'distributor_sale', distributorId: 'd2', totals: { total: 900_000 } }, NOW),

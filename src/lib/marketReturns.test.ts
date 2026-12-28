@@ -43,6 +43,7 @@ const row = (over: Partial<MarketReturn> = {}): MarketReturn => ({
   repId: 'r1',
   customerId: 'c1',
   vehicleId: 'v1',
+  billNo: '',
   date: '2026-12-10',
   status: 'collected',
   lines: [line()],

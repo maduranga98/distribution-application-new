@@ -127,6 +127,8 @@ export type MarketReturn = {
   photoPaths: string[];
   creditTotal: number;
   creditNoteNo: string;
+  /** The bill the goods were deducted on; the shop is not credited again. */
+  billNo: string;
   claimId: string;
   claimNo: string;
   receivedAt: Date | null;
@@ -208,6 +210,7 @@ export function parseMarketReturn(id: string, raw: unknown): MarketReturn {
     photoPaths: textList(data.photoPaths),
     creditTotal: readInt(data, 'creditTotal'),
     creditNoteNo: readText(data, 'creditNoteNo'),
+    billNo: readText(data, 'billNo'),
     claimId: readText(data, 'claimId'),
     claimNo: readText(data, 'claimNo'),
     receivedAt: readDate(data, 'receivedAt'),

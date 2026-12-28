@@ -184,7 +184,7 @@ service cloud.firestore {
           'distributorId', 'vehicleId', 'repId', 'date', 'status', 'declared', 'version',
           'submittedBy', 'submittedAt', 'repNote', 'expected', 'differences', 'expectedVersion',
           'expectedAt', 'reviewedBy', 'reviewedAt', 'reviewNote', 'history', 'adjustedBy',
-          'adjustedAt', 'hasSurplus', 'shortageCount'
+          'adjustedAt', 'hasSurplus', 'shortageCount', 'summary', 'counted'
         ])
         && sameDistributor(data)
         && repOwns(data)
@@ -196,7 +196,8 @@ service cloud.firestore {
         && id == data.vehicleId + '_' + data.date
         && data.status == 'submitted'
         && data.version is int
-        && validDeclared(data.declared)
+        // The app only marks the day as ended; older versions also send counts.
+        && (!('declared' in data) || validDeclared(data.declared))
         && data.submittedBy == request.auth.uid
         && data.submittedAt == request.time
         && data.get('repNote', '') is string
@@ -1361,7 +1362,7 @@ service cloud.firestore {
           && sameDistributor(request.resource.data)
           && request.resource.data.keys().hasOnly([
             'returnNo', 'distributorId', 'repId', 'customerId', 'date', 'vehicleId', 'lines',
-            'totalAtCost', 'totalAtPrice', 'status', 'note', 'photoPaths', 'createdAt'
+            'totalAtCost', 'totalAtPrice', 'status', 'note', 'photoPaths', 'createdAt', 'billNo'
           ])
           && request.resource.data.keys().hasAll([
             'returnNo', 'distributorId', 'repId', 'customerId', 'date', 'lines',
@@ -1381,6 +1382,8 @@ service cloud.firestore {
           && request.resource.data.totalAtPrice is int
           && request.resource.data.totalAtPrice >= 0
           && request.resource.data.get('photoPaths', []) is list
+          // The bill it was deducted on, so inspection does not credit the shop again.
+          && request.resource.data.get('billNo', '') is string
           && request.resource.data.get('createdAt', request.time) == request.time;
         allow update, delete: if false;
       }

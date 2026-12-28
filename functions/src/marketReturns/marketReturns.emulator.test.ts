@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { adminDb } from '../admin';
 import type { Caller } from '../auth/policy';
 import { runInspectMarketReturn, runReceiveMarketReturn, runSubmitClaim } from './handlers';
+import { collectMarketReturn } from './collect';
 
 const db = adminDb();
 
@@ -103,6 +104,17 @@ const returnDoc = (w: World, id = w.returnId) =>
 const count = async (w: World, collection: string): Promise<number> =>
   (await db.collection(`companies/${w.companyId}/${collection}`).get()).size;
 
+describe('collectMarketReturn', () => {
+  it('moves the goods from the shop into the returns area, once', async () => {
+    const w = await world({ retStock: {} });
+    expect(await collectMarketReturn(w.companyId, w.returnId, db)).toBe('created');
+    expect(await collectMarketReturn(w.companyId, w.returnId, db)).toBe('duplicate');
+    const moves = await db.collection(`companies/${w.companyId}/stockMovements`).get();
+    expect(moves.docs.map((d) => d.get('toLocation'))).toEqual(LINES.map(() => 'ret_d1'));
+    expect(moves.docs.map((d) => d.get('fromLocation'))).toEqual(LINES.map(() => 'cust_c1'));
+  });
+});
+
 describe('receiveMarketReturn', () => {
   it('marks the return received and records a short line', async () => {
     const w = await world();
@@ -163,6 +175,23 @@ describe('inspectMarketReturn', () => {
       .update({ lines: LINES.map((l) => ({ ...l, receivedQty: l.qty })) });
     return w;
   }
+
+  it('does not credit the shop again for goods taken off a bill', async () => {
+    const w = await receivedWorld();
+    await db
+      .doc(`companies/${w.companyId}/marketReturns/${w.returnId}`)
+      .update({ billNo: 'RT-ABC-000001' });
+    const result = await runInspectMarketReturn(w.dist1, {
+      returnId: w.returnId,
+      lines: [
+        { index: 0, outcome: 'resell' },
+        { index: 1, outcome: 'claim' },
+      ],
+    });
+    expect(result).toMatchObject({ status: 'inspected', credit: 0, creditNoteNo: '' });
+    expect(await count(w, 'balanceAdjustments')).toBe(0);
+    expect((await returnDoc(w)).get('creditTotal')).toBe(0);
+  });
 
   it('moves resold stock to the warehouse, keeps claimed stock in ret_, credits the shop once', async () => {
     const w = await receivedWorld();

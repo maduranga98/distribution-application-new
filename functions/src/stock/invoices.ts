@@ -12,11 +12,12 @@ import { customerLocation, distributorLocation } from './locations';
  *   vehicleId       the rep's vehicle; without one the distributor warehouse is used
  *   customerId      the customer; without one the customer side is outside the system
  *   lines           [{ productId, qty }]  qty in base units
+ *   returnLines     on a sale: good stock the shop gave back on the same bill
  *   createdBy, createdAt
  */
 
 export type PlannedMovement = {
-  /** Movement document id: inv_{invoiceId}_{line index}. */
+  /** Movement document id: inv_{invoiceId}_{line index}, `r{index}` for a returned line. */
   id: string;
   data: {
     type: 'sale' | 'return';
@@ -39,7 +40,7 @@ export type PlannedError = { id: string; lineIndex: number; message: string };
 export type InvoicePlan =
   { kind: 'ignored' } | { kind: 'planned'; movements: PlannedMovement[]; errors: PlannedError[] };
 
-export function invoiceMovementId(invoiceId: string, lineIndex: number): string {
+export function invoiceMovementId(invoiceId: string, lineIndex: number | string): string {
   return `inv_${invoiceId}_${lineIndex}`;
 }
 
@@ -55,7 +56,7 @@ function text(value: unknown): string | null {
 /**
  * Pure: the movements a sale or return invoice produces, one per valid line.
  * A sale moves stock from the vehicle to the customer, a return from the
- * customer back to the vehicle. Invalid lines produce an error entry instead.
+ * customer back to the vehicle; so do the returned lines on a sale. Invalid lines produce an error entry instead.
  */
 export function planInvoiceMovements(invoiceId: string, invoice: unknown): InvoicePlan {
   if (typeof invoice !== 'object' || invoice === null) return { kind: 'ignored' };
@@ -70,12 +71,18 @@ export function planInvoiceMovements(invoiceId: string, invoice: unknown): Invoi
   const customerSide = customerId ? customerLocation(customerId) : null;
   const createdBy = text(source.createdBy) ?? 'system';
   const lines: unknown[] = Array.isArray(source.lines) ? source.lines : [];
+  const returned: unknown[] =
+    type === 'sale' && Array.isArray(source.returnLines) ? source.returnLines : [];
+  const rows: { line: unknown; key: string; direction: 'sale' | 'return' }[] = [
+    ...lines.map((line, index) => ({ line, key: `${index}`, direction: type as 'sale' | 'return' })),
+    ...returned.map((line, index) => ({ line, key: `r${index}`, direction: 'return' as const })),
+  ];
 
   const movements: PlannedMovement[] = [];
   const errors: PlannedError[] = [];
 
-  for (const [lineIndex, line] of lines.entries()) {
-    const id = invoiceMovementId(invoiceId, lineIndex);
+  for (const [lineIndex, { line, key, direction }] of rows.entries()) {
+    const id = invoiceMovementId(invoiceId, key);
     const row = typeof line === 'object' && line !== null ? (line as Record<string, unknown>) : {};
     const productId = text(row.productId);
     const qty = row.qty;
@@ -100,11 +107,11 @@ export function planInvoiceMovements(invoiceId: string, invoice: unknown): Invoi
     movements.push({
       id,
       data: {
-        type,
+        type: direction,
         productId,
         qty,
-        fromLocation: type === 'sale' ? stockSide : customerSide,
-        toLocation: type === 'sale' ? customerSide : stockSide,
+        fromLocation: direction === 'sale' ? stockSide : customerSide,
+        toLocation: direction === 'sale' ? customerSide : stockSide,
         refType: 'invoice',
         refId: invoiceId,
         refNo: text(source.number) ?? '',

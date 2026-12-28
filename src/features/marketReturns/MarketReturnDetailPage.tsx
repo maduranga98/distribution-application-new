@@ -174,8 +174,10 @@ function ReturnDetail({
             <Item
               label={t('marketReturns.detail.credit')}
               value={
-                row.creditTotal > 0
-                  ? `${formatLkr(row.creditTotal)} · ${t('marketReturns.detail.creditNote', { no: row.creditNoteNo })}`
+                row.billNo !== ''
+                  ? t('marketReturns.detail.onBill', { no: row.billNo })
+                  : row.creditTotal > 0
+                    ? `${formatLkr(row.creditTotal)} · ${t('marketReturns.detail.creditNote', { no: row.creditNoteNo })}`
                   : t('marketReturns.detail.noCredit')
               }
             />

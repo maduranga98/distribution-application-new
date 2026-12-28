@@ -199,15 +199,17 @@ function InspectForm({
                     }
                   />
                 </FormField>
-                <FormField
-                  label={t('marketReturns.inspect.credit')}
-                  hint={t('marketReturns.inspect.creditHint', { max: formatLkr(maxCredit(line)) })}
-                >
-                  <MoneyInput
-                    value={draft.creditAmount}
-                    onChange={(cents) => patch(index, { creditAmount: cents ?? 0 })}
-                  />
-                </FormField>
+                {row.billNo === '' && (
+                  <FormField
+                    label={t('marketReturns.inspect.credit')}
+                    hint={t('marketReturns.inspect.creditHint', { max: formatLkr(maxCredit(line)) })}
+                  >
+                    <MoneyInput
+                      value={draft.creditAmount}
+                      onChange={(cents) => patch(index, { creditAmount: cents ?? 0 })}
+                    />
+                  </FormField>
+                )}
               </div>
               {draft.outcome === 'destroy' && (
                 <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
@@ -236,7 +238,12 @@ function InspectForm({
             </div>
           );
         })}
-        {received.length > 0 && (
+        {row.billNo !== '' && (
+          <p className="text-sm text-neutral-500">
+            {t('marketReturns.inspect.onBill', { no: row.billNo })}
+          </p>
+        )}
+        {row.billNo === '' && received.length > 0 && (
           <p className="text-sm font-medium text-neutral-900 tabular-nums">
             {t('marketReturns.inspect.creditTotal', { value: formatLkr(creditTotal) })}
           </p>

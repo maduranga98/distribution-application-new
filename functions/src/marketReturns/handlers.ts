@@ -71,6 +71,8 @@ type StoredReturn = {
   returnNo: string;
   lines: ReturnLine[] | null;
   claimId: string;
+  /** The bill the goods were deducted on, or ''. */
+  billNo: string;
 };
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -84,6 +86,7 @@ function readReturn(snap: DocumentSnapshot): StoredReturn {
     returnNo: text(snap.get('returnNo')) || snap.id,
     lines: readLines(snap.get('lines')),
     claimId: text(snap.get('claimId')),
+    billNo: text(snap.get('billNo')),
   };
 }
 
@@ -228,7 +231,8 @@ export async function runInspectMarketReturn(
         { code: 'returns_stock_short', productId: failure.productId, available: failure.available },
       );
     }
-    const wantsCredit = plan.credit > 0;
+    // Goods taken off a bill were credited there, so the shop is not credited again.
+    const wantsCredit = plan.credit > 0 && stored.billNo === '';
     if (wantsCredit && stored.customerId === '') {
       throw new HttpsError('failed-precondition', 'This return has no shop to credit.', {
         code: 'no_customer',
@@ -264,13 +268,14 @@ export async function runInspectMarketReturn(
     tx.update(ref, {
       status: 'inspected',
       lines: plan.lines,
-      creditTotal: plan.credit,
+      creditTotal: wantsCredit ? plan.credit : 0,
       creditNoteNo,
       ...(wantsCredit ? { creditAppliedAt: FieldValue.serverTimestamp() } : {}),
       inspectedBy: caller.uid,
       inspectedAt: FieldValue.serverTimestamp(),
     });
-    return result(returnId, 'inspected', false, plan.claimLines, plan.credit, creditNoteNo);
+    const credited = wantsCredit ? plan.credit : 0;
+    return result(returnId, 'inspected', false, plan.claimLines, credited, creditNoteNo);
   });
 }
 
