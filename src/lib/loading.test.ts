@@ -74,7 +74,7 @@ describe('parseLoading', () => {
 });
 
 describe('loadingFormSchema', () => {
-  const ok = { date: '2026-12-12', vehicleId: 'v1', note: '', lines: [{ productId: 'p1', qty: 12 }] };
+  const ok = { date: '2026-12-12', vehicleId: 'v1', repId: '', note: '', lines: [{ productId: 'p1', qty: 12 }] };
 
   it('accepts a valid form', () => {
     expect(loadingFormSchema.safeParse(ok).success).toBe(true);

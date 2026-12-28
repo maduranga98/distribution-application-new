@@ -83,3 +83,40 @@ export async function applyRepVehicle(
     }),
   );
 }
+
+/**
+ * Sets a rep's claims from their users document, then stamps claimsUpdatedAt so
+ * an open session picks them up. Safe to repeat; an account that no longer
+ * exists is left alone.
+ */
+export async function refreshRepClaims(
+  db: Firestore,
+  companyId: string,
+  repId: string,
+  actorUid: string,
+): Promise<void> {
+  const userRef = db.doc(`companies/${companyId}/users/${repId}`);
+  const user = await userRef.get();
+  const distributorId: unknown = user.get('distributorId');
+  const vehicleId: unknown = user.get('vehicleId');
+  if (!user.exists || user.get('role') !== 'rep') return;
+  try {
+    await adminAuth().setCustomUserClaims(
+      repId,
+      claimsFor({
+        companyId,
+        role: 'rep',
+        email: '',
+        displayName: '',
+        phone: null,
+        distributorId: typeof distributorId === 'string' ? distributorId : null,
+        vehicleId: typeof vehicleId === 'string' && vehicleId ? vehicleId : null,
+        createdBy: actorUid,
+      }),
+    );
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 'auth/user-not-found') return;
+    throw error;
+  }
+  await userRef.update({ claimsUpdatedAt: FieldValue.serverTimestamp() });
+}

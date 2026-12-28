@@ -563,6 +563,7 @@ test('15. the distributor loads a vehicle; the warehouse and the vehicle stock m
   await login(page, distributorLogin.email, distributorLogin.password);
   await page.goto('/loading/new');
   await chooseOption(page.getByRole('combobox', { name: 'Vehicle' }), 'WP CAB-1234');
+  await chooseOption(page.getByRole('combobox', { name: 'Rep' }), 'Ravi Rep');
   await chooseOption(page.getByRole('combobox').last(), 'Tea 100g');
   await page.getByRole('textbox', { name: 'Quantity' }).fill('40');
   await page.getByRole('button', { name: 'Save and post' }).click();
@@ -581,6 +582,12 @@ test('15. the distributor loads a vehicle; the warehouse and the vehicle stock m
   expect(posted?.get('loadingNo')).toBe('LD-000001');
   expect(posted?.get('vehicleId')).toBe(vehicle.id);
   expect(posted?.get('totalValue')).toBeGreaterThan(0);
+  // Posting handed the vehicle to the rep named on the loading.
+  await eventually(
+    async () => (await company(co.companyId).collection('vehicles').doc(vehicle.id).get()).get('repId'),
+    (repId) => repId === posted?.get('repId'),
+    'the vehicle assigned to the rep',
+  );
 
   await eventually(
     () => stockAt(co.companyId, vehicle.id, teaId),
@@ -760,7 +767,7 @@ test('18. the rep closes the day one tea and Rs. 10.00 short; the figures are wo
   ).toHaveCount(0);
   await page.getByRole('row', { name: /WP CAB-9999/ }).click();
   await expect(page).toHaveURL(new RegExp(`/closings/${id}$`));
-  const stock = page.getByRole('region', { name: 'Stock' });
+  const stock = page.getByRole('region', { name: 'Unloading (remaining stock)' });
   await expect(stock.getByRole('row', { name: /Tea 100g/ })).toContainText('15 pcs');
   await expect(stock.getByRole('row', { name: /Tea 100g/ })).toContainText('14 pcs');
   await expect(stock.getByRole('row', { name: /Tea 100g/ })).toContainText('-1 pcs');
@@ -775,8 +782,8 @@ test('19. the distributor approves: the counted teas return to the warehouse, on
   const id = `${VEHICLE_ID}_${today()}`;
   await login(page, distributorLogin.email, distributorLogin.password);
   await page.goto(`/closings/${id}`);
-  await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Approve' }).click();
+  await page.getByRole('button', { name: 'Confirm unloading', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm unloading' }).click();
 
   await eventually(
     async () => (await company(co.companyId).collection('dayClosings').doc(id).get()).get('status'),

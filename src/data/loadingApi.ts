@@ -66,6 +66,9 @@ export function loadingErrorMessage(error: unknown): string {
   const reason = readText(info, 'code');
 
   if (reason === 'sold_since_loading') return t('loading.error.soldSince');
+  if (reason === 'rep_unavailable') return t('loading.error.repUnavailable');
+  if (reason === 'rep_day_open') return t('loading.error.repDayOpen');
+  if (reason === 'vehicle_day_open') return t('loading.error.vehicleDayOpen');
   if (reason === 'vehicle_stock_short') return t('loading.error.vehicleShort');
   if (reason === 'vehicle_unavailable') return t('loading.error.vehicleUnavailable');
   if (reason === 'vehicle_not_owned') return t('loading.error.vehicleNotOwned');

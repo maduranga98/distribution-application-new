@@ -134,12 +134,14 @@ export type LoadingLineValues = { productId: string; qty: number };
 export type LoadingFormValues = {
   date: string;
   vehicleId: string;
+  /** The rep who takes the vehicle out, or '' while none is chosen. */
+  repId: string;
   note: string;
   lines: LoadingLineValues[];
 };
 
 export function emptyLoadingValues(date: string): LoadingFormValues {
-  return { date, vehicleId: '', note: '', lines: [] };
+  return { date, vehicleId: '', repId: '', note: '', lines: [] };
 }
 
 const lineSchema = z.object({
@@ -161,6 +163,7 @@ export const loadingFormSchema = z
     vehicleId: z
       .string({ error: 'loading.error.vehicle' })
       .min(1, { error: 'loading.error.vehicle' }),
+    repId: z.string({ error: 'loading.error.rep' }),
     note: z.string({ error: 'loading.error.required' }).trim().max(500, {
       error: 'loading.error.tooLong',
     }),
@@ -202,6 +205,7 @@ export function toFormValues(loading: Loading): LoadingFormValues {
   return {
     date: loading.date,
     vehicleId: loading.vehicleId,
+    repId: loading.repId,
     note: loading.note,
     lines: loading.lines.map((line) => ({ productId: line.productId, qty: line.qty })),
   };

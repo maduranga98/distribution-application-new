@@ -103,6 +103,7 @@ function LoadingForm({ session, loading }: FormProps) {
     return {
       ...emptyLoadingValues(todayColombo()),
       vehicleId: vehicles.some((vehicle) => vehicle.id === wanted) ? wanted : '',
+      repId: vehicles.find((vehicle) => vehicle.id === wanted)?.repId ?? '',
     };
   }, [loading, params, vehicles]);
 
@@ -115,6 +116,8 @@ function LoadingForm({ session, loading }: FormProps) {
     control,
     register,
     handleSubmit,
+    setValue,
+    setError,
     formState: { errors, isDirty },
   } = form;
   const { fields, append, remove, replace } = useFieldArray({ control, name: 'lines' });
@@ -142,8 +145,12 @@ function LoadingForm({ session, loading }: FormProps) {
   }, [selectable, lines]);
 
   const vehicle = vehicles.find((entry) => entry.id === vehicleId) ?? null;
-  const repId = vehicle?.repId ?? '';
-  const repName = repId === '' ? '' : (names.repNames.get(repId) ?? '');
+  const repId = useWatch({ control, name: 'repId' });
+  const reps = useMemo(
+    () => names.reps.filter((rep) => rep.distributorId === distributorId),
+    [names.reps, distributorId],
+  );
+  const repName = names.repNames.get(repId) ?? '';
 
   const warehouse = useMemo(
     () => (balances.status === 'ready' ? locationStock(balances.rows, `dist_${distributorId}`) : new Map<string, number>()),
@@ -222,7 +229,7 @@ function LoadingForm({ session, loading }: FormProps) {
         distributorId,
         date: values.date,
         vehicleId: values.vehicleId,
-        repId: vehicles.find((entry) => entry.id === values.vehicleId)?.repId ?? '',
+        repId: values.repId,
         lines: buildLines(values.lines, productMap),
         note: values.note,
       },
@@ -240,7 +247,14 @@ function LoadingForm({ session, loading }: FormProps) {
     }
   });
 
-  const onAskPost = handleSubmit((values) => setPending(values));
+  const onAskPost = handleSubmit((values) => {
+    // Posting hands the stock to a rep, so one must be named when there is a choice.
+    if (values.repId === '' && reps.length > 0) {
+      setError('repId', { message: 'loading.error.rep' });
+      return;
+    }
+    setPending(values);
+  });
 
   const confirmPost = async () => {
     if (!pending) return;
@@ -296,14 +310,20 @@ function LoadingForm({ session, loading }: FormProps) {
               <Select
                 placeholder={t('loading.field.vehiclePlaceholder')}
                 options={vehicles.map((entry) => ({ value: entry.id, label: entry.registrationNo }))}
-                {...register('vehicleId')}
+                {...register('vehicleId', {
+                  onChange: (event: { target: { value: string } }) => {
+                    // The vehicle's last rep is filled in; change it when someone else takes it.
+                    const last = vehicles.find((entry) => entry.id === event.target.value)?.repId;
+                    setValue('repId', last ?? '', { shouldDirty: true });
+                  },
+                })}
               />
             </FormField>
-            <FormField label={t('loading.field.rep')}>
-              <Input
-                readOnly
-                tabIndex={-1}
-                value={vehicleId === '' ? '' : repName || t('loading.field.noRep')}
+            <FormField label={t('loading.field.rep')} error={fieldError(errors.repId)} required>
+              <Select
+                placeholder={t('loading.field.repPlaceholder')}
+                options={reps.map((rep) => ({ value: rep.uid, label: rep.name }))}
+                {...register('repId')}
               />
             </FormField>
           </div>
@@ -406,6 +426,7 @@ function LoadingForm({ session, loading }: FormProps) {
         message={t('loading.confirmPost.body', {
           count: pending?.lines.length ?? 0,
           vehicle: vehicle?.registrationNo ?? '',
+          rep: repName || t('loading.field.noRep'),
         })}
         confirmLabel={t('loading.action.post')}
         loading={busy === 'post'}

@@ -65,7 +65,7 @@ export function parseInvoiceEntry(id: string, raw: unknown): LedgerSource {
     due: isReturn ? 0 : Math.max(0, due),
     dueDate: readText(data, 'dueDate'),
     note: readText(data, 'status'),
-    voided: isVoided(data),
+    voided: isVoided(data) || (isReturn && data.cashRefund === true),
   };
 }
 

@@ -103,7 +103,7 @@ export function groupMovements(
     const order = orderOf(invoice.createdAt);
     const base = { id: invoice.id, number: invoice.number, text: '', order };
     if (invoice.kind === 'return') {
-      if (!invoice.cancelled) {
+      if (!invoice.cancelled && !invoice.cashRefund) {
         add(invoice.partyId, { ...base, kind: 'return', date: invoice.date, amount: -invoice.total });
       }
       continue;

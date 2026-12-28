@@ -210,6 +210,8 @@ export type InvoiceFacts = {
   paid: number;
   /** Cancelled or void: carries no balance and takes no payment. */
   cancelled: boolean;
+  /** A return the rep paid back in cash, so it leaves the shop's balance alone. */
+  cashRefund: boolean;
   /** YYYY-MM-DD the invoice was issued, when known. */
   issueDate: string;
   dueDate: string;
@@ -269,10 +271,17 @@ export function readInvoice(data: Record<string, unknown> | undefined): Parsed<I
       total: raw,
       paid: Math.max(0, intOr(source.paidAmount, 0)),
       cancelled: VOID_STATUSES.includes(status),
+      cashRefund: kind === 'return' && source.cashRefund === true,
       issueDate,
       dueDate: DATE_ONLY.test(dueDate) ? dueDate : '',
     },
   };
+}
+
+/** What an invoice does to what its party owes, in cents. */
+export function balanceEffect(facts: Pick<InvoiceFacts, 'kind' | 'total' | 'cashRefund'>): number {
+  if (facts.kind !== 'return') return facts.total;
+  return facts.cashRefund || facts.total === 0 ? 0 : -facts.total;
 }
 
 // ------------------------------------------------------------- adjustments

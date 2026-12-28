@@ -13,6 +13,7 @@ import { Button, Card, EmptyState, PageHeader, Spinner } from '../../ui';
 import { AdjustClosingModal } from './AdjustClosingModal';
 import { CashCard, ChequesCard, StockCard } from './ClosingCards';
 import { ClosingStatusBadge, DifferenceBadge } from './ClosingStatusBadge';
+import { DayCards } from './DayCards';
 import { ReviewClosingModal } from './ReviewClosingModal';
 import { productName, useClosingNames, type ClosingNames } from './useClosingNames';
 
@@ -137,6 +138,7 @@ function ClosingDetail({ closing, names }: { closing: Closing; names: ClosingNam
           </p>
         )}
 
+        {closing.summary && <DayCards summary={closing.summary} names={names} />}
         <StockCard closing={closing} names={names} />
         <CashCard closing={closing} />
         <ChequesCard

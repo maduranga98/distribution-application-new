@@ -91,6 +91,7 @@ export const loadingEn = {
   'loading.field.vehiclePlaceholder': 'Choose a vehicle',
   'loading.field.rep': 'Rep',
   'loading.field.noRep': 'No rep assigned',
+  'loading.field.repPlaceholder': 'Choose a rep',
   'loading.field.distributor': 'Distributor',
   'loading.field.note': 'Note',
   'loading.helper.copyLast': 'Copy last loading',
@@ -137,7 +138,7 @@ export const loadingEn = {
   'loading.posted': 'Posted {number}.',
   'loading.confirmPost.title': 'Post this loading?',
   'loading.confirmPost.body':
-    '{count} lines will move from your warehouse onto {vehicle}. You can cancel it only until the vehicle sells something.',
+    '{count} lines will move from your warehouse onto {vehicle} for {rep}. You can cancel it only until the vehicle sells something.',
 
   // ---- detail
   'loading.detail.subtitle': '{vehicle} · {date}',
@@ -162,6 +163,10 @@ export const loadingEn = {
   'loading.short.line': '{name}: {short} short (needs {requested}, warehouse has {available})',
   'loading.error.date': 'Choose a date.',
   'loading.error.vehicle': 'Choose a vehicle.',
+  'loading.error.rep': 'Choose the rep.',
+  'loading.error.repUnavailable': 'This rep is not available. Choose another.',
+  'loading.error.repDayOpen': 'This rep has not done day end on their other vehicle yet.',
+  'loading.error.vehicleDayOpen': 'The rep on this vehicle has not done day end yet.',
   'loading.error.lines': 'Add at least one product.',
   'loading.error.tooManyLines': 'A loading can have at most 100 lines.',
   'loading.error.quantity': 'Enter a quantity of at least 1.',
