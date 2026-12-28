@@ -32,6 +32,8 @@ export type InvoiceSource = {
   /** What is still owed: 0 for a return and for a cancelled or void invoice. */
   due: number;
   cancelled: boolean;
+  /** A return paid back in cash: it leaves the balance alone. */
+  cashRefund?: boolean;
   /** YYYY-MM-DD a bill was cancelled, or ''. */
   cancelledDate: string;
   createdAt: Date | null;
@@ -80,6 +82,7 @@ export function parseInvoiceSource(id: string, raw: unknown): InvoiceSource | nu
     paid,
     due,
     cancelled,
+    cashRefund: kind === 'return' && data.cashRefund === true,
     cancelledDate: cancelled ? dateOf(data, 'cancelledAt') : '',
     createdAt,
   };

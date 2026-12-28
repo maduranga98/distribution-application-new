@@ -11,6 +11,8 @@ export type LoadingNames = {
   /** The vehicles in scope, by registration. */
   vehicles: readonly Vehicle[];
   vehicleNames: ReadonlyMap<string, string>;
+  /** Active reps who can take a vehicle out, by name. */
+  reps: readonly { uid: string; name: string; distributorId: string | null }[];
   /** Rep uid -> display name. */
   repNames: ReadonlyMap<string, string>;
   /** Distributor id -> name. A distributor user sees only its own. */
@@ -45,6 +47,13 @@ export function useLoadingNames(distributorId: string | null): LoadingNames {
     return {
       vehicles: vehicleRows,
       vehicleNames: new Map(vehicleRows.map((vehicle) => [vehicle.id, vehicle.registrationNo])),
+      reps:
+        users.status === 'ready'
+          ? users.rows
+              .filter((user) => user.role === 'rep' && user.active)
+              .map((user) => ({ uid: user.uid, name: user.displayName, distributorId: user.distributorId }))
+              .sort((a, b) => a.name.localeCompare(b.name))
+          : [],
       repNames: new Map(
         users.status === 'ready'
           ? users.rows.filter((user) => user.role === 'rep').map((user) => [user.uid, user.displayName])

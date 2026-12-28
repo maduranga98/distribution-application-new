@@ -7,6 +7,9 @@ import { SELF_DISTRIBUTOR_ID, type CompanyMode } from '../auth/roles';
 import { parseInput } from '../auth/schemas';
 import { loadBalances, simulate, stageMovements } from '../grn/ledger';
 import { mayActFor, requireStockOperator } from '../stock/access';
+import { colomboDate, isDateString } from '../closing/dates';
+import { refreshRepClaims } from '../team/vehicles';
+import { planAssignment } from './assign';
 import { warehouseQuantities } from './ledger';
 import { isLoadingStatus, readLines, totalValue, type LoadingLine, type LoadingStatus } from './model';
 import { notifyLoadingCancelled } from './notify';
@@ -47,6 +50,8 @@ type StoredLoading = {
   loadingNo: string;
   distributorId: string;
   vehicleId: string;
+  repId: string;
+  date: string;
   rawLines: unknown;
   postedAt: Timestamp | null;
 };
@@ -59,6 +64,8 @@ function readStored(snap: FirebaseFirestore.DocumentSnapshot): StoredLoading {
     loadingNo: text(snap.get('loadingNo')),
     distributorId: text(snap.get('distributorId')),
     vehicleId: text(snap.get('vehicleId')),
+    repId: text(snap.get('repId')),
+    date: text(snap.get('date')),
     rawLines: snap.get('lines'),
     postedAt: postedAt instanceof Timestamp ? postedAt : null,
   };
@@ -110,6 +117,9 @@ function notYours(): HttpsError {
  * otherwise refuse the movement and mark it processed for good. The movements
  * are posted with their balances in the same transaction (as the GRN does), so
  * the vehicle holds the goods the moment the loading is posted.
+ *
+ * The rep named on the loading takes the vehicle in the same transaction (see
+ * planAssignment); their claims are refreshed once it has committed.
  */
 export async function runPostLoading(
   caller: Caller,
@@ -122,13 +132,19 @@ export async function runPostLoading(
   const companyRef = db.doc(`companies/${companyId}`);
   const loadingRef = companyRef.collection('loadings').doc(loadingId);
 
-  return db.runTransaction(async (tx) => {
+  const claims = new Set<string>();
+  const outcome = await db.runTransaction(async (tx) => {
+    claims.clear();
     const [loadingSnap, companySnap] = await Promise.all([tx.get(loadingRef), tx.get(companyRef)]);
     if (!loadingSnap.exists) throw new HttpsError('not-found', 'Loading not found.');
     const stored = readStored(loadingSnap);
     if (!mayActFor(caller, stored.distributorId)) throw notYours();
 
-    if (stored.status === 'posted') return result(loadingId, stored.loadingNo, 'posted', true);
+    if (stored.status === 'posted') {
+      // A retry after a lost reply: make sure the rep's claims caught up too.
+      if (stored.repId !== '') claims.add(stored.repId);
+      return result(loadingId, stored.loadingNo, 'posted', true);
+    }
     if (stored.status !== 'draft') throw wrongStatus(stored.status, 'posted');
 
     const lines = linesOrThrow(stored.rawLines);
@@ -193,6 +209,18 @@ export async function runPostLoading(
       });
     }
 
+    const assignment = await planAssignment(tx, db, {
+      companyId,
+      distributorId: stored.distributorId,
+      vehicleId: stored.vehicleId,
+      repId: stored.repId,
+      date: isDateString(stored.date) ? stored.date : colomboDate(),
+      actorUid: caller.uid,
+      vehicle: vehicleSnap,
+    });
+    for (const repId of assignment.reps) claims.add(repId);
+
+    assignment.write();
     tx.set(counter, { value: counterValue }, { merge: true });
     stageMovements(tx, db, companyId, movements, next);
     tx.update(loadingRef, {
@@ -205,6 +233,9 @@ export async function runPostLoading(
     });
     return result(loadingId, loadingNo, 'posted', false);
   });
+
+  for (const repId of claims) await refreshRepClaims(db, companyId, repId, caller.uid);
+  return outcome;
 }
 
 // ------------------------------------------------------------- cancelLoading

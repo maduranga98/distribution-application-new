@@ -58,6 +58,7 @@ async function world(options: Options = {}): Promise<World> {
     locationType: 'vehicle',
     locationId: 'v1',
   });
+  await company.collection('users').doc('rep-1').set({ role: 'rep', distributorId: own, active: true });
   const stock = options.stock ?? { p1: 100, p2: 20 };
   for (const [productId, qty] of Object.entries(stock)) {
     await company.collection('stockBalances').doc(`dist_${own}_${productId}`).set({
@@ -436,5 +437,53 @@ describe('cancelLoading', () => {
     await rejectsWith(runCancelLoading(w.dist2, { ...ref(w), reason: 'x' }, db), 'permission-denied');
     await rejectsWith(runCancelLoading(w.rep, { ...ref(w), reason: 'x' }, db), 'permission-denied');
     expect((await loading(w)).status).toBe('posted');
+  });
+});
+
+describe('postLoading and the rep', () => {
+  const companyDoc = (w: World, path: string) => db.doc(`companies/${w.companyId}/${path}`);
+
+  /** rep-2 holds v1, with a loading posted on `date` that has no closing yet. */
+  async function heldByAnother(w: World, date: string) {
+    await companyDoc(w, 'users/rep-2').set({ role: 'rep', distributorId: 'd1', active: true, vehicleId: 'v1' });
+    await companyDoc(w, 'vehicles/v1').update({ repId: 'rep-2' });
+    await companyDoc(w, 'loadings/old').set({
+      date,
+      distributorId: 'd1',
+      vehicleId: 'v1',
+      status: 'posted',
+    });
+  }
+
+  it('gives the vehicle to the rep on the loading', async () => {
+    const w = await world();
+    await runPostLoading(w.dist1, ref(w), db);
+    expect((await companyDoc(w, 'vehicles/v1').get()).get('repId')).toBe('rep-1');
+    expect((await companyDoc(w, 'users/rep-1').get()).get('vehicleId')).toBe('v1');
+  });
+
+  it('moves the vehicle from a rep who has closed the day', async () => {
+    const w = await world();
+    await heldByAnother(w, '2026-12-11');
+    await companyDoc(w, 'dayClosings/v1_2026-12-11').set({ status: 'submitted' });
+    await runPostLoading(w.dist1, ref(w), db);
+    expect((await companyDoc(w, 'users/rep-2').get()).get('vehicleId')).toBeNull();
+    expect((await companyDoc(w, 'vehicles/v1').get()).get('repId')).toBe('rep-1');
+  });
+
+  it('refuses while the rep on the vehicle has not closed the day, and writes nothing', async () => {
+    const w = await world();
+    await heldByAnother(w, '2026-12-11');
+    const error = await rejectsWith(runPostLoading(w.dist1, ref(w), db), 'failed-precondition');
+    expect(error.details).toMatchObject({ code: 'vehicle_day_open' });
+    expect((await loading(w)).status).toBe('draft');
+    expect(await qty(w, 'dist_d1', 'p1')).toBe(100);
+  });
+
+  it('refuses a rep of another distributor', async () => {
+    const w = await world();
+    await companyDoc(w, 'users/rep-1').update({ distributorId: 'd2' });
+    const error = await rejectsWith(runPostLoading(w.dist1, ref(w), db), 'failed-precondition');
+    expect(error.details).toMatchObject({ code: 'rep_unavailable' });
   });
 });

@@ -171,6 +171,31 @@ async function computed(options: Options = {}): Promise<World> {
   return w;
 }
 
+describe('the day summary', () => {
+  it('lists what was sold and takes cash returns out of the expected cash', async () => {
+    const w = await world();
+    const invoices = db.collection(`companies/${w.companyId}/invoices`);
+    const invoice = { distributorId: 'd1', repId: 'rep1', date: DATE };
+    await invoices.doc('s1').set({
+      ...invoice,
+      type: 'sale',
+      total: 150_000,
+      lines: [{ productId: 'p1', qty: 3, lineTotal: 150_000 }],
+    });
+    await invoices.doc('r1').set({ ...invoice, type: 'return', total: 10_000, cashRefund: true, lines: [] });
+    await computeExpected(w.companyId, CLOSING, db);
+
+    const data = (await closingDoc(w).get()).data();
+    expect(data?.expected).toMatchObject({ cash: 90_000 });
+    expect(data?.summary).toMatchObject({
+      sold: [{ productId: 'p1', qty: 3, amount: 150_000 }],
+      sales: 150_000,
+      cashReturns: 10_000,
+      cash: 90_000,
+    });
+  });
+});
+
 describe('onDayClosingCreated (computeExpected)', () => {
   it('works out expected stock, cash and cheques for that rep and day, and the differences', async () => {
     const w = await world({

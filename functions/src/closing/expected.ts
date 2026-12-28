@@ -4,6 +4,7 @@ import { adminDb } from '../admin';
 import { dayRange, isDateString } from './dates';
 import { readTotals, type StockLine, type Totals } from './model';
 import { computeDifferences, summarisePayments } from './plan';
+import { summariseDay } from './summary';
 
 /**
  * Fills in what the books say a rep should hand in, and the differences, on a
@@ -68,8 +69,15 @@ export async function computeExpected(
     }
 
     const { start, end } = dayRange(date);
-    const [balances, payments] = await Promise.all([
+    const [balances, invoices, payments] = await Promise.all([
       tx.get(companyRef.collection('stockBalances').where('location', '==', vehicleId)),
+      tx.get(
+        companyRef
+          .collection('invoices')
+          .where('distributorId', '==', distributorId)
+          .where('repId', '==', repId)
+          .where('date', '==', date),
+      ),
       tx.get(
         companyRef
           .collection('payments')
@@ -94,18 +102,24 @@ export async function computeExpected(
       }
     }
     stock.sort((a, b) => a.productId.localeCompare(b.productId));
-    const money = summarisePayments(
-      payments.docs.map((doc) => ({
-        type: doc.get('type') as unknown,
-        method: doc.get('method') as unknown,
-        status: doc.get('status') as unknown,
-        amount: doc.get('amount') as unknown,
-      })),
+    const taken = payments.docs.map((doc) => ({
+      type: doc.get('type') as unknown,
+      method: doc.get('method') as unknown,
+      status: doc.get('status') as unknown,
+      amount: doc.get('amount') as unknown,
+      allocations: doc.get('allocations') as unknown,
+    }));
+    const money = summarisePayments(taken);
+    const summary = summariseDay(
+      invoices.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+      taken,
     );
 
-    const expected: Totals = { stock, ...money };
+    // Cash paid back for returns came out of the money the rep collected.
+    const expected: Totals = { stock, ...money, cash: Math.max(0, money.cash - summary.cashReturns) };
     tx.update(closingRef, {
       expected,
+      summary,
       differences: computeDifferences(expected, declared),
       expectedVersion: version,
       expectedAt: FieldValue.serverTimestamp(),

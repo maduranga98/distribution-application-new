@@ -39,3 +39,8 @@ export function dayRange(date: string): { start: Date; end: Date } {
   const start = new Date(`${date}T00:00:00.000${OFFSET}`);
   return { start, end: new Date(start.getTime() + DAY_MS) };
 }
+
+/** The day before a Colombo date. */
+export function previousDate(date: string): string {
+  return colomboDate(new Date(dayRange(date).start.getTime() - DAY_MS));
+}

@@ -76,7 +76,23 @@ export type HistoryEntry = {
   after: Totals;
 };
 
+/** The rep's day in money, worked out by the backend. */
+export type DaySummary = {
+  sold: { productId: string; qty: number; amount: number }[];
+  bills: number;
+  sales: number;
+  creditGiven: number;
+  cheques: number;
+  bank: number;
+  creditCollected: number;
+  returns: number;
+  cashReturns: number;
+  cash: number;
+};
+
 export type Closing = {
+  /** Null until worked out, and on closings made before summaries existed. */
+  summary: DaySummary | null;
   id: string;
   distributorId: string;
   vehicleId: string;
@@ -148,6 +164,27 @@ function parseHistory(value: unknown): HistoryEntry[] {
   return entries.sort((a, b) => (a.at?.getTime() ?? 0) - (b.at?.getTime() ?? 0));
 }
 
+function parseSummary(value: unknown): DaySummary | null {
+  if (!isRecord(value)) return null;
+  const sold = Array.isArray(value.sold) ? (value.sold as unknown[]).filter(isRecord) : [];
+  return {
+    sold: sold.map((line) => ({
+      productId: readText(line, 'productId'),
+      qty: readInt(line, 'qty'),
+      amount: readInt(line, 'amount'),
+    })),
+    bills: readInt(value, 'bills'),
+    sales: readInt(value, 'sales'),
+    creditGiven: readInt(value, 'creditGiven'),
+    cheques: readInt(value, 'cheques'),
+    bank: readInt(value, 'bank'),
+    creditCollected: readInt(value, 'creditCollected'),
+    returns: readInt(value, 'returns'),
+    cashReturns: readInt(value, 'cashReturns'),
+    cash: readInt(value, 'cash'),
+  };
+}
+
 export function parseClosing(id: string, raw: unknown): Closing {
   const data = isRecord(raw) ? raw : {};
   const status = data.status;
@@ -164,6 +201,7 @@ export function parseClosing(id: string, raw: unknown): Closing {
     version,
     declared: parseTotals(data.declared) ?? emptyTotals(),
     expected: ready ? expected : null,
+    summary: ready ? parseSummary(data.summary) : null,
     differences: ready ? parseDifferences(data.differences) : null,
     repNote: readText(data, 'repNote'),
     reviewNote: readText(data, 'reviewNote'),

@@ -6,6 +6,7 @@ import type {
   PaymentFacts,
   PaymentStatus,
 } from './model';
+import { balanceEffect } from './model';
 
 /**
  * The decisions behind the balance functions, as pure functions: what a
@@ -264,7 +265,8 @@ export function planInvoice(input: {
   }
   if (facts.cancelled) return { kind: 'ignore', reason: 'cancelled' };
 
-  const effect = facts.kind === 'sale' ? facts.total : facts.kind === 'return' ? -facts.total : 0;
+  // A distributor bill is already on the balance: the issuing function put it there.
+  const effect = facts.kind === 'bill' ? 0 : balanceEffect(facts);
   const issueDate = facts.issueDate;
   let dueDate = facts.dueDate;
   if (dueDate === '' && issueDate !== '' && facts.kind === 'sale') {

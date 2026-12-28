@@ -1,9 +1,9 @@
 import {
   markerId,
   readAdjustment,
+  balanceEffect,
   readInvoice,
   readPayment,
-  type InvoiceKind,
 } from './model';
 
 /**
@@ -46,8 +46,6 @@ export type FoldResult = {
   mismatches: number;
 };
 
-const SIGN: Record<InvoiceKind, number> = { sale: 1, return: -1, bill: 1 };
-
 export function foldBalance(input: FoldInput): FoldResult {
   let balance = 0;
   let unprocessed = 0;
@@ -67,7 +65,7 @@ export function foldBalance(input: FoldInput): FoldResult {
       continue;
     }
     if (marker.status !== 'applied') continue;
-    const effect = SIGN[facts.kind] * facts.total;
+    const effect = balanceEffect(facts);
     if (marker.effect !== effect) mismatches += 1;
     balance += effect;
   }
