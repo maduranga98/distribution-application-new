@@ -39,6 +39,9 @@ import { NegativeStockBanner } from './NegativeStockBanner';
 import { StocktakeTab } from './StocktakeTab';
 import { RecalcDialog } from './RecalcDialog';
 
+const primaryLinkClass =
+  'inline-flex h-10 items-center rounded-lg bg-accent-600 px-4 text-sm font-medium text-white hover:bg-accent-700';
+
 type Dialog = 'adjust' | 'recalc' | null;
 
 const TABS = ['balances', 'stocktake', 'requests'] as const;
@@ -319,7 +322,17 @@ export function StockPage() {
                     {t('stock.opening.link')}
                   </Link>
                 )}
-                <Button onClick={() => setDialog('adjust')}>{t('stock.adjust.open')}</Button>
+                <Button
+                  variant={session.role === 'distributor' ? 'primary' : 'secondary'}
+                  onClick={() => setDialog('adjust')}
+                >
+                  {t('stock.adjust.open')}
+                </Button>
+                {session.role !== 'distributor' && (
+                  <Link to="/stock/add" className={primaryLinkClass}>
+                    {t('stock.add.open')}
+                  </Link>
+                )}
               </>
             )}
           </>

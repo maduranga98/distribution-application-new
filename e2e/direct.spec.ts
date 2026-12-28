@@ -102,3 +102,23 @@ test('2. a self GRN is approved on the spot and lands in stock', async ({ page }
     expect((await company(co.companyId).collection(name).get()).size, name).toBe(0);
   }
 });
+
+test('3. stock that arrives is added from the product page', async ({ page }) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  const storeId = await idWhere(co.companyId, 'stores', 'code', 'MAIN');
+  const coffeeId = await idWhere(co.companyId, 'products', 'code', 'COF50');
+
+  await page.goto(`/products/${coffeeId}`);
+  await page.getByRole('link', { name: 'Add stock' }).click();
+  // The product is already on the list, and direct mode receives into own stock.
+  await page.getByRole('textbox', { name: 'Quantity' }).fill('25');
+  await page.getByRole('button', { name: 'Add stock' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Add stock' }).click();
+
+  await eventually(
+    () => stockAt(co.companyId, 'dist_self', coffeeId),
+    (qty) => qty === 65,
+    'own stock after adding',
+  );
+  expect(await stockAt(co.companyId, `store_${storeId}`, coffeeId)).toBe(60);
+});

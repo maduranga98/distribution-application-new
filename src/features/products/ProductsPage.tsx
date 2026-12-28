@@ -40,6 +40,7 @@ export function ProductsPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const canWrite = useCan('masterData.write');
+  const canAdjust = useCan('stock.adjust');
   const state = useProducts(session.companyId);
   const categoryState = useCatalog(session.companyId, 'categories');
   const brandState = useCatalog(session.companyId, 'brands');
@@ -203,6 +204,14 @@ export function ProductsPage() {
               <Button variant="secondary" onClick={() => navigate('/products/import')}>
                 {t('products.import')}
               </Button>
+            )}
+            {canAdjust && (
+              <Link
+                to="/stock/add"
+                className="inline-flex h-10 items-center rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-900 hover:bg-neutral-50"
+              >
+                {t('stock.add.open')}
+              </Link>
             )}
             {newButton}
           </>

@@ -22,6 +22,9 @@ const LoginPage = lazy(() =>
 const RepAppPage = lazy(() =>
   import('../features/auth/RepAppPage').then((m) => ({ default: m.RepAppPage })),
 );
+const AddStockPage = lazy(() =>
+  import('../features/stock/AddStockPage').then((m) => ({ default: m.AddStockPage })),
+);
 const BalancesPage = lazy(() =>
   import('../features/finance/BalancesPage').then((m) => ({ default: m.BalancesPage })),
 );
@@ -348,7 +351,10 @@ export const router = createBrowserRouter([
                     element: (
                       <RequireRole roles={['owner', 'manager', 'store']} redirectTo="/stock" />
                     ),
-                    children: [{ path: 'stock/opening-import', element: <OpeningImportPage /> }],
+                    children: [
+                      { path: 'stock/add', element: <AddStockPage /> },
+                      { path: 'stock/opening-import', element: <OpeningImportPage /> },
+                    ],
                   },
                   { path: 'customers', element: <CustomersPage /> },
                   { path: 'customers/import', element: <CustomerImportPage /> },

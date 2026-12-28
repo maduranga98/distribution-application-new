@@ -108,6 +108,30 @@ export async function postOpeningStock(params: {
   return { importId, count: lines.length };
 }
 
+/**
+ * Posts stock that has arrived, one movement per product, in one batch. The
+ * caller keeps the list within a batch (see MAX_RECEIVE_LINES).
+ */
+export async function postReceivedStock(params: {
+  companyId: string;
+  actor: AuditActor;
+  movements: readonly ManualMovement[];
+  /** The distributor of the receiving location; null for a store. */
+  distributorId: string | null;
+}): Promise<void> {
+  const { companyId, actor, movements, distributorId } = params;
+  await commitInChunks({
+    items: movements,
+    writesOf: () => 1,
+    write: (batch: WriteBatch, movement) => {
+      batch.set(
+        doc(movementsRef(companyId)),
+        manualMovementData({ actor, movement, distributorId, refType: 'manual', refId: '' }),
+      );
+    },
+  });
+}
+
 /** Longest side of a stock photo after compression, in pixels. */
 const PHOTO_MAX_SIZE = 1280;
 
