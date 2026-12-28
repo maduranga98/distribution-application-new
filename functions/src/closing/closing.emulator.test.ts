@@ -196,6 +196,47 @@ describe('the day summary', () => {
   });
 });
 
+describe('a day end with nothing counted', () => {
+  async function marked(submittedAt: Timestamp = Timestamp.now()): Promise<World> {
+    const w = await world();
+    await closingDoc(w).update({ declared: FieldValue.delete(), submittedAt });
+    await db.doc(`companies/${w.companyId}/invoices/s1`).set({
+      distributorId: 'd1',
+      vehicleId: 'v1',
+      repId: 'rep1',
+      date: DATE,
+      type: 'sale',
+      total: 100_000,
+      lines: [{ productId: 'p1', qty: 2, lineTotal: 100_000 }],
+    });
+    return w;
+  }
+
+  it('waits for the bills to reach the vehicle stock', async () => {
+    const w = await marked();
+    await expect(computeExpected(w.companyId, CLOSING, db)).rejects.toThrow('still being applied');
+    expect((await closingDoc(w).get()).get('expected')).toBeUndefined();
+  });
+
+  it('takes what the books say as handed in, with no differences', async () => {
+    const w = await marked();
+    const processed = db.collection(`companies/${w.companyId}/stockProcessed`);
+    await processed.doc('invoice_s1').set({ status: 'applied' });
+    await processed.doc('inv_s1_0').set({ status: 'applied' });
+    expect(await computeExpected(w.companyId, CLOSING, db)).toEqual({ status: 'computed' });
+
+    const data = (await closingDoc(w).get()).data();
+    expect(data?.counted).toBe(false);
+    expect(data?.declared).toEqual(data?.expected);
+    expect(data?.differences).toEqual({ stock: [], cash: 0, cheques: 0 });
+  });
+
+  it('stops waiting after ten minutes', async () => {
+    const w = await marked(Timestamp.fromMillis(Date.now() - 11 * 60 * 1000));
+    expect((await computeExpected(w.companyId, CLOSING, db)).status).toBe('computed');
+  });
+});
+
 describe('onDayClosingCreated (computeExpected)', () => {
   it('works out expected stock, cash and cheques for that rep and day, and the differences', async () => {
     const w = await world({

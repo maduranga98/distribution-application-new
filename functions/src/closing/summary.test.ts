@@ -42,3 +42,34 @@ describe('summariseDay', () => {
     expect(sales - creditGiven - cheques - bank + creditCollected - cashReturns).toBe(cash);
   });
 });
+
+describe('returns taken off a bill', () => {
+  const summary = summariseDay(
+    [
+      {
+        id: 'a',
+        type: 'sale',
+        total: 7_000,
+        lines: [line(2, 10_000)],
+        returnLines: [line(1, 2_000)],
+        returnTotal: 2_000,
+        marketLines: [{ productId: 'p2', qty: 1, lineTotal: 1_000 }],
+        marketTotal: 1_000,
+      },
+    ],
+    [paid('cash', 7_000, 'a')],
+  );
+
+  it('lists sales and market returns apart and takes each off once', () => {
+    expect(summary).toMatchObject({
+      gross: 10_000,
+      salesReturned: [{ productId: 'p1', qty: 1, amount: 2_000 }],
+      salesReturnAmount: 2_000,
+      marketReturned: [{ productId: 'p2', qty: 1, amount: 1_000 }],
+      marketReturnAmount: 1_000,
+      sales: 7_000,
+      creditGiven: 0,
+      cash: 7_000,
+    });
+  });
+});

@@ -1,6 +1,8 @@
 /**
  * The rep's day in money, for the distributor's day end:
+ *   items sold - sales returns - market returns = sales
  *   sales - credit given - cheques - bank + credit collected - cash returns = cash
+ * Returns taken off a bill are already out of its total, so they come off once.
  * Pure: reads the day's invoices and payments, writes nothing. Integer cents.
  */
 
@@ -9,6 +11,14 @@ export type SoldLine = { productId: string; qty: number; amount: number };
 export type DaySummary = {
   sold: SoldLine[];
   bills: number;
+  /** Value of the items on the day's bills, before returns. */
+  gross: number;
+  /** Good and market goods taken off the day's bills. */
+  salesReturned: SoldLine[];
+  salesReturnAmount: number;
+  marketReturned: SoldLine[];
+  marketReturnAmount: number;
+  /** What the day's bills came to after returns. */
   sales: number;
   /** The part of today's bills nobody paid today. */
   creditGiven: number;
@@ -16,7 +26,7 @@ export type DaySummary = {
   bank: number;
   /** Money taken today against earlier bills. */
   creditCollected: number;
-  /** Every return of the day. */
+  /** Every return written as its own invoice (older app versions). */
   returns: number;
   /** The returns paid back in cash; the rest came off the shop's balance. */
   cashReturns: number;
@@ -52,11 +62,31 @@ function live(status: unknown): boolean {
   return typeof status !== 'string' || !VOID.includes(status.toLowerCase());
 }
 
+/** Adds the lines to the running total of each product. */
+function collect(into: Map<string, SoldLine>, lines: unknown): void {
+  for (const line of list(lines)) {
+    const { productId } = line;
+    if (typeof productId !== 'string' || productId === '') continue;
+    const row = into.get(productId) ?? { productId, qty: 0, amount: 0 };
+    row.qty += cents(line.qty);
+    row.amount += cents(line.lineTotal);
+    into.set(productId, row);
+  }
+}
+
+function rows(map: Map<string, SoldLine>): SoldLine[] {
+  return [...map.values()].sort((a, b) => a.productId.localeCompare(b.productId));
+}
+
 export function summariseDay(
   invoices: readonly InvoiceForSummary[],
   payments: readonly PaymentForSummary[],
 ): DaySummary {
   const sold = new Map<string, SoldLine>();
+  const salesReturned = new Map<string, SoldLine>();
+  const marketReturned = new Map<string, SoldLine>();
+  let salesReturnAmount = 0;
+  let marketReturnAmount = 0;
   const todaysBills = new Set<string>();
   let sales = 0;
   let returns = 0;
@@ -73,14 +103,11 @@ export function summariseDay(
     if (invoice.type !== 'sale') continue;
     todaysBills.add(invoice.id);
     sales += total;
-    for (const line of list(invoice.lines)) {
-      const { productId } = line;
-      if (typeof productId !== 'string' || productId === '') continue;
-      const row = sold.get(productId) ?? { productId, qty: 0, amount: 0 };
-      row.qty += cents(line.qty);
-      row.amount += cents(line.lineTotal);
-      sold.set(productId, row);
-    }
+    collect(sold, invoice.lines);
+    collect(salesReturned, invoice.returnLines);
+    collect(marketReturned, invoice.marketLines);
+    salesReturnAmount += cents(invoice.returnTotal);
+    marketReturnAmount += cents(invoice.marketTotal);
   }
 
   let taken = 0;
@@ -105,8 +132,13 @@ export function summariseDay(
   paidOnTodaysBills = Math.min(paidOnTodaysBills, sales);
 
   return {
-    sold: [...sold.values()].sort((a, b) => a.productId.localeCompare(b.productId)),
+    sold: rows(sold),
     bills: todaysBills.size,
+    gross: sales + salesReturnAmount + marketReturnAmount,
+    salesReturned: rows(salesReturned),
+    salesReturnAmount,
+    marketReturned: rows(marketReturned),
+    marketReturnAmount,
     sales,
     creditGiven: sales - paidOnTodaysBills,
     cheques,

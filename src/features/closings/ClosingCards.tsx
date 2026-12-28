@@ -10,11 +10,17 @@ import { productName, type ClosingNames } from './useClosingNames';
 const HEAD = 'px-5 py-2 text-left text-xs font-medium uppercase tracking-wide text-neutral-500';
 const NUM = 'px-5 py-2.5 text-right tabular-nums';
 
-/** Expected, declared and difference of every product. */
+/** Whether there is anything to compare: a count was sent, or one was corrected. */
+function compares(closing: Closing): boolean {
+  return closing.counted || closing.history.length > 0;
+}
+
+/** Every product left on the vehicle, against the count when there is one. */
 export function StockCard({ closing, names }: { closing: Closing; names: ClosingNames }) {
   const rows = stockRows(closing.expected, closing.declared)
     .map((row) => ({ ...row, name: productName(names, row.productId) }))
     .sort((a, b) => a.name.localeCompare(b.name));
+  const compare = compares(closing);
   return (
     <Card title={t('closings.section.stock')} flush>
       {rows.length === 0 ? (
@@ -24,9 +30,15 @@ export function StockCard({ closing, names }: { closing: Closing; names: Closing
           <thead className="border-b border-neutral-100">
             <tr>
               <th className={HEAD}>{t('closings.col.product')}</th>
-              <th className={`${HEAD} text-right`}>{t('closings.col.expected')}</th>
-              <th className={`${HEAD} text-right`}>{t('closings.col.declared')}</th>
-              <th className={`${HEAD} text-right`}>{t('closings.col.difference')}</th>
+              <th className={`${HEAD} text-right`}>
+                {t(compare ? 'closings.col.expected' : 'closings.col.remaining')}
+              </th>
+              {compare && (
+                <>
+                  <th className={`${HEAD} text-right`}>{t('closings.col.declared')}</th>
+                  <th className={`${HEAD} text-right`}>{t('closings.col.difference')}</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
@@ -36,12 +48,16 @@ export function StockCard({ closing, names }: { closing: Closing; names: Closing
                 <td className={NUM}>
                   {row.expected === null ? '—' : quantityText(names, row.productId, row.expected)}
                 </td>
-                <td className={NUM}>{quantityText(names, row.productId, row.declared)}</td>
-                <td className={`${NUM} ${differenceTone(row.difference)}`}>
-                  {row.difference === null
-                    ? '—'
-                    : signedQuantity(names, row.productId, row.difference)}
-                </td>
+                {compare && (
+                  <>
+                    <td className={NUM}>{quantityText(names, row.productId, row.declared)}</td>
+                    <td className={`${NUM} ${differenceTone(row.difference)}`}>
+                      {row.difference === null
+                        ? '—'
+                        : signedQuantity(names, row.productId, row.difference)}
+                    </td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
@@ -70,13 +86,18 @@ function FigureRow({ items }: { items: Figures[] }) {
   );
 }
 
+/** Only what the books say, unless there is a count to set beside it. */
+function figures(closing: Closing, all: [Figures, Figures, Figures]): Figures[] {
+  return compares(closing) ? all : [{ ...all[0], label: t('closings.col.handOver') }];
+}
+
 /** Expected, declared and difference of the cash handed in. */
 export function CashCard({ closing }: { closing: Closing }) {
   const diff = closing.differences?.cash ?? null;
   return (
     <Card title={t('closings.section.cash')}>
       <FigureRow
-        items={[
+        items={figures(closing, [
           {
             label: t('closings.col.expected'),
             value: closing.expected ? formatLkr(closing.expected.cash) : '—',
@@ -87,7 +108,7 @@ export function CashCard({ closing }: { closing: Closing }) {
             value: diff === null ? '—' : signedLkr(diff),
             tone: differenceTone(diff),
           },
-        ]}
+        ])}
       />
     </Card>
   );
@@ -114,7 +135,7 @@ export function ChequesCard({ closing, cheques, loading, error }: ChequesProps) 
     <Card title={t('closings.section.cheques')}>
       <div className="flex flex-col gap-5">
         <FigureRow
-          items={[
+          items={figures(closing, [
             {
               label: t('closings.col.expected'),
               value: closing.expected
@@ -130,7 +151,7 @@ export function ChequesCard({ closing, cheques, loading, error }: ChequesProps) 
               value: diff === null ? '—' : signedLkr(diff),
               tone: differenceTone(diff),
             },
-          ]}
+          ])}
         />
         <div>
           <h3 className="text-sm font-medium text-neutral-900">

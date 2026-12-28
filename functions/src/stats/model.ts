@@ -216,6 +216,20 @@ export function lineAmount(row: Record<string, unknown>, qty: number): number {
   return Math.max(0, price * qty - discount);
 }
 
+/** Adds each product's quantity and value, sold or given back. */
+function addProducts(delta: StatDelta, value: unknown, sold: boolean): void {
+  const lines: unknown[] = Array.isArray(value) ? value : [];
+  for (const line of lines.slice(0, MAX_INVOICE_LINES)) {
+    if (!isRecord(line)) continue;
+    const productId = safeIdOf(line.productId);
+    const qty = line.qty;
+    if (productId === '' || typeof qty !== 'number' || !Number.isSafeInteger(qty)) continue;
+    if (qty < 1 || qty > MAX_QUANTITY) continue;
+    addEntry(delta, 'byProduct', productId, sold ? 'qty' : 'returnQty', qty);
+    addEntry(delta, 'byProduct', productId, sold ? 'sales' : 'returns', lineAmount(line, qty));
+  }
+}
+
 /**
  * What a new invoice adds. Handles rep sales and returns (counted for the shop
  * sales figures) and company bills to distributors (type 'distributor_sale',
@@ -224,7 +238,8 @@ export function lineAmount(row: Record<string, unknown>, qty: number): number {
  * Rep invoice fields read: type, distributorId, repId (else createdBy), routeId,
  * total (or totals.total), paymentType ('cash' | 'credit'; without it a fully
  * paid invoice counts as cash), paidAmount, issueDate or date, createdAt, and
- * lines [{ productId, qty, lineTotal | unitPrice, lineDiscount }].
+ * lines [{ productId, qty, lineTotal | unitPrice, lineDiscount }], and on a
+ * sale with returns itemsTotal, returnTotal and returnLines.
  */
 export function planInvoiceStats(data: Record<string, unknown> | undefined, now = new Date()): PlanResult {
   const source = data ?? {};
@@ -259,8 +274,17 @@ export function planInvoiceStats(data: Record<string, unknown> | undefined, now 
   const paymentType = source.paymentType;
   const cash = paymentType === 'cash' || (paymentType !== 'credit' && total > 0 && paid >= total);
 
+  // A bill with returns on it counts its items as sold and the goods given back
+  // as a return; market returns are counted from their own document.
+  const itemsTotal = isSale ? Math.max(total, intOr(source.itemsTotal, total)) : total;
+  const givenBack = isSale ? Math.max(0, intOr(source.returnTotal, 0)) : 0;
   const counters: Counters = isSale
-    ? { sales: total, salesCount: 1, ...(cash ? { cashSales: total } : { creditSales: total }) }
+    ? {
+        sales: itemsTotal,
+        salesCount: 1,
+        ...(cash ? { cashSales: itemsTotal } : { creditSales: itemsTotal }),
+        ...(givenBack > 0 ? { returns: givenBack, returnsCount: 1 } : {}),
+      }
     : { returns: total, returnsCount: 1 };
   for (const [key, value] of Object.entries(counters)) {
     addTotal(delta, key, value);
@@ -269,17 +293,8 @@ export function planInvoiceStats(data: Record<string, unknown> | undefined, now 
     addEntry(delta, 'byRoute', routeId, key, value);
   }
 
-  const lines: unknown[] = Array.isArray(source.lines) ? source.lines : [];
-  for (const line of lines.slice(0, MAX_INVOICE_LINES)) {
-    if (!isRecord(line)) continue;
-    const productId = safeIdOf(line.productId);
-    const qty = line.qty;
-    if (productId === '' || typeof qty !== 'number' || !Number.isSafeInteger(qty)) continue;
-    if (qty < 1 || qty > MAX_QUANTITY) continue;
-    const amount = lineAmount(line, qty);
-    addEntry(delta, 'byProduct', productId, isSale ? 'qty' : 'returnQty', qty);
-    addEntry(delta, 'byProduct', productId, isSale ? 'sales' : 'returns', amount);
-  }
+  addProducts(delta, source.lines, isSale);
+  if (isSale) addProducts(delta, source.returnLines, false);
   return { ok: true, plan: { date, distributorId, repId, delta } };
 }
 

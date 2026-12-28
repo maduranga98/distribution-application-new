@@ -87,6 +87,12 @@ describe('a rep recording a market return', () => {
     );
   });
 
+  it('may name the bill it was deducted on', async () => {
+    await assertSucceeds(
+      rep().doc(`${A}/marketReturns/${ID}`).set(collected({ billNo: 'RT-ABC-000001' })),
+    );
+  });
+
   it('cannot start in any status but collected', async () => {
     for (const status of ['received', 'inspected', 'claimed', 'settled']) {
       await assertFails(rep().doc(`${A}/marketReturns/${ID}`).set(collected({ status })));

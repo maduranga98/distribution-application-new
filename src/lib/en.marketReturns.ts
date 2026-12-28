@@ -80,6 +80,8 @@ export const marketReturnsEn = {
   'marketReturns.detail.credit': 'Shop credit',
   'marketReturns.detail.creditNote': 'Credit note {no}',
   'marketReturns.detail.noCredit': 'None',
+  'marketReturns.detail.onBill': 'Taken off bill {no}',
+  'marketReturns.inspect.onBill': 'The shop already had this taken off bill {no}.',
   'marketReturns.detail.lines': 'Items',
   'marketReturns.detail.photos': 'Photos',
   'marketReturns.detail.noPhotos': 'No photos were taken.',

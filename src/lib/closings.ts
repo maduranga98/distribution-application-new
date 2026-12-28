@@ -77,9 +77,18 @@ export type HistoryEntry = {
 };
 
 /** The rep's day in money, worked out by the backend. */
+export type ProductLine = { productId: string; qty: number; amount: number };
+
 export type DaySummary = {
-  sold: { productId: string; qty: number; amount: number }[];
+  sold: ProductLine[];
   bills: number;
+  /** Value of the items on the day's bills, before returns. */
+  gross: number;
+  /** Good and market goods taken off the day's bills. */
+  salesReturned: ProductLine[];
+  salesReturnAmount: number;
+  marketReturned: ProductLine[];
+  marketReturnAmount: number;
   sales: number;
   creditGiven: number;
   cheques: number;
@@ -102,6 +111,8 @@ export type Closing = {
   status: ClosingStatus;
   version: number;
   declared: Totals;
+  /** False when the rep only marked the day ended and nothing was counted. */
+  counted: boolean;
   /** Null until the trigger has worked the figures out for this version. */
   expected: Totals | null;
   differences: Differences | null;
@@ -164,17 +175,28 @@ function parseHistory(value: unknown): HistoryEntry[] {
   return entries.sort((a, b) => (a.at?.getTime() ?? 0) - (b.at?.getTime() ?? 0));
 }
 
+function parseProducts(value: unknown): ProductLine[] {
+  if (!Array.isArray(value)) return [];
+  return (value as unknown[]).filter(isRecord).map((line) => ({
+    productId: readText(line, 'productId'),
+    qty: readInt(line, 'qty'),
+    amount: readInt(line, 'amount'),
+  }));
+}
+
 function parseSummary(value: unknown): DaySummary | null {
   if (!isRecord(value)) return null;
-  const sold = Array.isArray(value.sold) ? (value.sold as unknown[]).filter(isRecord) : [];
+  const sales = readInt(value, 'sales');
   return {
-    sold: sold.map((line) => ({
-      productId: readText(line, 'productId'),
-      qty: readInt(line, 'qty'),
-      amount: readInt(line, 'amount'),
-    })),
+    sold: parseProducts(value.sold),
     bills: readInt(value, 'bills'),
-    sales: readInt(value, 'sales'),
+    // Summaries made before returns came off the bill carry no gross figure.
+    gross: readInt(value, 'gross', sales),
+    salesReturned: parseProducts(value.salesReturned),
+    salesReturnAmount: readInt(value, 'salesReturnAmount'),
+    marketReturned: parseProducts(value.marketReturned),
+    marketReturnAmount: readInt(value, 'marketReturnAmount'),
+    sales,
     creditGiven: readInt(value, 'creditGiven'),
     cheques: readInt(value, 'cheques'),
     bank: readInt(value, 'bank'),
@@ -200,6 +222,7 @@ export function parseClosing(id: string, raw: unknown): Closing {
     status: isClosingStatus(status) ? status : 'submitted',
     version,
     declared: parseTotals(data.declared) ?? emptyTotals(),
+    counted: readBool(data, 'counted', data.declared !== undefined),
     expected: ready ? expected : null,
     summary: ready ? parseSummary(data.summary) : null,
     differences: ready ? parseDifferences(data.differences) : null,

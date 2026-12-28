@@ -147,6 +147,25 @@ describe('checkMovement', () => {
 });
 
 describe('planInvoiceMovements', () => {
+  it('brings the goods returned on a bill back to the vehicle', () => {
+    const plan = planInvoiceMovements('b1', {
+      type: 'sale',
+      distributorId: 'd1',
+      vehicleId: 'v1',
+      customerId: 'c1',
+      lines: [{ productId: 'p1', qty: 3 }],
+      returnLines: [{ productId: 'p2', qty: 1 }],
+    });
+    expect(plan.kind === 'planned' && plan.movements.map((m) => [m.id, m.data.type])).toEqual([
+      ['inv_b1_0', 'sale'],
+      ['inv_b1_r0', 'return'],
+    ]);
+    expect(plan.kind === 'planned' && plan.movements[1]?.data).toMatchObject({
+      fromLocation: 'cust_c1',
+      toLocation: 'v1',
+    });
+  });
+
   const sale = {
     type: 'sale',
     distributorId: 'd1',
