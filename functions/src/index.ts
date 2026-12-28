@@ -44,7 +44,13 @@ export {
   smsDeliveryReceipt,
 } from './sms';
 export { revokeRepDevice, reserveInvoiceBlock, voidInvoiceBlock } from './numbering';
-export { assignVehicle, listUserSignIns, resetUserPassword, updateUser } from './team';
+export {
+  assignVehicle,
+  findRepCompanies,
+  listUserSignIns,
+  resetUserPassword,
+  updateUser,
+} from './team';
 export {
   approveStockAdjust,
   cancelStocktake,

@@ -1211,6 +1211,14 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "repCodes",
+      "fieldPath": "repCode",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+    {
       "collectionGroup": "smsLog",
       "fieldPath": "providerMessageId",
       "indexes": [

@@ -151,7 +151,7 @@ The platform admin signs in to the same web app and lands on the platform page (
 
 ## Rep app
 
-The sales reps' phone app lives in [distro_application_rep_app](https://github.com/maduranga98/distro_application_rep_app). It uses this repository's rules, indexes and functions, so deploy those first. Set `VITE_REP_APP_URL` to the rep app's address so a rep who signs in here is pointed to it.
+The sales reps' phone app lives in [distro_application_rep_app](https://github.com/maduranga98/distro_application_rep_app). It uses this repository's rules, indexes and functions, so deploy those first. Reps sign in with their rep code and password only: the public `findRepCompanies` function finds the company from the code. Set `VITE_REP_APP_URL` to the rep app's address so a rep who signs in here is pointed to it.
 
 ## 4. Operating it
 
