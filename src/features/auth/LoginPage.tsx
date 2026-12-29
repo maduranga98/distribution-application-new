@@ -10,6 +10,7 @@ import { Button } from '../../ui/Button';
 import { FormField } from '../../ui/FormField';
 import { Input } from '../../ui/Input';
 import { AuthLayout, FormError } from './AuthLayout';
+import { PasswordInput } from './PasswordInput';
 
 type LoginValues = { email: string; password: string };
 
@@ -28,6 +29,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const schema = useMemo(() => createSchema(), []);
   const {
     register,
@@ -55,17 +57,30 @@ export function LoginPage() {
       <form onSubmit={(event) => void onSubmit(event)} noValidate className="flex flex-col gap-4">
         {submitError && <FormError message={submitError} />}
         <FormField label={t('auth.email')} error={errors.email?.message} required>
-          <Input type="email" autoComplete="username" autoFocus {...register('email')} />
+          <Input
+            type="email"
+            autoComplete="username"
+            autoFocus
+            className="h-11"
+            {...register('email')}
+          />
         </FormField>
         <FormField label={t('auth.password')} error={errors.password?.message} required>
-          <Input type="password" autoComplete="current-password" {...register('password')} />
+          <PasswordInput
+            visible={showPassword}
+            onToggle={() => setShowPassword((current) => !current)}
+            {...register('password')}
+          />
         </FormField>
-        <Button type="submit" loading={isSubmitting} className="mt-2 w-full">
-          {t('auth.signIn')}
-        </Button>
-        <Link to="/forgot-password" className="text-center text-sm text-accent-700 hover:underline">
+        <Link
+          to="/forgot-password"
+          className="-mt-1 self-end text-sm font-medium text-accent-700 hover:underline"
+        >
           {t('auth.forgot')}
         </Link>
+        <Button type="submit" loading={isSubmitting} className="mt-2 h-11 w-full">
+          {t('auth.signIn')}
+        </Button>
       </form>
     </AuthLayout>
   );
