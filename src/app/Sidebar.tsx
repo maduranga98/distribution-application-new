@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { t } from '../lib/i18n';
 import { useReadySession } from './session-context';
+import { useAuth } from './auth-context';
 import { visibleGroups } from './navigation';
 
 type SidebarNavProps = {
@@ -13,7 +14,9 @@ type SidebarNavProps = {
 
 export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavProps) {
   const { role, company } = useReadySession();
+  const off = useAuth().claims?.off;
   const groups = visibleGroups(role, company.mode, {
+    off,
     companySeesShopData: company.companySeesShopData,
   });
 

@@ -58,6 +58,8 @@ export type TeamUser = {
   /** Reps only, integer cents. */
   dailyCashLimit: number;
   active: boolean;
+  /** Managers and store users only; null means full access. */
+  accessProfileId?: string | null;
   createdAt: Date | null;
 };
 
@@ -82,6 +84,7 @@ export function parseTeamUser(uid: string, data: unknown): TeamUser | null {
     repCode: readText(source, 'repCode'),
     dailyCashLimit: readInt(source, 'dailyCashLimit', 0),
     active: readBool(source, 'active', true),
+    accessProfileId: readId(source, 'accessProfileId'),
     createdAt: readDate(source, 'createdAt'),
   };
 }
@@ -133,9 +136,9 @@ export type UserFormValues = {
   dailyCashLimit: number | null;
 };
 
-export function emptyUserValues(distributorId = ''): UserFormValues {
+export function emptyUserValues(distributorId = '', role: CreatableRole = 'rep'): UserFormValues {
   return {
-    role: 'rep',
+    role,
     displayName: '',
     email: '',
     repCode: '',
@@ -189,7 +192,10 @@ export const userFormSchema = z
       context.addIssue({ code: 'custom', path: [path], message });
 
     if (value.role === 'rep') {
-      if (!REP_CODE_PATTERN.test(value.repCode)) fail('repCode', 'team.error.repCode');
+      // Empty means "make one for me" when creating; an existing code is kept.
+      if (value.repCode !== '' && !REP_CODE_PATTERN.test(value.repCode)) {
+        fail('repCode', 'team.error.repCode');
+      }
     } else if (!EMAIL_PATTERN.test(value.email)) {
       fail('email', 'team.error.email');
     }
@@ -234,7 +240,8 @@ export function buildCreatePayload(values: UserFormValues): CreateUserPayload {
     phone: storedPhone(values.phone),
   };
   if (values.role === 'rep') {
-    payload.repCode = normalizeRepCode(values.repCode);
+    const code = normalizeRepCode(values.repCode);
+    if (code !== '') payload.repCode = code;
     payload.dailyCashLimit = values.dailyCashLimit ?? 0;
     payload.vehicleId = values.vehicleId === '' ? null : values.vehicleId;
   } else {
@@ -262,7 +269,7 @@ export function buildUpdatePayload(
 
   if (previous.role === 'rep') {
     const code = normalizeRepCode(values.repCode);
-    if (code !== previous.repCode) payload.repCode = code;
+    if (code !== '' && code !== previous.repCode) payload.repCode = code;
     const vehicleId = values.vehicleId === '' ? null : values.vehicleId;
     if (vehicleId !== previous.vehicleId) payload.vehicleId = vehicleId;
     const limit = values.dailyCashLimit ?? 0;

@@ -69,10 +69,20 @@ export type NewUser = {
   phone?: string;
 };
 
-/** Creates a user on the Team page and returns the temporary password shown once. */
+/**
+ * Creates a user and returns the temporary password shown once. Company staff
+ * use the separate pages.
+ */
 export async function createUserOnTeamPage(page: Page, user: NewUser): Promise<string> {
-  await page.goto('/team');
-  await page.getByRole('button', { name: /New user/ }).click();
+  const path = {
+    Manager: '/company-team',
+    Store: '/company-team',
+    Distributor: '/distributors?tab=logins',
+    Rep: '/reps',
+  }[user.role];
+  await page.goto(path);
+  // An empty list offers the button a second time.
+  await page.getByRole('button', { name: /New user/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'New user' });
   await dialog.getByRole('combobox', { name: 'Role' }).selectOption({ label: user.role });
   await dialog.getByRole('textbox', { name: 'Full name' }).fill(user.name);

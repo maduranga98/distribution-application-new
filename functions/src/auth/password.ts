@@ -21,3 +21,26 @@ export function generateTemporaryPassword(length = 14): string {
   }
   return chars.join('');
 }
+
+export const REP_PASSWORD_LENGTH = 6;
+
+/** Whether the digits are too easy to guess: one repeated digit or a straight run. */
+function isWeakPin(pin: string): boolean {
+  const steps = new Set(
+    Array.from(pin.slice(1), (digit, index) => Number(digit) - Number(pin[index])),
+  );
+  const [step] = steps;
+  return steps.size === 1 && step !== undefined && Math.abs(step) <= 1;
+}
+
+/**
+ * A rep's password: six random digits, easy to type on a phone. Firebase Auth
+ * throttles repeated wrong attempts, which is what protects so short a secret.
+ */
+export function generateRepPassword(): string {
+  let pin: string;
+  do {
+    pin = String(randomInt(0, 1_000_000)).padStart(REP_PASSWORD_LENGTH, '0');
+  } while (isWeakPin(pin));
+  return pin;
+}

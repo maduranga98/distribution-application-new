@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { Area } from '../lib/accessAreas';
 import type { Role } from '../lib/access';
 
 export type AuthUser = {
@@ -15,6 +16,8 @@ export type Claims = {
   vehicleId: string | null;
   /** The product owner. Has no company; uses the platform console at /platform. */
   platformAdmin: boolean;
+  /** Areas an access profile has switched off (managers and store users only). */
+  off?: readonly Area[];
 };
 
 export type AuthValue = {
