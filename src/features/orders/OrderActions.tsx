@@ -4,10 +4,10 @@ import { useReadySession } from '../../app/session-context';
 import { creditWarningOf } from '../../data/billApi';
 import { advanceOrder, orderErrorMessage } from '../../data/orderApi';
 import type { CreditWarning } from '../../lib/bills';
-import { t } from '../../lib/i18n';
+import { t, type MessageKey } from '../../lib/i18n';
 import { formatLkr } from '../../lib/money';
 import { orderTotal, type Order } from '../../lib/orders';
-import { allowedActions, type OrderAction } from '../../lib/orderFlow';
+import { allowedActions, type OrderAction, type OrderStatus } from '../../lib/orderFlow';
 import { Button, ConfirmDialog, useToast } from '../../ui';
 import { CreditOverrideModal } from '../bills/CreditOverrideModal';
 import { ReasonModal } from '../grn/ReasonModal';
@@ -15,6 +15,15 @@ import { AcceptOrderModal } from './AcceptOrderModal';
 import { DispatchModal } from './DispatchModal';
 
 type Dialog = 'accept' | 'send' | 'bill' | 'dispatch' | 'reject' | 'cancel' | null;
+
+const NEXT_STEP_KEYS: Partial<Record<OrderStatus, MessageKey>> = {
+  placed: 'orders.next.placed',
+  accepted: 'orders.next.accepted',
+  sent_to_store: 'orders.next.sent_to_store',
+  set: 'orders.next.set',
+  billed: 'orders.next.billed',
+  dispatched: 'orders.next.dispatched',
+};
 
 const linkClass =
   'inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium transition-colors';
@@ -88,10 +97,17 @@ export function OrderActions({ order }: { order: Order }) {
     ['owner', 'manager', 'store'].includes(session.role) &&
     ['sent_to_store', 'set', 'billed', 'dispatched', 'grn_approved'].includes(order.status);
 
-  if (actions.length === 0 && !canViewPick) return null;
+  // Company staff are told what comes next, so no order waits without anyone knowing why.
+  const nextKey =
+    session.role === 'owner' || session.role === 'manager'
+      ? NEXT_STEP_KEYS[order.status]
+      : undefined;
+
+  if (actions.length === 0 && !canViewPick && !nextKey) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {nextKey && <p className="w-full text-sm text-neutral-500">{t(nextKey)}</p>}
       {has('accept') && (
         <Button onClick={() => setDialog('accept')}>{t('orders.action.accept')}</Button>
       )}
@@ -161,7 +177,11 @@ export function OrderActions({ order }: { order: Order }) {
         onCancel={close}
         onConfirm={() => void run('bill', t('orders.toast.billed', { number: order.orderNo }))}
       />
-      <CreditOverrideModal warning={credit} onProceed={billAnyway} onClose={() => setCredit(null)} />
+      <CreditOverrideModal
+        warning={credit}
+        onProceed={billAnyway}
+        onClose={() => setCredit(null)}
+      />
       <ReasonModal
         open={dialog === 'reject'}
         title={t('orders.reject.title', { number: order.orderNo })}

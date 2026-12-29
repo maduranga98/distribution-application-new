@@ -255,7 +255,7 @@ Status path: `placed → accepted → sent_to_store → set → billed → dispa
 | ----------- | ------------------------------------------------------- | ------------------------------- |
 | accept      | owner, manager                                          | placed                          |
 | sendToStore | owner, manager                                          | accepted                        |
-| confirmSet  | store                                                   | sent_to_store                   |
+| confirmSet  | owner, manager, store                                   | sent_to_store                   |
 | bill        | owner, manager                                          | set                             |
 | dispatch    | owner, manager, store                                   | billed                          |
 | reject      | owner, manager                                          | placed, accepted, sent_to_store |

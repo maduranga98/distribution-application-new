@@ -666,7 +666,7 @@ describe('forbidden transitions', () => {
         const id = ids.get(status) as string;
         const before = await orderDoc(w, id);
         // A role that may take the action, so only the status is at fault.
-        const who = action === 'confirmSet' ? w.store : w.owner;
+        const who = w.owner;
         const error = await failure(advance(who, payloadFor(action, id)));
         expect(error.code, `${action} from ${status}`).toBe('failed-precondition');
         expect(detail(error).code).toBe('wrong_status');
@@ -693,14 +693,19 @@ describe('forbidden transitions', () => {
       ['d1', 'reject'],
       ['rep', 'accept'],
       ['rep', 'cancel'],
-      ['manager', 'confirmSet'],
-      ['owner', 'confirmSet'],
     ];
     for (const [who, action] of rows) {
       const error = await failure(advance(w[who], payloadFor(action, id)));
       expect(error.code, `${who} ${action}`).toBe('permission-denied');
     }
     expect(await statusOf(w, id)).toBe('placed');
+  });
+
+  it('lets the owner confirm the pick in a company with no store user', async () => {
+    const w = await world();
+    const id = await orderAt(w, 'sent_to_store');
+    await advance(w.owner, payloadFor('confirmSet', id));
+    expect(await statusOf(w, id)).toBe('set');
   });
 
   it('keeps a distributor to its own order', async () => {

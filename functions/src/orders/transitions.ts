@@ -9,7 +9,7 @@ import type { OrderStatus } from './model';
  *
  *   placed        -> accepted        accept        owner, manager
  *   accepted      -> sent_to_store   sendToStore   owner, manager
- *   sent_to_store -> set             confirmSet    store
+ *   sent_to_store -> set             confirmSet    owner, manager, store
  *   set           -> billed          bill          owner, manager
  *   billed        -> dispatched      dispatch      owner, manager, store
  *   dispatched    -> grn_approved    (system, when the linked GRN is approved)
@@ -45,7 +45,7 @@ const BEFORE_SET: readonly OrderStatus[] = ['placed', 'accepted', 'sent_to_store
 export const TRANSITIONS: Record<OrderAction, Rule> = {
   accept: { from: ['placed'], to: 'accepted', roles: ['owner', 'manager'] },
   sendToStore: { from: ['accepted'], to: 'sent_to_store', roles: ['owner', 'manager'] },
-  confirmSet: { from: ['sent_to_store'], to: 'set', roles: ['store'] },
+  confirmSet: { from: ['sent_to_store'], to: 'set', roles: ['owner', 'manager', 'store'] },
   bill: { from: ['set'], to: 'billed', roles: ['owner', 'manager'] },
   dispatch: {
     from: ['billed'],

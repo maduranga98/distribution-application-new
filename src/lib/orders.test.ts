@@ -145,12 +145,21 @@ describe('tabs', () => {
     expect(filterByTab(orders, 'all')).toHaveLength(5);
   });
 
+  it('keeps an order in progress until it is received or closed', () => {
+    const open = filterByTab(orders, 'open');
+    expect(open.map((order) => order.status).sort()).toEqual(['placed', 'placed', 'set']);
+    expect(countByTab(orders).open).toBe(3);
+  });
+
   it('chooses tabs by role', () => {
-    expect(defaultTab('owner')).toBe('placed');
+    expect(defaultTab('owner')).toBe('open');
+    expect(defaultTab('manager')).toBe('open');
     expect(defaultTab('store')).toBe('sent_to_store');
     expect(defaultTab('distributor')).toBe('all');
     expect(tabsFor('store')).not.toContain('placed');
     expect(tabsFor('owner')).toContain('closed');
+    expect(tabsFor('owner')[0]).toBe('open');
+    expect(tabsFor('distributor')).not.toContain('open');
   });
 });
 

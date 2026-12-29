@@ -9,7 +9,7 @@ const BEFORE_SET: OrderStatus[] = ['placed', 'accepted', 'sent_to_store'];
 const EXPECTED: Record<OrderAction, { roles: Role[]; from: OrderStatus[]; to: OrderStatus }> = {
   accept: { roles: ['owner', 'manager'], from: ['placed'], to: 'accepted' },
   sendToStore: { roles: ['owner', 'manager'], from: ['accepted'], to: 'sent_to_store' },
-  confirmSet: { roles: ['store'], from: ['sent_to_store'], to: 'set' },
+  confirmSet: { roles: ['owner', 'manager', 'store'], from: ['sent_to_store'], to: 'set' },
   bill: { roles: ['owner', 'manager'], from: ['set'], to: 'billed' },
   dispatch: { roles: ['owner', 'manager', 'store'], from: ['billed'], to: 'dispatched' },
   reject: { roles: ['owner', 'manager'], from: BEFORE_SET, to: 'rejected' },

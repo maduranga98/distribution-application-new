@@ -6,6 +6,7 @@ import { useOrder } from '../../data/useOrders';
 import { usePickList } from '../../data/usePickList';
 import { formatDateTime } from '../../lib/dates';
 import { t } from '../../lib/i18n';
+import { allowedActions } from '../../lib/orderFlow';
 import { groupByLocation, setPayload, setProblems, type PickLine } from '../../lib/orders';
 import { formatQuantity } from '../../lib/units';
 import {
@@ -20,7 +21,7 @@ import {
   useToast,
 } from '../../ui';
 
-/** The store's pick list for one order (/orders/:id/pick): tick off, confirm, print. */
+/** The pick list for one order (/orders/:id/pick): tick off, confirm, print. */
 export function PickListPage() {
   const { id = null } = useParams();
   const session = useReadySession();
@@ -65,7 +66,8 @@ export function PickListPage() {
   const pick = list.value;
   const open =
     pick.status === 'open' && order.status === 'ready' && order.value.status === 'sent_to_store';
-  const canConfirm = open && session.role === 'store';
+  const canConfirm =
+    open && allowedActions(session.role, 'sent_to_store', false).includes('confirmSet');
   const qtyOf = (line: PickLine) => entered.get(line.productId) ?? line.qty;
   const allTicked = lines.every((line) => ticked.has(line.productId));
   const payload = setPayload(lines, entered);
