@@ -75,6 +75,14 @@ type DataTableProps<T> = {
   summary?: (rows: T[]) => ReactNode;
 };
 
+/** Cells stay on one line; only long text (names, notes) is allowed to wrap. */
+function cellFlow(value: unknown): string {
+  return typeof value === 'string' && value.length > 32 ? 'min-w-56' : 'whitespace-nowrap';
+}
+
+/** The row's action buttons stay in view while a wide table is scrolled sideways. */
+const PINNED = 'sticky right-0';
+
 function columnLabel<T>(column: Column<T, unknown>): string {
   const header = column.columnDef.header;
   return typeof header === 'string' ? header : column.id;
@@ -221,9 +229,10 @@ export function DataTable<T>({
     );
   } else {
     body = (
-      <div className="overflow-x-auto">
+      // Long lists scroll inside the card, so the headings and the sideways bar stay reachable.
+      <div className="relative max-h-[max(20rem,calc(100dvh-15rem))] overflow-auto print:max-h-none print:overflow-visible">
         <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
+          <thead className="sticky top-0 z-20 bg-neutral-50 shadow-[0_1px_0_var(--color-neutral-200)] print:static text-xs uppercase tracking-wide text-neutral-500">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
                 {group.headers.map((header) => {
@@ -240,7 +249,9 @@ export function DataTable<T>({
                             ? 'descending'
                             : undefined
                       }
-                      className={`whitespace-nowrap px-4 py-2.5 font-medium ${right ? 'text-right' : 'text-left'}`}
+                      className={`whitespace-nowrap px-3 py-2.5 font-medium xl:px-4 ${
+                        right ? 'text-right' : 'text-left'
+                      } ${header.column.id === 'actions' ? `${PINNED} bg-neutral-50` : ''}`}
                     >
                       {header.isPlaceholder ? null : header.column.getCanSort() ? (
                         <button
@@ -296,14 +307,20 @@ export function DataTable<T>({
                         }
                       : undefined
                   }
-                  className={onRowClick ? 'cursor-pointer hover:bg-neutral-50' : undefined}
+                  className={`group ${onRowClick ? 'cursor-pointer hover:bg-neutral-50' : ''}`}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <td
                       key={cell.id}
-                      className={`px-4 py-3 ${
+                      className={`px-3 py-3 xl:px-4 ${
                         cell.column.columnDef.meta?.align === 'right'
                           ? 'whitespace-nowrap text-right tabular-nums'
+                          : cellFlow(cell.getValue())
+                      } ${
+                        cell.column.id === 'actions'
+                          ? `${PINNED} bg-white has-[[aria-expanded=true]]:z-30 ${
+                              onRowClick ? 'group-hover:bg-neutral-50' : ''
+                            }`
                           : ''
                       }`}
                     >
@@ -315,7 +332,7 @@ export function DataTable<T>({
             )}
           </tbody>
           {summary && table.getFilteredRowModel().rows.length > 0 && (
-            <tfoot className="border-t-2 border-neutral-200 bg-neutral-50 font-semibold">
+            <tfoot className="sticky bottom-0 z-20 border-t-2 border-neutral-200 bg-neutral-50 font-semibold print:static">
               {summary(table.getFilteredRowModel().rows.map((row) => row.original))}
             </tfoot>
           )}
