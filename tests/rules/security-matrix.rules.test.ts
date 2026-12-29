@@ -222,6 +222,7 @@ const MATRIX: Entry[] = [
   },
   { path: '/returns/rt1', data: { distributorId: 'd1' }, readers: OF_D1, clientWritable: true },
   { path: '/attendance/at1', data: { distributorId: 'd1' }, readers: OF_D1, clientWritable: true },
+  { path: '/visits/v1', data: { distributorId: 'd1' }, readers: OF_D1, clientWritable: true },
   {
     path: '/billCancellations/bc1',
     data: { distributorId: 'd1' },
@@ -837,6 +838,7 @@ it('the matrix covers a sample of every collection in the rules file', () => {
     'payments',
     'returns',
     'attendance',
+    'visits',
     'billCancellations',
     'distributorLedger',
     'financeProcessed',

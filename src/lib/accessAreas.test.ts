@@ -27,10 +27,25 @@ describe('access areas', () => {
 
   it('hides switched-off pages and the company team from a restricted manager', () => {
     expect(menu([])).toEqual(
-      expect.arrayContaining(['/distributors', '/reps', '/company-team', '/fleet', '/payments']),
+      expect.arrayContaining([
+        '/distributors',
+        '/reps',
+        '/company-team',
+        '/fleet',
+        '/routes',
+        '/payments',
+      ]),
     );
     const restricted = menu(['finance', 'reps']);
-    for (const hidden of ['/accounts', '/payments', '/balances', '/cashbook', '/reps', '/fleet']) {
+    for (const hidden of [
+      '/accounts',
+      '/payments',
+      '/balances',
+      '/cashbook',
+      '/reps',
+      '/fleet',
+      '/routes',
+    ]) {
       expect(restricted).not.toContain(hidden);
     }
     expect(restricted).not.toContain('/company-team');

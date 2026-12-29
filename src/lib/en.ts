@@ -9,6 +9,7 @@ import { distributorHomeEn } from './en.distributorHome';
 import { reportsEn } from './en.reports';
 import { materialsEn } from './en.materials';
 import { purchasingEn } from './en.purchasing';
+import { routesEn } from './en.routes';
 
 /** English dictionary. Add new languages as sibling files with the same keys. */
 export const en = {
@@ -23,6 +24,7 @@ export const en = {
   ...accountsEn,
   ...loadingEn,
   ...platformEn,
+  ...routesEn,
   'app.name': 'Distroman',
 
   'nav.overview': 'Overview',
@@ -1001,12 +1003,12 @@ export const en = {
   'nav.group.people': 'People',
   'nav.salesReps': 'Sales reps',
   'nav.companyTeam': 'Company team',
-  'nav.fleet': 'Vehicles and routes',
+  'nav.fleet': 'Vehicles',
   'reps.description': 'Sales reps of every distributor. Each signs in with a rep code.',
   'companyTeam.description': 'Your own staff: managers and store users, and what each may do.',
   'companyTeam.tab.people': 'People',
   'companyTeam.tab.profiles': 'Access profiles',
-  'fleet.description': 'Vehicles, routes, invoice numbers and rep devices.',
+  'fleet.description': 'Vehicles, invoice numbers and rep devices.',
   'distributors.tab.list': 'Distributors',
   'distributors.tab.logins': 'Logins',
   'access.area.distributors': 'Distributors and customers',
@@ -1040,11 +1042,10 @@ export const en = {
   'access.ownerOnly': 'Only the owner can change profiles.',
   'access.assignFailed': 'The user was saved, but the access profile was not. Set it again.',
   'team.title': 'Team',
-  'team.description': 'People, vehicles, routes and the invoice numbers reps carry.',
+  'team.description': 'People, vehicles and the invoice numbers reps carry.',
   'team.tabs.label': 'Team sections',
   'team.tab.users': 'Users',
   'team.tab.vehicles': 'Vehicles',
-  'team.tab.routes': 'Routes',
   'team.tab.blocks': 'Invoice numbers',
   'team.tab.devices': 'Rep devices',
   'team.noScope.title': 'No distributor on your account',
@@ -1197,7 +1198,7 @@ export const en = {
   'team.routes.empty.title': 'No routes yet',
   'team.routes.empty.body': 'Create a route, then put customers on it.',
   'team.routes.orderSaved': 'Route order saved',
-  'team.routes.customers.open': 'Order customers',
+  'team.routes.customers.open': 'Shops',
   'team.routes.customers.title': 'Customers on {name}',
   'team.routes.customers.description':
     'Drag a customer, or use the arrows, to set the visit order.',

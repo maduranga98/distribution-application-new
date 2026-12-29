@@ -1,4 +1,5 @@
 import { useMemo, useState, type DragEvent } from 'react';
+import { useCan } from '../../app/useCan';
 import { saveRouteOrder } from '../../data/routesWrite';
 import { useRouteCustomers } from '../../data/useRouteCustomers';
 import { t } from '../../lib/i18n';
@@ -6,20 +7,22 @@ import { moveItem, routeOrderUpdates, type Route, type RouteCustomer } from '../
 import { Button, ConfirmDialog, EmptyState, IconButton, Modal, Spinner, useToast } from '../../ui';
 import { ArrowDownIcon, ArrowUpIcon } from '../../ui/icons';
 import { teamErrorMessage } from './errors';
+import { RouteShopPicker } from './RouteShopPicker';
 import { useTeamContext } from './useTeamContext';
 
 type Props = {
   /** The route whose customers are ordered; null keeps the dialog closed. */
   route: Route | null;
+  routeNames: ReadonlyMap<string, string>;
   onClose: () => void;
 };
 
-export function RouteCustomersModal({ route, onClose }: Props) {
+export function RouteCustomersModal({ route, routeNames, onClose }: Props) {
   // Mounted only for a route, so the draft order starts fresh each time.
-  return route ? <Body route={route} onClose={onClose} /> : null;
+  return route ? <Body route={route} routeNames={routeNames} onClose={onClose} /> : null;
 }
 
-function Body({ route, onClose }: { route: Route; onClose: () => void }) {
+function Body({ route, routeNames, onClose }: Props & { route: Route }) {
   const { companyId, scope } = useTeamContext();
   const toast = useToast();
   const live = useRouteCustomers(companyId, scope, route.id);
@@ -28,6 +31,8 @@ function Body({ route, onClose }: { route: Route; onClose: () => void }) {
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const canWrite = useCan('route.write');
 
   const stored = useMemo(() => (live.status === 'ready' ? live.rows : []), [live]);
   const list = draft ?? stored;
@@ -168,7 +173,32 @@ function Body({ route, onClose }: { route: Route; onClose: () => void }) {
           </>
         }
       >
-        <div className="pb-2">{body}</div>
+        <div className="flex flex-col gap-4 pb-2">
+          {canWrite && live.status === 'ready' && !adding && (
+            <div>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={dirty}
+                onClick={() => setAdding(true)}
+              >
+                {t('routes.add.open')}
+              </Button>
+            </div>
+          )}
+          {adding && (
+            <RouteShopPicker
+              route={route}
+              routeNames={routeNames}
+              last={Math.max(0, ...stored.map((item) => item.routeOrder ?? 0), stored.length)}
+              onDone={() => {
+                setDraft(null);
+                setAdding(false);
+              }}
+            />
+          )}
+          {body}
+        </div>
       </Modal>
       <ConfirmDialog
         open={confirmDiscard}

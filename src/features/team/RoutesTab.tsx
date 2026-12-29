@@ -23,6 +23,11 @@ export function RoutesTab({ data }: Props) {
     [data.users],
   );
 
+  const routeNames = useMemo(
+    () => new Map(routes.map((route) => [route.id, route.name])),
+    [routes],
+  );
+
   const columns = useMemo<ColumnDef<Route>[]>(
     () => [
       {
@@ -117,7 +122,11 @@ export function RoutesTab({ data }: Props) {
         route={editing}
         data={data}
       />
-      <RouteCustomersModal route={ordering} onClose={() => setOrdering(null)} />
+      <RouteCustomersModal
+        route={ordering}
+        routeNames={routeNames}
+        onClose={() => setOrdering(null)}
+      />
     </>
   );
 }

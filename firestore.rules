@@ -1347,6 +1347,26 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // A rep's "visited, no sale" mark: the shop was on the day's route and
+      // nothing was billed or collected there. One per rep, shop and day, so the
+      // id says which. Append-only.
+      // Actions: customer.read
+      match /visits/{id} {
+        allow read: if canReadOwnScoped(companyId, resource.data);
+        allow create: if isRole('rep')
+          && canCreateFact(companyId, request.resource.data)
+          && request.resource.data.keys().hasOnly([
+            'distributorId', 'repId', 'customerId', 'routeId', 'date', 'createdBy', 'createdAt'
+          ])
+          && request.resource.data.customerId is string
+          && request.resource.data.routeId is string
+          && request.resource.data.date is string
+          && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && id == request.auth.uid + '_' + request.resource.data.date + '_'
+            + request.resource.data.customerId;
+        allow update, delete: if false;
+      }
+
       // The cancellation record of a bill (who, why, how much). Written by
       // cancelBill; the owner and managers read it.
       match /billCancellations/{id} {
