@@ -6,7 +6,7 @@ import { login } from './ui';
 
 test('an owner keeps the company accounts', async ({ page }) => {
   const co = await createCompanyAsPlatformAdmin({
-    name: 'Lanka Foods',
+    name: 'Ledger Traders',
     mode: 'principal',
     invoicePrefix: 'AC',
     ownerEmail: `accounts.${Date.now()}@example.com`,
