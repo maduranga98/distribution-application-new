@@ -1,8 +1,10 @@
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
+import { signInField } from '../lib/signInName';
 
 type Request = {
-  email: string;
+  email?: string;
+  username?: string;
   displayName: string;
   phone: string | null;
   role: 'distributor';
@@ -20,10 +22,10 @@ type Response = DistributorLogin & { role: string };
 
 const callable = httpsCallable<Request, Response>(functions, 'createUser');
 
-/** The email already belongs to a user. */
+/** The username or email already belongs to a user. */
 export class LoginExistsError extends Error {
   constructor() {
-    super('A user with this email already exists.');
+    super('A user with this sign-in name already exists.');
     this.name = 'LoginExistsError';
   }
 }
@@ -32,14 +34,17 @@ export class LoginExistsError extends Error {
  * Creates a distributor login through the createUser callable. The company is
  * taken from the caller's claims on the server; only the distributor id is sent.
  */
-export async function createDistributorLogin(input: {
+export async function createDistributorLogin({
+  signInName: typed,
+  ...input
+}: {
   distributorId: string;
-  email: string;
+  signInName: string;
   displayName: string;
   phone: string | null;
 }): Promise<DistributorLogin> {
   try {
-    const { data } = await callable({ ...input, role: 'distributor' });
+    const { data } = await callable({ ...input, ...signInField(typed), role: 'distributor' });
     return { uid: data.uid, email: data.email, temporaryPassword: data.temporaryPassword };
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'code' in error) {

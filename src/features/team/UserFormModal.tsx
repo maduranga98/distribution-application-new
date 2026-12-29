@@ -262,16 +262,11 @@ function FormModal({ onClose, user, data, roles, onCreated }: Props) {
             ) : (
               <FormField
                 label={t('team.form.email')}
-                hint={user ? t('team.form.emailFixed') : undefined}
+                hint={user ? t('team.form.emailFixed') : t('team.form.emailHint')}
                 error={fieldError(errors.email)}
                 required
               >
-                <Input
-                  type="email"
-                  autoComplete="off"
-                  disabled={Boolean(user)}
-                  {...register('email')}
-                />
+                <Input autoComplete="off" autoCapitalize="none" {...register('email')} />
               </FormField>
             )}
             {takesProfile && (

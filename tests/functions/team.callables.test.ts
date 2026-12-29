@@ -378,6 +378,45 @@ describe('vehicles and reps', () => {
   });
 });
 
+describe('usernames', () => {
+  const address = (name: string) => `${name}@login.distroman.local`;
+
+  it('signs in by username with an eight character password, unique across companies', async () => {
+    const name = `kamal.${run}`;
+    const staff = await create(owner, { role: 'store', username: name });
+    expect(staff.email).toBe(address(name));
+    expect(staff.temporaryPassword).toMatch(/^[a-z2-9]{8}$/);
+    await expect(signIn(address(name), staff.temporaryPassword)).resolves.toBeTruthy();
+    await rejects(create(otherOwner, { role: 'store', username: name }), 'ALREADY_EXISTS');
+  });
+
+  it('replaces the sign-in name, but never for a rep', async () => {
+    const staff = await create(owner, { role: 'store', email: email('to-username') });
+    const name = `sunil.${run}`;
+    await call('updateUser', { uid: staff.uid, username: name }, owner);
+    await expect(signIn(address(name), staff.temporaryPassword)).resolves.toBeTruthy();
+    await expect(signIn(staff.email, staff.temporaryPassword)).rejects.toThrow();
+    expect((await userDoc(company.companyId, staff.uid)).get('email')).toBe(address(name));
+
+    const { rep } = await repSession(owner, {});
+    await rejects(
+      call('updateUser', { uid: rep.uid, username: `rep.${run}` }, owner),
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  it('refuses both, neither, a bad username and a reserved email', async () => {
+    for (const data of [
+      {},
+      { username: 'abc', email: email('both') },
+      { username: '1abc' },
+      { email: address('squat') },
+    ]) {
+      await rejects(create(owner, { role: 'store', ...data }), 'INVALID_ARGUMENT');
+    }
+  });
+});
+
 describe('access profiles', () => {
   it('lets only the owner make them, applies them to claims and enforces them', async () => {
     const manager = await create(owner, { role: 'manager', email: email('limited') });

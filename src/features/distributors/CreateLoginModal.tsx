@@ -12,6 +12,7 @@ import {
   type LoginFormValues,
 } from '../../lib/distributors';
 import { t } from '../../lib/i18n';
+import { signInName } from '../../lib/signInName';
 import { Button, ConfirmDialog, FormField, Input, Modal, useToast } from '../../ui';
 import { fieldError } from '../settings/fieldError';
 import { loginResolver } from './loginResolver';
@@ -57,7 +58,7 @@ function LoginModal({ onClose, distributor }: Props) {
     try {
       const login = await createDistributorLogin({
         distributorId: distributor.id,
-        email: values.email,
+        signInName: values.email,
         displayName: values.displayName,
         phone: values.phone === '' ? null : parseLkMobile(values.phone),
       });
@@ -95,7 +96,7 @@ function LoginModal({ onClose, distributor }: Props) {
           open
           onClose={requestClose}
           title={t('distributors.login.doneTitle')}
-          description={t('distributors.login.doneBody', { email: created.email })}
+          description={t('distributors.login.doneBody', { email: signInName(created.email) })}
           footer={<Button onClick={requestClose}>{t('distributors.login.done')}</Button>}
         >
           <div className="flex flex-col gap-1.5 pb-2">
@@ -155,7 +156,7 @@ function LoginModal({ onClose, distributor }: Props) {
           <Input autoComplete="off" {...register('displayName')} />
         </FormField>
         <FormField label={t('distributors.login.email')} error={fieldError(errors.email)} required>
-          <Input type="email" autoComplete="off" {...register('email')} />
+          <Input autoComplete="off" autoCapitalize="none" {...register('email')} />
         </FormField>
         <FormField label={t('distributors.login.phone')} error={fieldError(errors.phone)}>
           <Input type="tel" inputMode="tel" placeholder="07XXXXXXXX" {...register('phone')} />

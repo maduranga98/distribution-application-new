@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 /** Signs in through the login form and waits for the app to leave /login. */
 export async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/login');
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Username or email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).not.toHaveURL(/\/login/);
@@ -82,11 +82,14 @@ export async function createUserOnTeamPage(page: Page, user: NewUser): Promise<s
   }[user.role];
   await page.goto(path);
   // An empty list offers the button a second time.
-  await page.getByRole('button', { name: /New user/ }).first().click();
+  await page
+    .getByRole('button', { name: /New user/ })
+    .first()
+    .click();
   const dialog = page.getByRole('dialog', { name: 'New user' });
   await dialog.getByRole('combobox', { name: 'Role' }).selectOption({ label: user.role });
   await dialog.getByRole('textbox', { name: 'Full name' }).fill(user.name);
-  const loginField = user.role === 'Rep' ? 'Rep code' : /Email/;
+  const loginField = user.role === 'Rep' ? 'Rep code' : /Username or email/;
   await dialog.getByRole('textbox', { name: loginField }).fill(user.login);
   if (user.phone) await dialog.getByRole('textbox', { name: 'Phone' }).fill(user.phone);
   if (user.distributor) {

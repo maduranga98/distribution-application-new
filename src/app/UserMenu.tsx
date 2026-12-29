@@ -1,6 +1,7 @@
 import { t } from '../lib/i18n';
 import { Popover } from '../ui/Popover';
 import { useReadySession } from './session-context';
+import { signInName } from '../lib/signInName';
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -15,7 +16,8 @@ function initials(name: string): string {
 
 export function UserMenu() {
   const { user, role, signOut } = useReadySession();
-  const name = user.displayName ?? user.email ?? '';
+  const login = user.email ? signInName(user.email) : '';
+  const name = user.displayName ?? login;
 
   return (
     <Popover
@@ -34,7 +36,7 @@ export function UserMenu() {
         <div className="flex flex-col">
           <div className="px-3 py-2">
             {user.displayName && <p className="truncate text-sm font-medium">{user.displayName}</p>}
-            {user.email && <p className="truncate text-sm text-neutral-500">{user.email}</p>}
+            {login && <p className="truncate text-sm text-neutral-500">{login}</p>}
             <p className="mt-1 text-xs text-neutral-500">{t(`role.${role}`)}</p>
           </div>
           <div className="my-1 border-t border-neutral-100" />
