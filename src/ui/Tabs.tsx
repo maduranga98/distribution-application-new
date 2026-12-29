@@ -38,7 +38,12 @@ export function Tabs({ items, value, onChange, 'aria-label': ariaLabel }: TabsPr
 
   return (
     <div>
-      <div role="tablist" aria-label={ariaLabel} className="flex gap-1 border-b border-neutral-200">
+      {/* Scrolls sideways when the tabs don't fit; the line is a shadow so nothing overflows. */}
+      <div
+        role="tablist"
+        aria-label={ariaLabel}
+        className="relative flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-neutral-200)]"
+      >
         {items.map((item) => {
           const selected = item.value === value;
           return (
@@ -57,7 +62,7 @@ export function Tabs({ items, value, onChange, 'aria-label': ariaLabel }: TabsPr
               disabled={item.disabled}
               onClick={() => onChange(item.value)}
               onKeyDown={(event) => move(event, item.value)}
-              className={`-mb-px h-10 border-b-2 px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`h-10 shrink-0 whitespace-nowrap border-b-2 px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:-outline-offset-2 ${
                 selected
                   ? 'border-accent-600 text-accent-700'
                   : 'border-transparent text-neutral-600 hover:text-neutral-900'

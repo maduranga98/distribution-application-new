@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 export type PopoverTriggerProps = {
   onClick: () => void;
@@ -16,11 +24,36 @@ type PopoverProps = {
   className?: string;
 };
 
+/** Space between the panel and its trigger, and the least space to the screen edge. */
+const GAP = 8;
+
 export function Popover({ trigger, children, align = 'right', className = '' }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const close = useCallback(() => setOpen(false), []);
+
+  // The panel is fixed to the screen, so a scrolling table or dialog can't cut it off.
+  // It opens upwards when there is no room below.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const panel = panelRef.current;
+    if (!open || !root || !panel) return;
+    const anchor = root.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = panel;
+    const screenWidth = document.documentElement.clientWidth;
+    const screenHeight = window.innerHeight;
+    let top = anchor.bottom + GAP;
+    if (top + height > screenHeight - GAP) {
+      const above = anchor.top - GAP - height;
+      top = above >= GAP ? above : Math.max(GAP, screenHeight - GAP - height);
+    }
+    const preferred = align === 'right' ? anchor.right - width : anchor.left;
+    const left = Math.max(GAP, Math.min(preferred, screenWidth - GAP - width));
+    panel.style.top = `${top}px`;
+    panel.style.left = `${left}px`;
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -32,13 +65,21 @@ export function Popover({ trigger, children, align = 'right', className = '' }: 
       setOpen(false);
       rootRef.current?.querySelector<HTMLElement>('[aria-haspopup]')?.focus();
     };
+    // A fixed panel would drift from its button once the page behind it moves.
+    const onScroll = (event: Event) => {
+      if (!panelRef.current?.contains(event.target as Node)) setOpen(false);
+    };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', close);
     };
-  }, [open]);
+  }, [open, close]);
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
@@ -53,10 +94,9 @@ export function Popover({ trigger, children, align = 'right', className = '' }: 
       )}
       {open && (
         <div
+          ref={panelRef}
           id={panelId}
-          className={`absolute top-full z-30 mt-2 min-w-56 rounded-xl border border-neutral-200 bg-white p-2 shadow-lg ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
+          className="fixed z-30 max-h-[calc(100dvh-1rem)] min-w-56 overflow-y-auto overscroll-contain rounded-xl border border-neutral-200 bg-white p-2 text-left font-normal shadow-lg"
         >
           {children(close)}
         </div>

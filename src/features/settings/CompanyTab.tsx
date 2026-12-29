@@ -12,6 +12,7 @@ import type { CompanyDoc, SectionValues } from '../../lib/settings';
 import { Card, ConfirmDialog, FormField, Input, Textarea } from '../../ui';
 import { LogoField } from './LogoField';
 import { ModeCard } from './ModeCard';
+import { ProfilePreview } from './ProfilePreview';
 import { SectionFooter } from './SectionFooter';
 import { fieldError } from './fieldError';
 import type { SectionTabProps } from './types';
@@ -100,8 +101,8 @@ export function CompanyTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Comp
         : doc.settings.logoUrl;
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <form onSubmit={onSubmit} noValidate>
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,48rem)_20rem] xl:items-start">
+      <form onSubmit={onSubmit} noValidate className="min-w-0 max-w-3xl">
         <div className="flex flex-col gap-4">
           <Card title={t('settings.company.profile')}>
             <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-5">
@@ -212,7 +213,10 @@ export function CompanyTab({ doc, canEdit, onDirtyChange }: SectionTabProps<Comp
         />
       </form>
 
-      <ModeCard mode={doc.settings.mode} canEdit={canEdit} />
+      <aside className="flex max-w-3xl flex-col gap-4 xl:sticky xl:top-0">
+        <ProfilePreview values={watch()} logoUrl={shownLogo} />
+        <ModeCard mode={doc.settings.mode} canEdit={canEdit} />
+      </aside>
 
       <ConfirmDialog
         open={confirmRemove}

@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { t } from '../lib/i18n';
 import { Button } from '../ui/Button';
@@ -23,6 +23,12 @@ function Shell() {
   const [collapsedChoice, setCollapsedChoice] = useState<boolean | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const collapsed = collapsedChoice ?? !isDesktop;
+  const mainRef = useRef<HTMLElement>(null);
+
+  // The page scrolls inside <main>, which outlives routes: a new page starts at its top.
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [pathname]);
 
   const off = useAuth().claims?.off;
   const item = findNavItem(pathname);
@@ -34,7 +40,7 @@ function Shell() {
     });
 
   return (
-    <div className="flex h-dvh bg-neutral-50 print:block print:h-auto">
+    <div className="flex h-dvh overflow-hidden bg-neutral-50 print:block print:h-auto print:overflow-visible">
       <Sidebar collapsed={collapsed} />
       <div className="flex min-w-0 flex-1 flex-col print:block">
         <TopBar
@@ -42,7 +48,11 @@ function Shell() {
           onToggleSidebar={() => setCollapsedChoice(!collapsed)}
           onOpenNav={() => setNavOpen(true)}
         />
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6 print:overflow-visible print:p-0">
+        {/* `relative` keeps absolutely placed children (screen reader text) inside this scroller. */}
+        <main
+          ref={mainRef}
+          className="relative min-h-0 flex-1 overflow-y-auto p-4 md:p-6 print:overflow-visible print:p-0"
+        >
           {allowed ? (
             <Suspense fallback={<Spinner size="lg" label={t('route.loading')} />}>
               <Outlet />

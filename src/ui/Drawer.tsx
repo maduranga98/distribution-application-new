@@ -37,7 +37,7 @@ export function Drawer({ open, onClose, title, children, footer, side = 'right' 
           </h2>
           <IconButton label={t('common.close')} icon={<CloseIcon />} onClick={onClose} />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
         {footer && (
           <div className="flex justify-end gap-2 border-t border-neutral-200 p-4">{footer}</div>
         )}

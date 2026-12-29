@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { t } from '../lib/i18n';
 import { useReadySession } from './session-context';
 import { useAuth } from './auth-context';
@@ -19,9 +20,16 @@ export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavPr
     off,
     companySeesShopData: company.companySeesShopData,
   });
+  const navRef = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+
+  // The menu is taller than most screens: keep the current page's entry in sight.
+  useEffect(() => {
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname]);
 
   return (
-    <nav aria-label={t('nav.label')} className="flex flex-col gap-4 px-3 py-4">
+    <nav ref={navRef} aria-label={t('nav.label')} className="flex flex-col gap-3 px-3 py-3">
       {groups.map((group, index) => (
         <div key={group.labelKey ?? group.items[0]?.to ?? index} className="flex flex-col gap-0.5">
           {group.labelKey &&
@@ -50,7 +58,7 @@ export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavPr
                 onClick={onNavigate}
                 title={collapsed ? label : undefined}
                 className={({ isActive }) =>
-                  `flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${
+                  `flex h-9 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${
                     collapsed ? 'justify-center' : ''
                   } ${
                     dark
@@ -96,7 +104,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       }`}
     >
       <Brand collapsed={collapsed} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <SidebarNav collapsed={collapsed} dark />
       </div>
     </aside>
