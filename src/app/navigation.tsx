@@ -152,6 +152,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         modes: ALL_MODES,
       },
       {
+        // What products cost the company to make. Never shown to distributors or reps.
+        to: '/costing',
+        titleKey: 'nav.costing',
+        icon: ProductsIcon,
+        roles: COMPANY_STAFF,
+        modes: ALL_MODES,
+      },
+      {
         to: '/stores',
         titleKey: 'nav.stores',
         icon: StoresIcon,
