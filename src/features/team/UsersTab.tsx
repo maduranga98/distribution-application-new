@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Link } from 'react-router-dom';
 import { useCan } from '../../app/useCan';
+import type { Role } from '../../lib/access';
 import { resetUserPassword, setUserActive } from '../../data/teamApi';
 import { useUserSignIns } from '../../data/useUserSignIns';
 import { formatDateTime } from '../../lib/dates';
@@ -26,9 +27,15 @@ type Pending =
   | { kind: 'deactivate'; user: TeamUser }
   | { kind: 'reactivate'; user: TeamUser };
 
-type Props = { data: TeamData };
+type Props = {
+  data: TeamData;
+  /** The roles this list shows and can create. */
+  roles?: readonly Role[];
+};
 
-export function UsersTab({ data }: Props) {
+const ALL_ROLES: readonly Role[] = ['owner', 'manager', 'store', 'distributor', 'rep'];
+
+export function UsersTab({ data, roles = ALL_ROLES }: Props) {
   const { actor } = useTeamContext();
   const canCreate = useCan('user.create');
   const toast = useToast();
@@ -48,7 +55,10 @@ export function UsersTab({ data }: Props) {
     () => new Map(vehicles.map((vehicle) => [vehicle.id, vehicle.registrationNo])),
     [vehicles],
   );
-  const filtered = useMemo(() => filterUsers(users, filter), [users, filter]);
+  const listed = useMemo(() => users.filter((user) => roles.includes(user.role)), [users, roles]);
+  const filtered = useMemo(() => filterUsers(listed, filter), [listed, filter]);
+  const hasReps = roles.includes('rep');
+  const hasDistributorRoles = hasReps || roles.includes('distributor');
 
   const columns = useMemo<ColumnDef<TeamUser>[]>(
     () => [
@@ -87,7 +97,7 @@ export function UsersTab({ data }: Props) {
         ),
       },
       // Someone who can only see one distributor does not need it repeated on every row.
-      ...(data.distributors.fixedId
+      ...(data.distributors.fixedId || !hasDistributorRoles
         ? []
         : [
             {
@@ -104,12 +114,16 @@ export function UsersTab({ data }: Props) {
                 '—',
             } satisfies ColumnDef<TeamUser>,
           ]),
-      {
-        id: 'vehicle',
-        header: t('team.users.col.vehicle'),
-        accessorFn: (row) => (row.vehicleId ? (vehicleNames.get(row.vehicleId) ?? '') : ''),
-        cell: ({ getValue }) => getValue<string>() || '—',
-      },
+      ...(hasReps
+        ? [
+            {
+              id: 'vehicle',
+              header: t('team.users.col.vehicle'),
+              accessorFn: (row) => (row.vehicleId ? (vehicleNames.get(row.vehicleId) ?? '') : ''),
+              cell: ({ getValue }) => (getValue() as string) || '—',
+            } satisfies ColumnDef<TeamUser>,
+          ]
+        : []),
       {
         id: 'lastSignIn',
         header: t('team.users.col.lastSignIn'),
@@ -194,7 +208,15 @@ export function UsersTab({ data }: Props) {
         },
       },
     ],
-    [actor, data.distributors.names, data.distributors.fixedId, vehicleNames, signIns],
+    [
+      actor,
+      data.distributors.names,
+      data.distributors.fixedId,
+      vehicleNames,
+      signIns,
+      hasReps,
+      hasDistributorRoles,
+    ],
   );
 
   const confirm = async () => {
@@ -268,14 +290,14 @@ export function UsersTab({ data }: Props) {
         data={filtered}
         loading={isLoading(data.users)}
         error={firstError(data.users)}
-        emptyTitle={users.length === 0 ? t('team.users.empty.title') : t('table.noResults')}
-        emptyDescription={users.length === 0 ? t('team.users.empty.body') : undefined}
-        emptyAction={users.length === 0 ? newButton : undefined}
+        emptyTitle={listed.length === 0 ? t('team.users.empty.title') : t('table.noResults')}
+        emptyDescription={listed.length === 0 ? t('team.users.empty.body') : undefined}
+        emptyAction={listed.length === 0 ? newButton : undefined}
         exportFileName="team-users"
         getRowId={(row) => row.uid}
         toolbar={
           <>
-            <div className="w-40">
+            <div className={roles.length > 1 ? 'w-40' : 'hidden'}>
               <Select
                 aria-label={t('team.users.filter.role')}
                 value={filter.role}
@@ -284,7 +306,7 @@ export function UsersTab({ data }: Props) {
                 }
                 options={[
                   { value: 'all', label: t('team.users.filter.allRoles') },
-                  ...(['owner', 'manager', 'store', 'distributor', 'rep'] as const).map((role) => ({
+                  ...roles.map((role) => ({
                     value: role,
                     label: roleLabel(role),
                   })),
@@ -316,6 +338,7 @@ export function UsersTab({ data }: Props) {
         }}
         user={editing}
         data={data}
+        roles={roles}
         onCreated={(value) => setCredentials({ title: t('team.password.createdTitle'), value })}
       />
       <ConfirmDialog

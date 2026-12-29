@@ -1,5 +1,6 @@
 import { logger } from 'firebase-functions/v2';
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
+import { CALLABLE_AREAS, assertAreaOn, readOff } from '../auth/areas';
 
 /**
  * Structured logging for every callable and trigger. Each entry is one JSON
@@ -55,6 +56,8 @@ export function callable<T>(
     const started = Date.now();
     const who = identityOf(request);
     try {
+      const area = CALLABLE_AREAS[name];
+      if (area) assertAreaOn(readOff(request.auth?.token.off), area);
       const result = await handler(request);
       logger.info(`${name} ok`, {
         fn: name,

@@ -248,3 +248,29 @@ describe('routes', () => {
     await assertFails(db.doc(`${A}/customers/c-d2`).update({ routeOrder: 2 }));
   });
 });
+
+describe('access profiles', () => {
+  const restricted = (off: string[]) =>
+    env
+      .authenticatedContext('manager-a', { companyId: COMPANY_A, role: 'manager', off })
+      .firestore();
+
+  it('refuses writes in a switched-off area only', async () => {
+    await assertFails(
+      restricted(['products']).doc(`${A}/categories/c1`).set({ name: 'Drinks', active: true }),
+    );
+    await assertSucceeds(
+      restricted(['finance']).doc(`${A}/categories/c1`).set({ name: 'Drinks', active: true }),
+    );
+    await assertFails(restricted(['reps']).doc(`${A}/routes/r-d1`).update({ name: 'R9' }));
+    await assertSucceeds(restricted([]).doc(`${A}/routes/r-d1`).update({ name: 'R9' }));
+  });
+
+  it('lets staff read profiles and nobody write them', async () => {
+    await assertSucceeds(as(env, 'managerA').firestore().doc(`${A}/accessProfiles/p1`).get());
+    await assertFails(as(env, 'storeA').firestore().doc(`${A}/accessProfiles/p1`).get());
+    await assertFails(
+      as(env, 'ownerA').firestore().doc(`${A}/accessProfiles/p1`).set({ name: 'x', off: [] }),
+    );
+  });
+});
