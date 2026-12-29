@@ -834,6 +834,26 @@ service cloud.firestore {
         }
       }
 
+      // What a product costs the company to make or pack; the document id is the
+      // product id. Company staff only: never a distributor, rep or store keeper.
+      // Action: costing.manage
+      match /productCostings/{productId} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow create, update: if sameCompany(companyId) && areaOn('products')
+          && isAnyRole(['owner', 'manager'])
+          && request.resource.data.keys().hasOnly([
+            'extrasQty', 'extras', 'wastageBp', 'markupBp', 'updatedAt', 'updatedBy'])
+          && request.resource.data.extrasQty is int
+          && request.resource.data.extrasQty > 0
+          && request.resource.data.extras is list
+          && request.resource.data.extras.size() <= 30
+          && request.resource.data.wastageBp is int
+          && request.resource.data.markupBp is int
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.updatedBy == request.auth.uid;
+        allow delete: if false;
+      }
+
       // Categories, brands and price lists are master data like products:
       // read by everyone in the company, written by owner and manager, never
       // deleted (use active = false). Actions: masterData.read, masterData.write

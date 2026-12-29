@@ -3,6 +3,7 @@ import { loadingEn } from './en.loading';
 import { platformEn } from './en.platform';
 import { closingsEn } from './en.closings';
 import { cashbookEn } from './en.cashbook';
+import { costingEn } from './en.costing';
 import { marketReturnsEn } from './en.marketReturns';
 import { distributorHomeEn } from './en.distributorHome';
 import { reportsEn } from './en.reports';
@@ -16,6 +17,7 @@ export const en = {
   ...closingsEn,
   ...marketReturnsEn,
   ...cashbookEn,
+  ...costingEn,
   ...accountsEn,
   ...loadingEn,
   ...platformEn,

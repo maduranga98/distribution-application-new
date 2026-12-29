@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useReadySession } from '../../app/session-context';
 import { useCan } from '../../app/useCan';
@@ -23,6 +23,11 @@ import { ProductFormModal } from './ProductFormModal';
 import { StatusBadge } from './StatusBadge';
 import { StockTab } from './StockTab';
 
+// Loaded only when the company side opens the costing tab.
+const CostingTab = lazy(() =>
+  import('../costing/CostingTab').then((m) => ({ default: m.CostingTab })),
+);
+
 type Dialog = 'edit' | 'deactivate' | null;
 
 function BackLink() {
@@ -42,6 +47,7 @@ export function ProductDetailPage() {
   const toast = useToast();
   const canWrite = useCan('masterData.write');
   const canAdjust = useCan('stock.adjust');
+  const canCost = useCan('costing.manage');
   const state = useProduct(session.companyId, id);
   const list = useProducts(session.companyId);
   const categories = useCatalog(session.companyId, 'categories');
@@ -139,6 +145,25 @@ export function ProductDetailPage() {
       label: t('products.tab.movements'),
       content: <MovementsTab product={product} />,
     },
+    ...(canCost
+      ? [
+          {
+            value: 'costing',
+            label: t('products.tab.costing'),
+            content: (
+              <Suspense
+                fallback={
+                  <div className="flex justify-center py-16 text-neutral-500">
+                    <Spinner size="lg" />
+                  </div>
+                }
+              >
+                <CostingTab product={product} />
+              </Suspense>
+            ),
+          },
+        ]
+      : []),
   ];
   const requested = params.get('tab') ?? 'overview';
   const tab = items.some((item) => item.value === requested) ? requested : 'overview';

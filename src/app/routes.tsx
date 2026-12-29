@@ -34,6 +34,9 @@ const AccountsPage = lazy(() =>
 const AddStockPage = lazy(() =>
   import('../features/stock/AddStockPage').then((m) => ({ default: m.AddStockPage })),
 );
+const CostingPage = lazy(() =>
+  import('../features/costing/CostingPage').then((m) => ({ default: m.CostingPage })),
+);
 const BalancesPage = lazy(() =>
   import('../features/finance/BalancesPage').then((m) => ({ default: m.BalancesPage })),
 );
@@ -350,6 +353,10 @@ export const router = createBrowserRouter([
                   { path: 'products/price-lists', element: <PriceListsPage /> },
                   { path: 'products/price-lists/:id', element: <PriceListDetailPage /> },
                   { path: 'products/:id', element: <ProductDetailPage /> },
+                  {
+                    element: <RequireRole roles={['owner', 'manager']} redirectTo="/products" />,
+                    children: [{ path: 'costing', element: <CostingPage /> }],
+                  },
                   { path: 'stores', element: <StoresPage /> },
                   { path: 'stock', element: <StockPage /> },
                   { path: 'stock/movements', element: <MovementsPage /> },
