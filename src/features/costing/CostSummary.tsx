@@ -16,7 +16,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
     <div className="flex items-baseline justify-between gap-4 py-2">
       <dt className="text-sm text-neutral-500">{label}</dt>
       <dd
-        className={`text-right tabular-nums text-neutral-900 ${strong ? 'text-lg font-semibold' : 'text-sm'}`}
+        className={`whitespace-nowrap text-right tabular-nums text-neutral-900 ${strong ? 'text-lg font-semibold' : 'text-sm'}`}
       >
         {value}
       </dd>

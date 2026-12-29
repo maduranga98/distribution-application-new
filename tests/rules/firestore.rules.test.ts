@@ -309,6 +309,8 @@ const PROBES: Partial<Record<Action, Probe>> = {
   'settings.update': (db) => db.doc(A).update({ 'settings.vatRate': 18 }),
   'masterData.read': (db) => db.doc(`${A}/products/p1`).get(),
   'masterData.write': (db) => db.doc(`${A}/products/probe`).set({ name: 'probe' }),
+  // Reading is owner and manager only, like every costing write.
+  'costing.manage': (db) => db.doc(`${A}/productCostings/probe`).get(),
   'customer.read': (db) => db.doc(`${A}/customers/c1`).get(),
   'customer.write': (db) =>
     db.doc(`${A}/customers/probe`).set({ distributorId: 'd1', name: 'probe' }),
