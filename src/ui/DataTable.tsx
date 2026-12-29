@@ -164,6 +164,11 @@ export function DataTable<T>({
   const table = useReactTable<T>({
     data: data as T[],
     columns: allColumns,
+    // The library caches accessor values per row. Read them fresh, so names that
+    // load after the rows replace the ids shown while waiting.
+    defaultColumn: {
+      cell: ({ row, column }) => String(column.accessorFn?.(row.original, row.index) ?? ''),
+    },
     getRowId,
     state: { sorting, globalFilter, columnVisibility },
     onSortingChange: setSorting,
@@ -235,7 +240,7 @@ export function DataTable<T>({
                             ? 'descending'
                             : undefined
                       }
-                      className={`px-4 py-2.5 font-medium ${right ? 'text-right' : 'text-left'}`}
+                      className={`whitespace-nowrap px-4 py-2.5 font-medium ${right ? 'text-right' : 'text-left'}`}
                     >
                       {header.isPlaceholder ? null : header.column.getCanSort() ? (
                         <button
@@ -298,7 +303,7 @@ export function DataTable<T>({
                       key={cell.id}
                       className={`px-4 py-3 ${
                         cell.column.columnDef.meta?.align === 'right'
-                          ? 'text-right tabular-nums'
+                          ? 'whitespace-nowrap text-right tabular-nums'
                           : ''
                       }`}
                     >

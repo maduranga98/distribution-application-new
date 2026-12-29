@@ -59,13 +59,12 @@ export function BalancesPage() {
   const to = range.to || today;
 
   const showDistributors = !access.direct;
+  // A distributor works with its shops; its own account with the company is the second tab.
+  const fallbackTab: PartyType =
+    showDistributors && !access.isDistributor ? 'distributor' : 'customer';
   const requested = params.get('tab');
   const tab: PartyType =
-    isTab(requested) && (requested === 'customer' || showDistributors)
-      ? requested
-      : showDistributors
-        ? 'distributor'
-        : 'customer';
+    isTab(requested) && (requested === 'customer' || showDistributors) ? requested : fallbackTab;
 
   const companyId = access.scope ? access.companyId : null;
   const sources = useBalanceSources(companyId, access.scope);
@@ -212,11 +211,12 @@ export function BalancesPage() {
         : allDistributors.status === 'error'
           ? allDistributors.message
           : undefined;
+  // Only the read this user actually makes can be waited for; the other stays idle.
+  const distributorState = access.isDistributor ? ownDistributor : allDistributors;
   const loading =
     sources.state.status === 'loading' ||
     customers.state.status === 'loading' ||
-    allDistributors.status === 'loading' ||
-    ownDistributor.status === 'loading';
+    (showDistributors && distributorState.status === 'loading');
   const rows = tab === 'distributor' ? distributorRows : customerRows;
   const shownRows = tab === 'distributor' ? distributorRows : shownCustomerRows;
   const totals = totalBalances(rows);
@@ -256,7 +256,9 @@ export function BalancesPage() {
     <>
       <PageHeader
         title={t('balances.title')}
-        description={t('balances.description')}
+        description={t(
+          access.isDistributor ? 'balances.description.distributor' : 'balances.description',
+        )}
         actions={
           <>
             {tab === 'customer' && canRemind && (
@@ -306,16 +308,18 @@ export function BalancesPage() {
             setParams(next, { replace: true });
           }}
           items={[
+            { value: 'customer', label: t('balances.tab.customers'), content: table('customer') },
             ...(showDistributors
               ? [
                   {
                     value: 'distributor',
-                    label: t('balances.tab.distributors'),
+                    label: t(
+                      access.isDistributor ? 'balances.tab.company' : 'balances.tab.distributors',
+                    ),
                     content: table('distributor'),
                   },
                 ]
               : []),
-            { value: 'customer', label: t('balances.tab.customers'), content: table('customer') },
           ]}
         />
       </Card>

@@ -61,7 +61,7 @@ export function ChequesPage({ distributorId }: Props = {}) {
     () => (cheques.status === 'ready' ? chequesOnly(cheques.rows) : []),
     [cheques],
   );
-  const names = usePartyNames(access.companyId, rows, !access.isDistributor);
+  const names = usePartyNames(access.companyId, rows, access.distributorId);
   const counts = useMemo(() => {
     const result: Record<ChequeBucket, number> = {
       post_dated: 0,

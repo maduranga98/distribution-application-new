@@ -17,7 +17,7 @@ import {
   type StockMovement,
 } from '../lib/productHistory';
 import { isRecord, readBool, readText } from '../lib/readers';
-import { useDistributors } from './useDistributors';
+import { useVisibleDistributors } from './useDistributors';
 import { useLiveQuery, type LiveList } from './useLive';
 import { useStoreList } from './useStores';
 import { NO_LOCATION_NAMES, type LocationNames } from '../lib/stockLocations';
@@ -192,7 +192,7 @@ export function useStockLocationInfo(
   distributorId: string | null,
 ): StockLocationInfo {
   const stores = useStoreList(companyId);
-  const distributors = useDistributors(companyId);
+  const distributors = useVisibleDistributors(companyId, distributorId);
   const vehicles = useVehicles(companyId, distributorId);
 
   return useMemo(() => {

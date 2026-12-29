@@ -2719,11 +2719,13 @@ export const en = {
   'balances.title': 'Balances',
   'balances.description':
     'What each distributor owes the company and what each shop owes its distributor.',
+  'balances.description.distributor': 'What your shops owe you, and what you owe the company.',
   'balances.refresh': 'Refresh',
   'balances.truncated':
     'Only the most recent records are included, so very old movements may be missing from the period figures. The balances themselves are not affected.',
   'balances.tab.distributors': 'Distributors',
   'balances.tab.customers': 'Customers',
+  'balances.tab.company': 'With the company',
   'balances.stat.outstanding': 'Outstanding',
   'balances.stat.overdue': 'Overdue',
   'balances.stat.over90': 'Over 90 days',

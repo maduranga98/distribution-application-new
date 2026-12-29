@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { Link } from 'react-router-dom';
 import { useReadySession } from '../../app/session-context';
 import { t } from '../../lib/i18n';
 import { PageHeader, Skeleton } from '../../ui';
@@ -10,6 +11,29 @@ const DistributorOverview = lazy(() =>
   import('./DistributorOverview').then((m) => ({ default: m.DistributorOverview })),
 );
 
+const shortcutClass = 'inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium';
+const secondaryShortcut = `${shortcutClass} border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50`;
+
+/** The distributor's three most frequent jobs, one click from home. */
+function DistributorShortcuts() {
+  return (
+    <>
+      <Link to="/customers" className={secondaryShortcut}>
+        {t('home.shops')}
+      </Link>
+      <Link to="/loading/new" className={secondaryShortcut}>
+        {t('home.newLoading')}
+      </Link>
+      <Link
+        to="/orders/new"
+        className={`${shortcutClass} bg-accent-600 text-white hover:bg-accent-700`}
+      >
+        {t('home.newOrder')}
+      </Link>
+    </>
+  );
+}
+
 /**
  * The home page. Owners and managers see everything; a distributor in a company
  * with distributors sees its own working-day board; in direct mode (one
@@ -18,12 +42,16 @@ const DistributorOverview = lazy(() =>
  */
 export function OverviewPage() {
   const { role, company } = useReadySession();
+  const distributorHome = role === 'distributor' && company.mode === 'principal';
   return (
     <>
-      <PageHeader title={t('nav.overview')} />
+      <PageHeader
+        title={t('nav.overview')}
+        actions={distributorHome ? <DistributorShortcuts /> : undefined}
+      />
       {role === 'store' ? (
         <StoreOverview />
-      ) : role === 'distributor' && company.mode === 'principal' ? (
+      ) : distributorHome ? (
         <Suspense
           fallback={
             <div role="status" aria-busy="true" className="grid grid-cols-1 gap-4 lg:grid-cols-3">

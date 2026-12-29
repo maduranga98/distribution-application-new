@@ -9,6 +9,7 @@ import { t } from '../../lib/i18n';
 import { overviewFrom, summarizeOverview, type OverviewSummary } from '../../lib/overview';
 import { scopeFor } from '../../lib/scope';
 import { EmptyState } from '../../ui';
+import { AccountCard } from './distributor/AccountCard';
 import {
   BrokenPromisesCard,
   CashTodayCard,
@@ -64,6 +65,7 @@ export function DistributorOverview() {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <AccountCard className="lg:col-span-2 xl:col-span-3" />
       <TodayCard summary={summary} />
       <MonthTargetCard summary={summary} month={month} />
       <StockValueCard companyId={companyId} distributorId={own} />

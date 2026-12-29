@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { parseDistributor, type Distributor } from '../lib/distributors';
@@ -60,4 +60,22 @@ export function useDistributor(companyId: string | null, id: string | null): Dis
 
   if (!key || stored?.key !== key) return { status: 'loading' };
   return stored.result;
+}
+
+/**
+ * The distributors this user may read. A distributor passes its own id and gets
+ * a list of one: the rules refuse it the whole collection.
+ */
+export function useVisibleDistributors(
+  companyId: string | null,
+  ownId: string | null,
+): DistributorsState {
+  const all = useDistributors(ownId ? null : companyId);
+  const own = useDistributor(ownId ? companyId : null, ownId);
+  return useMemo<DistributorsState>(() => {
+    if (!ownId) return all;
+    if (own.status === 'ready') return { status: 'ready', distributors: [own.distributor] };
+    if (own.status === 'missing') return { status: 'ready', distributors: [] };
+    return own;
+  }, [ownId, all, own]);
 }

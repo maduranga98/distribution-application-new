@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
-import { useDistributors } from '../../data/useDistributors';
+import { useVisibleDistributors } from '../../data/useDistributors';
 import { useLoad } from '../../data/useLoad';
 import { isRecord, readText } from '../../lib/readers';
 import type { Payment } from '../../lib/payments';
@@ -17,16 +17,16 @@ export type PartyNames = {
 };
 
 /**
- * Names for the payer column. Distributors come from the live list (company
- * staff) and customers are read one by one for the payments on screen, since
+ * Names for the payer column. Distributors come from the live list (a
+ * distributor reads only itself) and customers are read one by one for the payments on screen, since
  * a list of every customer would be large. An unreadable customer shows its id.
  */
 export function usePartyNames(
   companyId: string,
   payments: readonly Payment[],
-  staff: boolean,
+  ownDistributorId: string | null,
 ): PartyNames {
-  const distributors = useDistributors(staff ? companyId : null);
+  const distributors = useVisibleDistributors(companyId, ownDistributorId);
   const customerIds = useMemo(
     () =>
       [...new Set(payments.filter((p) => p.type === 'customer').map((p) => p.partyId))].slice(
@@ -60,14 +60,12 @@ export function usePartyNames(
       customers.status === 'ready' ? customers.value : new Map<string, string>();
     return {
       distributorNames,
-      // A distributor does not load the distributor list at all, so it must not wait for it.
       loading:
-        (staff && distributors.status === 'loading') ||
-        (key !== null && customers.status === 'loading'),
+        distributors.status === 'loading' || (key !== null && customers.status === 'loading'),
       nameOf: (payment) =>
         (payment.type === 'distributor'
           ? distributorNames.get(payment.partyId)
           : customerNames.get(payment.partyId)) ?? payment.partyId,
     };
-  }, [distributors, customers, key, staff]);
+  }, [distributors, customers, key]);
 }

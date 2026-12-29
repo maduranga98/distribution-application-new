@@ -68,7 +68,10 @@ export function MonthTargetCard({ summary, month }: SummaryProps & { month: stri
         {
           label: t('overview.sales'),
           value: formatLkr(p.sales),
-          hint: p.salesTarget > 0 ? t('home.ofTarget', { value: formatLkr(p.salesTarget) }) : t('home.noTarget'),
+          hint:
+            p.salesTarget > 0
+              ? t('home.ofTarget', { value: formatLkr(p.salesTarget) })
+              : t('home.noTarget'),
         },
         {
           label: t('overview.collections'),
@@ -79,18 +82,26 @@ export function MonthTargetCard({ summary, month }: SummaryProps & { month: stri
               : t('home.noTarget'),
         },
       ]}
-      footer={(p) => (
-        <div className="mt-4 flex flex-col gap-2">
-          <ProgressBar bp={p.salesBp} label={t('reports.col.salesProgress')} />
-          <ProgressBar bp={p.collectionBp} label={t('reports.col.collectionProgress')} />
-        </div>
-      )}
+      footer={(p) =>
+        p.salesTarget > 0 || p.collectionTarget > 0 ? (
+          <div className="mt-4 flex flex-col gap-2">
+            <ProgressBar bp={p.salesBp} label={t('reports.col.salesProgress')} />
+            <ProgressBar bp={p.collectionBp} label={t('reports.col.collectionProgress')} />
+          </div>
+        ) : null
+      }
     />
   );
 }
 
 /** Stock at cost. The low-stock list beside it is the existing LowStockCard. */
-export function StockValueCard({ companyId, distributorId }: { companyId: string; distributorId: string }) {
+export function StockValueCard({
+  companyId,
+  distributorId,
+}: {
+  companyId: string;
+  distributorId: string;
+}) {
   const stock = useStockValue(companyId, distributorId);
   return (
     <MetricsCard
@@ -156,9 +167,7 @@ export function ClosingsPendingCard() {
       to="/closings"
       state={pending.state}
       onRetry={pending.reload}
-      metrics={(count) => [
-        { label: t('home.waitingApproval'), value: count, warn: count > 0 },
-      ]}
+      metrics={(count) => [{ label: t('home.waitingApproval'), value: count, warn: count > 0 }]}
     />
   );
 }
@@ -241,7 +250,11 @@ export function CashTodayCard({ today }: { today: string }) {
       metrics={(c) => [
         { label: t('home.cashIn'), value: formatLkr(c.cashIn) },
         { label: t('home.cashOut'), value: formatLkr(c.cashOut) },
-        { label: t('home.cashInHand'), value: formatLkr(c.closing), hint: t('home.opening', { value: formatLkr(c.opening) }) },
+        {
+          label: t('home.cashInHand'),
+          value: formatLkr(c.closing),
+          hint: t('home.opening', { value: formatLkr(c.opening) }),
+        },
       ]}
     />
   );
