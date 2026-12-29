@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { t } from '../lib/i18n';
 import { Button } from '../ui/Button';
 import { useAuth } from './auth-context';
+import { SessionLoading } from './SessionLoading';
 import { StatusScreen } from './StatusScreen';
 
 /** Renders child routes only for signed-in users; everyone else goes to /login. */
@@ -9,7 +10,7 @@ export function RequireAuth() {
   const { user, loading, error, signOut } = useAuth();
   const location = useLocation();
 
-  if (loading) return <StatusScreen loading={t('session.loading')} />;
+  if (loading) return <SessionLoading key="signIn" step="signIn" signOut={signOut} />;
   if (error) {
     return (
       <StatusScreen
@@ -33,8 +34,8 @@ export function RequireAuth() {
 
 /** Renders child routes only for signed-out visitors; signed-in users go to the app. */
 export function GuestOnly() {
-  const { user, loading } = useAuth();
-  if (loading) return <StatusScreen loading={t('session.loading')} />;
+  const { user, loading, signOut } = useAuth();
+  if (loading) return <SessionLoading key="signIn" step="signIn" signOut={signOut} />;
   if (user) return <Navigate to="/" replace />;
   return <Outlet />;
 }

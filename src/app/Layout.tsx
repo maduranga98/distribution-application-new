@@ -5,6 +5,8 @@ import { Button } from '../ui/Button';
 import { Drawer } from '../ui/Drawer';
 import { EmptyState } from '../ui/EmptyState';
 import { Spinner } from '../ui/Spinner';
+import { SessionActions } from './SessionActions';
+import { SessionLoading } from './SessionLoading';
 import { Sidebar, SidebarNav } from './Sidebar';
 import { StatusScreen } from './StatusScreen';
 import { TopBar } from './TopBar';
@@ -59,7 +61,8 @@ export function Layout() {
 
   switch (session.status) {
     case 'loading':
-      return <StatusScreen loading={t('session.loading')} />;
+      // Sign-in is already done by now (RequireAuth), so only the company record is pending.
+      return <SessionLoading key="account" step="account" signOut={session.signOut} />;
     case 'signed-out':
       return <Navigate to="/login" replace />;
     case 'no-access':
@@ -75,7 +78,13 @@ export function Layout() {
         />
       );
     case 'error':
-      return <StatusScreen title={t('session.error.title')} description={session.message} />;
+      return (
+        <StatusScreen
+          title={t('session.error.title')}
+          description={session.message}
+          action={<SessionActions signOut={session.signOut} />}
+        />
+      );
     case 'ready':
       return <Shell />;
   }

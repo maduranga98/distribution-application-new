@@ -13,12 +13,14 @@ function FirebaseSessionProvider({ children }: { children: ReactNode }) {
   const companyState = useCompany(hasAccess ? companyId : null);
 
   const session = useMemo<Session>(() => {
-    if (loading) return { status: 'loading' };
-    if (error) return { status: 'error', message: error };
+    if (loading) return { status: 'loading', signOut };
+    if (error) return { status: 'error', message: error, signOut };
     if (!user) return { status: 'signed-out' };
     if (!hasAccess || !companyId || !role) return { status: 'no-access', signOut };
-    if (companyState.status === 'loading') return { status: 'loading' };
-    if (companyState.status === 'error') return { status: 'error', message: companyState.message };
+    if (companyState.status === 'loading') return { status: 'loading', signOut };
+    if (companyState.status === 'error') {
+      return { status: 'error', message: companyState.message, signOut };
+    }
     return {
       status: 'ready',
       user,
