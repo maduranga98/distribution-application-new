@@ -383,6 +383,29 @@ service cloud.firestore {
           'receiptPath', 'reversesId', 'createdBy', 'createdAt']);
     }
 
+    // A raw material record: a name and code, a fixed set of units, and cost as
+    // integer cents per unit. Mirrors materialSchema in src/lib/materials.ts.
+    function validRawMaterial(data) {
+      return data.keys().hasOnly(['code', 'name', 'unit', 'cost', 'reorderLevel', 'supplier',
+          'active', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && data.code is string && data.code.size() > 0 && data.code.size() <= 30
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.unit in ['kg', 'l', 'm', 'pcs']
+        && data.cost is int && data.cost >= 0
+        && data.reorderLevel is int && data.reorderLevel >= 0
+        && data.supplier is string && data.supplier.size() <= 120
+        && data.active is bool;
+    }
+
+    // A recipe: what a batch makes and the materials it uses, whole base units.
+    function validRecipe(productId, data) {
+      return data.keys().hasOnly(['productId', 'outputQty', 'lines', 'createdAt', 'createdBy',
+          'updatedAt', 'updatedBy'])
+        && data.productId == productId
+        && data.outputQty is int && data.outputQty >= 1 && data.outputQty <= 1000000000
+        && data.lines is list && data.lines.size() >= 1 && data.lines.size() <= 50;
+    }
+
     // A stock location a client may name: store_{id}, dist_{id}, ret_{id} (a
     // distributor's market returns area) or a vehicle id. Customers (cust_) are
     // never a place where stock is kept. Mirrors parseLocation in
@@ -763,6 +786,48 @@ service cloud.firestore {
           && !(resource.data.get('isDefault', false) == true
             && request.resource.data.get('active', true) == false);
         allow delete: if false;
+      }
+
+      // Raw materials belong to the company: owner, manager and store read them,
+      // never a distributor or a rep. Owner and manager write the record; its
+      // unit never changes, and it is never deleted (use active = false).
+      // Actions: material.read, masterData.write
+      match /rawMaterials/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow create: if isStaff(companyId) && validRawMaterial(request.resource.data);
+        allow update: if isStaff(companyId) && validRawMaterial(request.resource.data)
+          && !changesAny(['unit', 'createdBy', 'createdAt']);
+        allow delete: if false;
+      }
+
+      // Raw material stock and its history are written by the postMaterialMovement
+      // callable only, which checks the balance in the same transaction.
+      // Actions: material.read, material.move
+      match /materialBalances/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow write: if false;
+      }
+
+      match /materialMovements/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow write: if false;
+      }
+
+      // A recipe (id = product id) lists the raw materials one batch of a product
+      // uses. Owner and manager write it; it is company data like raw materials.
+      // Actions: material.read, masterData.write
+      match /recipes/{productId} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow create, update: if isStaff(companyId)
+          && validRecipe(productId, request.resource.data);
+        allow delete: if false;
+      }
+
+      // What was made, written by the recordProduction callable only.
+      // Actions: material.read, material.move
+      match /productions/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow write: if false;
       }
 
       // Distributors and vehicles: staff and store see all; a distributor or

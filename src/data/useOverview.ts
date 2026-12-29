@@ -119,12 +119,13 @@ export async function loadLowStock(
   companyId: string,
   distributorId: string | null,
   threshold: number,
+  storesOnly = false,
 ): Promise<LowStockRow[]> {
   const snapshot = await getDocs(
     query(
       collection(db, 'companies', companyId, 'stockBalances'),
       ...scopeFilter(distributorId),
-      where('locationType', 'in', ['store', 'distributor']),
+      where('locationType', 'in', storesOnly ? ['store'] : ['store', 'distributor']),
       where('qty', '<=', threshold),
       orderBy('qty', 'asc'),
       limit(LOW_STOCK_LIMIT),
@@ -162,19 +163,24 @@ export async function loadLowStock(
   });
 }
 
-/** Store and distributor stock at or below the low-stock threshold, emptiest first. */
+/**
+ * Store and distributor stock at or below the low-stock threshold, emptiest
+ * first. `storesOnly` leaves distributor stock out, for a company with distributors.
+ */
 export function useLowStock(
   companyId: string,
   distributorId: string | null,
   threshold: number,
   enabled: boolean,
+  storesOnly = false,
 ): CachedLoad<LowStockRow[]> {
   const load = useCallback(
-    () => loadLowStock(companyId, distributorId, threshold),
-    [companyId, distributorId, threshold],
+    () => loadLowStock(companyId, distributorId, threshold, storesOnly),
+    [companyId, distributorId, threshold, storesOnly],
   );
+  const places = storesOnly ? 'stores' : (distributorId ?? 'all');
   return useCachedLoad(
-    enabled ? `overview/${companyId}/lowStock/${distributorId ?? 'all'}/${threshold}` : null,
+    enabled ? `overview/${companyId}/lowStock/${places}/${threshold}` : null,
     load,
     SHORT_TTL_MS,
   );

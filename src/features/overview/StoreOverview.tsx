@@ -15,7 +15,7 @@ export function StoreOverview() {
   const principal = company.mode === 'principal';
   const toSet = useOrdersToSet(companyId, principal);
   const grns = useGrnCounts(companyId, true);
-  const lowStock = useLowStock(companyId, null, threshold, settings.status === 'ready');
+  const lowStock = useLowStock(companyId, null, threshold, settings.status === 'ready', principal);
 
   return (
     <div className="flex flex-col gap-4">

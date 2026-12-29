@@ -36,7 +36,9 @@ const columns: ReportColumn<Row>[] = [
 ];
 
 async function query(q: ReportQuery<ReportFilters>): Promise<ReportResult<Row>> {
-  const type = q.filters.locationType ?? '';
+  // Company staff never see their own and distributors' stock added together.
+  const split = q.ctx.isStaff && q.ctx.mode === 'principal';
+  const type = q.filters.locationType || (split ? 'store' : '');
   const constraints: QueryConstraint[] = [];
   if (q.ctx.scope.kind === 'distributor')
     constraints.push(where('distributorId', '==', q.ctx.scope.distributorId));
@@ -100,11 +102,10 @@ export default function StockOnHandReport() {
         ctx.isStaff && ctx.mode === 'principal' ? (
           <FormField label={t('reports.col.locationType')}>
             <Select
-              value={filters.locationType ?? ''}
+              value={filters.locationType || 'store'}
               onChange={(event) => setFilter('locationType', event.target.value)}
-              placeholder={t('reports.filter.allLocations')}
               options={[
-                { value: 'store', label: t('reports.locationType.store') },
+                { value: 'store', label: t('reports.locationType.company') },
                 { value: 'distributor', label: t('reports.locationType.distributor') },
               ]}
               className="w-52"

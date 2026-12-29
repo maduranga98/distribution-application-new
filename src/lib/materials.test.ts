@@ -48,9 +48,9 @@ describe('raw material rows', () => {
   ];
 
   it('adds the stores together and flags low stock for the company', () => {
-    const [row, ...rest] = buildMaterialRows([sugar, old], balances, '');
+    const [row, inactive] = buildMaterialRows([sugar, old], balances, '');
     expect(row).toMatchObject({ qty: 3000, value: 90_000, low: true });
-    expect(rest).toHaveLength(0);
+    expect(inactive).toMatchObject({ active: false, qty: 0, low: false });
   });
 
   it('shows one store without a low flag', () => {
