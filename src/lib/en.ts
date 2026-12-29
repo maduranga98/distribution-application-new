@@ -21,7 +21,7 @@ export const en = {
   ...accountsEn,
   ...loadingEn,
   ...platformEn,
-  'app.name': 'Company Dashboard',
+  'app.name': 'Distroman',
 
   'nav.overview': 'Overview',
   'nav.orders': 'Orders',

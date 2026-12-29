@@ -55,8 +55,8 @@ export function BarChart({
           const y = baseline - (max === 0 ? 0 : (tick / max) * plotHeight);
           return (
             <g key={`${id}-${tick}`}>
-              <line x1={BOX.left} x2={BOX.width - BOX.right} y1={y} y2={y} stroke="#e5e5e5" />
-              <text x={BOX.left - 8} y={y + 4} textAnchor="end" fontSize="11" fill="#737373">
+              <line x1={BOX.left} x2={BOX.width - BOX.right} y1={y} y2={y} stroke="#e2e8f0" />
+              <text x={BOX.left - 8} y={y + 4} textAnchor="end" fontSize="11" fill="#64748b">
                 {formatTick(tick)}
               </text>
             </g>
@@ -87,7 +87,7 @@ export function BarChart({
                   y={BOX.height - 8}
                   textAnchor="middle"
                   fontSize="11"
-                  fill="#737373"
+                  fill="#64748b"
                 >
                   {index + 1}
                 </text>

@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import { t } from '../../lib/i18n';
 import { Button, Drawer, IconButton } from '../../ui';
 import { MenuIcon, SwitchIcon } from '../../ui/icons';
+import { BrandMark } from '../../ui/Logo';
 import { PlatformNav } from './PlatformNav';
 import { PlatformUserMenu } from './PlatformUserMenu';
 import { SwitchCompanyModal } from './SwitchCompanyModal';
@@ -16,18 +17,13 @@ export function PlatformLayout() {
   const [switching, setSwitching] = useState(false);
 
   return (
-    <div className="flex h-dvh bg-neutral-50">
+    <div className="flex h-dvh overflow-hidden bg-neutral-50">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-neutral-200 bg-white md:flex">
         <div className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 px-4">
-          <span
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-600 text-sm font-bold text-white"
-            aria-hidden="true"
-          >
-            P
-          </span>
+          <BrandMark />
           <span className="truncate text-sm font-semibold">{t('platform.title')}</span>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
           <PlatformNav />
         </div>
       </aside>
@@ -49,7 +45,7 @@ export function PlatformLayout() {
           </Button>
           <PlatformUserMenu />
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+        <main className="relative min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
           <Outlet />
         </main>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { t } from '../lib/i18n';
+import { BrandLogo, BrandMark } from '../ui/Logo';
 import { useReadySession } from './session-context';
 import { useAuth } from './auth-context';
 import { visibleGroups } from './navigation';
@@ -41,7 +42,7 @@ export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavPr
             ) : (
               <p
                 className={`px-3 pb-1 text-xs font-medium uppercase tracking-wide ${
-                  dark ? 'text-white/50' : 'text-neutral-400'
+                  dark ? 'text-white/80' : 'text-neutral-500'
                 }`}
               >
                 {t(group.labelKey)}
@@ -63,8 +64,8 @@ export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavPr
                   } ${
                     dark
                       ? isActive
-                        ? 'bg-white/15 text-white'
-                        : 'text-white/75 hover:bg-white/10 hover:text-white'
+                        ? 'bg-accent-700 text-white'
+                        : 'text-white/90 hover:bg-white/10 hover:text-white'
                       : isActive
                         ? 'bg-accent-50 text-accent-700'
                         : 'text-neutral-700 hover:bg-neutral-100'
@@ -84,14 +85,12 @@ export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavPr
 
 export function Brand({ collapsed }: { collapsed: boolean }) {
   return (
-    <div className="flex h-14 shrink-0 items-center gap-3 border-b border-white/15 px-4 text-white">
-      <span
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-sm font-bold text-accent-700"
-        aria-hidden="true"
-      >
-        D
-      </span>
-      {!collapsed && <span className="truncate text-sm font-semibold">{t('app.name')}</span>}
+    <div
+      className={`flex h-14 shrink-0 items-center border-b border-white/15 px-4 ${
+        collapsed ? 'justify-center' : ''
+      }`}
+    >
+      {collapsed ? <BrandMark reversed /> : <BrandLogo reversed />}
     </div>
   );
 }
@@ -99,7 +98,7 @@ export function Brand({ collapsed }: { collapsed: boolean }) {
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
-      className={`hidden print:hidden shrink-0 flex-col bg-accent-700 transition-[width] duration-200 md:flex ${
+      className={`hidden print:hidden shrink-0 flex-col bg-accent-600 transition-[width] duration-200 md:flex ${
         collapsed ? 'w-16' : 'w-64'
       }`}
     >

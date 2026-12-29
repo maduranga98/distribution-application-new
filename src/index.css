@@ -1,11 +1,22 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/noto-sans-sinhala';
 
 @theme {
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Sinhala',
-    sans-serif;
+    'Inter Variable', 'Noto Sans Sinhala Variable', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Roboto, sans-serif;
 
-  /* Brand: deep teal primary. Ink-tinted neutrals. Semantic colours are fixed. */
+  /* Corners (Distroman): buttons 12px, cards and dialogs 16px; badges are pills. */
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1rem;
+
+  /*
+   * Distroman brand. "accent" is the brand teal (brand, brand-strong, brand-tint);
+   * ink-tinted neutrals; semantic colours are fixed.
+   */
   --color-accent-50: #f0fdfa;
   --color-accent-100: #ccfbf1;
   --color-accent-200: #99f6e4;
@@ -24,14 +35,17 @@
   --color-neutral-800: #1e293b;
   --color-neutral-900: #0b1220; /* Ink */
 
-  /* Pending and warnings */
+  /* Amber: the brand's second colour. Never set text in 500 on white; use 700. */
   --color-amber-500: #f59e0b;
+  --color-amber-700: #b45309;
   /* Success */
-  --color-green-600: #16a34a;
+  --color-green-600: #15803d;
+  --color-green-700: #15803d;
   /* Danger and bounced cheques */
   --color-red-600: #dc2626;
   /* Info */
-  --color-sky-600: #0284c7;
+  --color-sky-600: #0369a1;
+  --color-sky-700: #0369a1;
 }
 
 @layer base {
