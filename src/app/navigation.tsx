@@ -4,6 +4,7 @@ import { canAccess, type Access, type CompanyMode, type Role } from '../lib/acce
 import { customerAccess } from '../lib/customerAccess';
 import type { MessageKey } from '../lib/i18n';
 import {
+  AccountsIcon,
   BalancesIcon,
   BillsIcon,
   CashbookIcon,
@@ -234,6 +235,15 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     labelKey: 'nav.group.finance',
     items: [
+      {
+        // The company's own books. In direct mode the company is the distributor and uses the cash book.
+        to: '/accounts',
+        area: 'finance',
+        titleKey: 'nav.accounts',
+        icon: AccountsIcon,
+        roles: COMPANY_STAFF,
+        modes: PRINCIPAL_ONLY,
+      },
       {
         to: '/payments',
         area: 'finance',

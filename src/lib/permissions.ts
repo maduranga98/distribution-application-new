@@ -52,6 +52,8 @@ export const PERMISSIONS = {
     'marketReturn.read',
     'claim.decide',
     'cashbook.read',
+    'accounts.read',
+    'accounts.write',
   ],
   manager: [
     'dashboard.open',
@@ -94,6 +96,8 @@ export const PERMISSIONS = {
     'marketReturn.read',
     'claim.decide',
     'cashbook.read',
+    'accounts.read',
+    'accounts.write',
   ],
   store: [
     'dashboard.open',

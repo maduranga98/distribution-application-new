@@ -1,6 +1,6 @@
 import { logger } from 'firebase-functions/v2';
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
-import { CALLABLE_AREAS, assertAreaOn, readOff } from '../auth/areas';
+import { CALLABLE_AREAS, readOff, type Area } from '../auth/areas';
 
 /**
  * Structured logging for every callable and trigger. Each entry is one JSON
@@ -40,6 +40,12 @@ function identityOf(request: CallableRequest<unknown>): Identity {
     uid: request.auth?.uid ?? null,
     role: text(token?.role) ?? (token?.platformAdmin === true ? 'platformAdmin' : null),
   };
+}
+
+function assertAreaOn(off: readonly string[], area: Area): void {
+  if (off.includes(area)) {
+    throw new HttpsError('permission-denied', 'Your access profile does not allow this.');
+  }
 }
 
 /**

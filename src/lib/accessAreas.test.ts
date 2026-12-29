@@ -30,7 +30,7 @@ describe('access areas', () => {
       expect.arrayContaining(['/distributors', '/reps', '/company-team', '/fleet', '/payments']),
     );
     const restricted = menu(['finance', 'reps']);
-    for (const hidden of ['/payments', '/balances', '/cashbook', '/reps', '/fleet']) {
+    for (const hidden of ['/accounts', '/payments', '/balances', '/cashbook', '/reps', '/fleet']) {
       expect(restricted).not.toContain(hidden);
     }
     expect(restricted).not.toContain('/company-team');

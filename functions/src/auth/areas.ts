@@ -1,5 +1,3 @@
-import { HttpsError } from 'firebase-functions/v2/https';
-
 /**
  * The parts of the company app an access profile can switch off for a manager
  * or store user. Mirrors src/lib/accessAreas.ts in the web app and areaOn() in
@@ -63,9 +61,3 @@ export const CALLABLE_AREAS: Readonly<Record<string, Area>> = {
   exportCompanyData: 'settings',
   resetDemoCompany: 'settings',
 };
-
-export function assertAreaOn(off: readonly string[], area: Area): void {
-  if (off.includes(area)) {
-    throw new HttpsError('permission-denied', 'Your access profile does not allow this.');
-  }
-}

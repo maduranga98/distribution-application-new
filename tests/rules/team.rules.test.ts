@@ -4,6 +4,10 @@ import {
   assertSucceeds,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
+
+const serverTimestamp = () => firebase.firestore.FieldValue.serverTimestamp();
 import { COMPANY_A, COMPANY_B, as, createEnv, type UserKey } from './helpers';
 
 const A = `companies/${COMPANY_A}`;
@@ -264,6 +268,20 @@ describe('access profiles', () => {
     );
     await assertFails(restricted(['reps']).doc(`${A}/routes/r-d1`).update({ name: 'R9' }));
     await assertSucceeds(restricted([]).doc(`${A}/routes/r-d1`).update({ name: 'R9' }));
+  });
+
+  it('keeps the company accounts from a manager without finance', async () => {
+    const account = {
+      name: 'Till',
+      type: 'cash',
+      openingBalance: 0,
+      openingDate: '2026-12-01',
+      active: true,
+      createdBy: 'manager-a',
+      createdAt: serverTimestamp(),
+    };
+    await assertFails(restricted(['finance']).doc(`${A}/companyAccounts/a1`).set(account));
+    await assertSucceeds(restricted(['stock']).doc(`${A}/companyAccounts/a1`).set(account));
   });
 
   it('lets staff read profiles and nobody write them', async () => {

@@ -23,6 +23,11 @@ function make(children: ReactNode) {
   };
 }
 
+export const AccountsIcon = make(
+  <>
+    <path d="M3 10l9-6 9 6M4 20h16M6 10v7M10 10v7M14 10v7M18 10v7" />
+  </>,
+);
 export const OverviewIcon = make(
   <>
     <rect x="3" y="3" width="7" height="9" rx="1" />

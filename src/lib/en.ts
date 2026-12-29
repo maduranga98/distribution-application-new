@@ -1,3 +1,4 @@
+import { accountsEn } from './en.accounts';
 import { loadingEn } from './en.loading';
 import { platformEn } from './en.platform';
 import { closingsEn } from './en.closings';
@@ -13,6 +14,7 @@ export const en = {
   ...closingsEn,
   ...marketReturnsEn,
   ...cashbookEn,
+  ...accountsEn,
   ...loadingEn,
   ...platformEn,
   'app.name': 'Company Dashboard',
@@ -993,7 +995,7 @@ export const en = {
   'access.area.products': 'Products and stores',
   'access.area.stock': 'Stock and market returns',
   'access.area.orders': 'Orders, GRN and bills',
-  'access.area.finance': 'Payments, balances and cash book',
+  'access.area.finance': 'Accounts, payments, balances and cash book',
   'access.area.settings': 'Settings and SMS',
   'access.full': 'Full access',
   'access.label': 'Access profile',
