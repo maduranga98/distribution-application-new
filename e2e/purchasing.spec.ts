@@ -63,5 +63,8 @@ test('an owner buys from a supplier, receives the goods and pays the bill', asyn
   await pay.getByLabel('From account').selectOption({ label: 'BOC current' });
   await pay.getByRole('button', { name: 'Mark as paid' }).click();
   await expect(page.getByRole('cell', { name: 'Paid', exact: true })).toBeVisible();
-  await page.screenshot({ path: 'e2e/.results/purchasing-received.png', fullPage: true });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.screenshot({ path: 'e2e/.results/purchasing-received.png' });
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.screenshot({ path: 'e2e/.results/purchasing-narrow.png' });
 });
