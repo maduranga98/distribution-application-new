@@ -360,6 +360,7 @@ const PROBES: Partial<Record<Action, Probe>> = {
   },
   'bill.read': (db) => db.doc(`${A}/invoices/DB-000001`).get(),
   'stock.read': (db) => db.doc(`${A}/stockBalances/sb1`).get(),
+  'material.read': (db) => db.doc(`${A}/materialBalances/probe`).get(),
   // Staff and store adjust a store; a distributor adjusts its own warehouse and must
   // carry its distributorId. One probe serves every role by trying each shape.
   'stock.adjust': async (db, uid) => {
@@ -439,6 +440,8 @@ const NOT_IN_RULES: readonly Action[] = [
   // so a per-role probe cannot tell the two apart; tests/rules/distributors.rules.test.ts
   // and the security matrix pin the allowed and refused fields instead.
   'distributor.updateContact',
+  // postMaterialMovement and recordProduction; materials.emulator.test.ts covers them.
+  'material.move',
   'order.create',
   'order.advance',
   'grn.send',

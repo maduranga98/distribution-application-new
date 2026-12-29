@@ -75,7 +75,12 @@ export function materialQtyToText(base: number, unit: MaterialUnit): string {
   const sign = base < 0 ? '-' : '';
   const absolute = Math.abs(base);
   const whole = Math.trunc(absolute / factor);
-  const fraction = factor === 1 ? '' : String(absolute % factor).padStart(3, '0').replace(/0+$/, '');
+  const fraction =
+    factor === 1
+      ? ''
+      : String(absolute % factor)
+          .padStart(3, '0')
+          .replace(/0+$/, '');
   return `${sign}${whole}${fraction ? `.${fraction}` : ''}`;
 }
 
@@ -154,6 +159,9 @@ export const MATERIAL_MOVE_KINDS = [
   'increase',
   'decrease',
 ] as const;
+
+/** 'production' is written by the recordProduction callable only, never posted by hand. */
+export type MaterialHistoryKind = MaterialMoveKind | 'production';
 export type MaterialMoveKind = (typeof MATERIAL_MOVE_KINDS)[number];
 
 const INCOMING: readonly MaterialMoveKind[] = ['receive', 'opening', 'increase'];
@@ -183,7 +191,7 @@ export type MaterialRow = Material & { qty: number; value: number; low: boolean 
 
 /**
  * One row per material with what is on hand in `storeId`, or in all stores when
- * it is empty. An inactive material is listed only while it still has stock.
+ * it is empty. Inactive materials stay listed, so they can be turned on again.
  */
 export function buildMaterialRows(
   materials: readonly Material[],
@@ -195,20 +203,18 @@ export function buildMaterialRows(
     if (storeId !== '' && balance.storeId !== storeId) continue;
     onHand.set(balance.materialId, (onHand.get(balance.materialId) ?? 0) + balance.qty);
   }
-  return materials
-    .map((material) => {
-      const qty = onHand.get(material.id) ?? 0;
-      return {
-        ...material,
-        qty,
-        value: materialValue(qty, material.cost, material.unit),
-        // The reorder level is for the company as a whole, so one store is never "low".
-        low:
-          storeId === '' &&
-          material.active &&
-          material.reorderLevel > 0 &&
-          qty <= material.reorderLevel,
-      };
-    })
-    .filter((row) => row.active || row.qty !== 0);
+  return materials.map((material) => {
+    const qty = onHand.get(material.id) ?? 0;
+    return {
+      ...material,
+      qty,
+      value: materialValue(qty, material.cost, material.unit),
+      // The reorder level is for the company as a whole, so one store is never "low".
+      low:
+        storeId === '' &&
+        material.active &&
+        material.reorderLevel > 0 &&
+        qty <= material.reorderLevel,
+    };
+  });
 }

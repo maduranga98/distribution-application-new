@@ -53,6 +53,8 @@ export const PERMISSIONS = {
     'marketReturn.read',
     'claim.decide',
     'cashbook.read',
+    'material.read',
+    'material.move',
   ],
   manager: [
     'dashboard.open',
@@ -96,6 +98,8 @@ export const PERMISSIONS = {
     'marketReturn.read',
     'claim.decide',
     'cashbook.read',
+    'material.read',
+    'material.move',
   ],
   store: [
     'dashboard.open',
@@ -108,6 +112,8 @@ export const PERMISSIONS = {
     'grn.cancel',
     'stock.read',
     'stock.adjust',
+    'material.read',
+    'material.move',
   ],
   distributor: [
     'dashboard.open',

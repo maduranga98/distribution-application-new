@@ -40,7 +40,13 @@ export function BusinessOverview() {
   const settings = useCompanySettings(companyId);
   const threshold = settings.status === 'ready' ? settings.doc.settings.lowStockThreshold : 10;
   const orders = useOrderCounts(companyId, ownDistributor, principal);
-  const lowStock = useLowStock(companyId, ownDistributor, threshold, settings.status === 'ready');
+  const lowStock = useLowStock(
+    companyId,
+    ownDistributor,
+    threshold,
+    settings.status === 'ready',
+    isStaff && principal,
+  );
   const overdue = useOverdueBills(companyId, ownDistributor, today, principal);
 
   const daysState = listState(days);

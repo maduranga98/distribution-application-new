@@ -12,6 +12,7 @@ import {
   buildStockRows,
   filterStockRows,
   negativeLocations,
+  stockOwnerOf,
   totalsByLocation,
   type StockRow,
 } from '../../lib/stock';
@@ -44,7 +45,7 @@ const primaryLinkClass =
 
 type Dialog = 'adjust' | 'recalc' | null;
 
-const TABS = ['balances', 'stocktake', 'requests'] as const;
+const TABS = ['balances', 'distributors', 'stocktake', 'requests'] as const;
 type TabValue = (typeof TABS)[number];
 
 const linkClass =
@@ -68,16 +69,28 @@ export function StockPage() {
 
   // Counts and approval requests are readable by owner, manager and distributor only.
   const canCount = ['owner', 'manager', 'distributor'].includes(session.role);
+  // A company with distributors keeps its own stock and theirs on separate tabs,
+  // with separate totals. A distributor, or a direct company, has only its own.
+  const mode = session.company.mode;
+  const split = session.role !== 'distributor' && mode === 'principal';
+  const location = params.get('location') ?? '';
   const requested = TABS.find((value) => value === params.get('tab'));
-  const tab: TabValue = canCount && requested ? requested : 'balances';
+  const allowed = requested === 'distributors' ? split : requested === 'balances' || canCount;
+  // A link to a distributor's location opens the tab that holds it.
+  const fallback: TabValue =
+    split && location !== '' && stockOwnerOf(location, mode) === 'distributors'
+      ? 'distributors'
+      : 'balances';
+  const tab: TabValue = requested && allowed ? requested : fallback;
   const setTab = (value: string) => {
     const next = new URLSearchParams(params);
     if (value === 'balances') next.delete('tab');
     else next.set('tab', value);
+    // The chosen location belongs to the tab being left.
+    next.delete('location');
     setParams(next, { replace: true });
   };
 
-  const location = params.get('location') ?? '';
   const setLocation = (value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set('location', value);
@@ -99,13 +112,18 @@ export function StockPage() {
           ? settings.message
           : undefined;
 
-  const allRows = useMemo(
+  const loadedRows = useMemo(
     () =>
       balances.status === 'ready' && products.status === 'ready' && settings.status === 'ready'
         ? buildStockRows(balances.rows, products.rows, settings.doc.settings.lowStockThreshold)
         : [],
     [balances, products, settings],
   );
+  const allRows = useMemo(() => {
+    if (!split) return loadedRows;
+    const owner = tab === 'distributors' ? 'distributors' : 'company';
+    return loadedRows.filter((row) => stockOwnerOf(row.location, mode) === owner);
+  }, [loadedRows, split, tab, mode]);
   const rows = useMemo(
     () => filterStockRows(allRows, { location, lowOnly, hideEmpty }),
     [allRows, location, lowOnly, hideEmpty],
@@ -115,14 +133,15 @@ export function StockPage() {
   const visibleValue = rows.reduce((sum, row) => sum + row.value, 0);
   const lowCount = allRows.filter((row) => row.low).length;
 
-  const options = useMemo(
-    () =>
-      locationOptions(
-        info.names,
-        allRows.map((row) => row.location),
-      ),
-    [info.names, allRows],
-  );
+  const options = useMemo(() => {
+    const all = locationOptions(
+      info.names,
+      allRows.map((row) => row.location),
+    );
+    if (!split) return all;
+    const owner = tab === 'distributors' ? 'distributors' : 'company';
+    return all.filter((option) => stockOwnerOf(option.value, mode) === owner);
+  }, [info.names, allRows, split, tab, mode]);
 
   const columns = useMemo<ColumnDef<StockRow>[]>(
     () => [
@@ -226,7 +245,13 @@ export function StockPage() {
         <StatCard
           label={t('stock.total.value')}
           value={formatLkr(allRows.reduce((sum, row) => sum + row.value, 0))}
-          hint={t('stock.total.valueHint')}
+          hint={t(
+            !split
+              ? 'stock.total.valueHint'
+              : tab === 'distributors'
+                ? 'stock.total.valueHintDistributors'
+                : 'stock.total.valueHintCompany',
+          )}
           loading={loading}
         />
         <StatCard label={t('stock.total.locations')} value={totals.length} loading={loading} />
@@ -281,7 +306,7 @@ export function StockPage() {
         error={failure}
         emptyTitle={empty ? t('stock.empty.title') : t('table.noResults')}
         emptyDescription={empty ? t('stock.empty.body') : undefined}
-        exportFileName="stock"
+        exportFileName={split && tab === 'distributors' ? 'distributor-stock' : 'stock'}
         getRowId={(row) => row.id}
         toolbar={
           <>
@@ -352,23 +377,40 @@ export function StockPage() {
 
       <NegativeStockBanner locations={negatives} names={info.names} />
 
-      {canCount ? (
+      {split || canCount ? (
         <Tabs
           aria-label={t('stock.title')}
           value={tab}
           onChange={setTab}
           items={[
-            { value: 'balances', label: t('stock.tab.balances'), content: balancesContent },
             {
-              value: 'stocktake',
-              label: t('stock.tab.stocktake'),
-              content: <StocktakeTab info={info} />,
+              value: 'balances',
+              label: t(split ? 'stock.tab.company' : 'stock.tab.balances'),
+              content: balancesContent,
             },
-            {
-              value: 'requests',
-              label: t('stock.tab.requests'),
-              content: <AdjustRequestsTab info={info} />,
-            },
+            ...(split
+              ? [
+                  {
+                    value: 'distributors',
+                    label: t('stock.tab.distributors'),
+                    content: balancesContent,
+                  },
+                ]
+              : []),
+            ...(canCount
+              ? [
+                  {
+                    value: 'stocktake',
+                    label: t('stock.tab.stocktake'),
+                    content: <StocktakeTab info={info} />,
+                  },
+                  {
+                    value: 'requests',
+                    label: t('stock.tab.requests'),
+                    content: <AdjustRequestsTab info={info} />,
+                  },
+                ]
+              : []),
           ]}
         />
       ) : (

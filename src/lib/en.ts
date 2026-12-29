@@ -6,10 +6,12 @@ import { costingEn } from './en.costing';
 import { marketReturnsEn } from './en.marketReturns';
 import { distributorHomeEn } from './en.distributorHome';
 import { reportsEn } from './en.reports';
+import { materialsEn } from './en.materials';
 
 /** English dictionary. Add new languages as sibling files with the same keys. */
 export const en = {
   ...reportsEn,
+  ...materialsEn,
   ...distributorHomeEn,
   ...closingsEn,
   ...marketReturnsEn,
@@ -1442,6 +1444,11 @@ export const en = {
   'stock.register.costNote':
     'Valued at each product’s current cost. Refused movements are left out.',
   'stock.tab.balances': 'Balances',
+  'stock.tab.company': 'Company stock',
+  'stock.type.production': 'Made',
+  'stock.tab.distributors': 'Distributor stock',
+  'stock.total.valueHintCompany': 'Quantity times cost price, in company stores only.',
+  'stock.total.valueHintDistributors': 'Held by distributors. Not part of company stock.',
   'stock.tab.stocktake': 'Stocktake',
   'stock.tab.requests': 'Approvals',
   'stock.negative.title': 'Negative stock in {count} location(s)',

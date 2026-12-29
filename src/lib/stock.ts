@@ -98,6 +98,19 @@ export function filterStockRows(rows: readonly StockRow[], filters: StockRowFilt
   );
 }
 
+/**
+ * Whose stock a location holds. In a company with distributors only its stores
+ * are the company's; warehouses, vehicles, returns areas and goods on the road
+ * belong to a distributor. In direct mode everything is the company's.
+ */
+export type StockOwner = 'company' | 'distributors';
+
+export function stockOwnerOf(location: string, mode: 'principal' | 'direct'): StockOwner {
+  return mode === 'direct' || parseLocation(location)?.kind === 'store'
+    ? 'company'
+    : 'distributors';
+}
+
 export type LocationTotal = {
   location: string;
   locationType: string;
@@ -231,6 +244,7 @@ export const MOVEMENT_TYPES = [
   'writeoff',
   'adjustment',
   'opening',
+  'production',
 ] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
