@@ -53,12 +53,12 @@ export function MetricsCard<T>({
         }
         return (
           <>
-            <dl className="grid grid-cols-2 gap-4">
+            <dl className="flex flex-wrap gap-x-10 gap-y-4">
               {items.map((item) => (
                 <div key={item.label}>
                   <dt className="text-sm text-neutral-500">{item.label}</dt>
                   <dd
-                    className={`mt-1 text-2xl font-semibold tabular-nums tracking-tight ${
+                    className={`mt-1 whitespace-nowrap text-xl font-semibold tabular-nums tracking-tight ${
                       item.warn ? 'text-amber-700' : ''
                     }`}
                   >

@@ -54,6 +54,7 @@ export function StockPage() {
   const session = useReadySession();
   const canAdjust = useCan('stock.adjust');
   const isOwner = session.role === 'owner';
+  const canOpenProducts = session.role !== 'distributor';
   // A distributor reads only its own stock, so every query is filtered to it.
   const scope = session.role === 'distributor' ? session.distributorId : null;
   const balances = useStockBalances(session.companyId, scope);
@@ -129,15 +130,25 @@ export function StockPage() {
         id: 'product',
         header: t('stock.col.product'),
         accessorFn: (row) => `${row.productCode} ${row.productName}`,
-        cell: ({ row }) => (
-          <Link
-            to={`/products/${row.original.productId}`}
-            className="font-medium text-neutral-900 hover:underline"
-          >
-            {row.original.productCode}
-            <span className="ml-2 font-normal text-neutral-600">{row.original.productName}</span>
-          </Link>
-        ),
+        cell: ({ row }) => {
+          const label = (
+            <>
+              {row.original.productCode}
+              <span className="ml-2 font-normal text-neutral-600">{row.original.productName}</span>
+            </>
+          );
+          // The product pages belong to the company; a distributor cannot open them.
+          return canOpenProducts ? (
+            <Link
+              to={`/products/${row.original.productId}`}
+              className="font-medium text-neutral-900 hover:underline"
+            >
+              {label}
+            </Link>
+          ) : (
+            <span className="font-medium text-neutral-900">{label}</span>
+          );
+        },
         meta: { exportValue: (row) => `${row.productCode} ${row.productName}` },
       },
       {
@@ -204,7 +215,7 @@ export function StockPage() {
           ) : null,
       },
     ],
-    [info.names],
+    [info.names, canOpenProducts],
   );
 
   const empty = !loading && !failure && allRows.length === 0;
@@ -222,7 +233,7 @@ export function StockPage() {
         <StatCard label={t('stock.total.low')} value={lowCount} loading={loading} />
       </div>
 
-      {totals.length > 0 && (
+      {totals.length > 1 && (
         <Card title={t('stock.byLocation')} className="mb-6">
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {totals.map((total) => {

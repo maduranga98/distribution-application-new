@@ -38,7 +38,7 @@ export function PaymentsPage() {
   const [filters, setFilters] = useState<PaymentFilters>(NO_PAYMENT_FILTERS);
 
   const rows = useMemo(() => (payments.status === 'ready' ? payments.rows : []), [payments]);
-  const names = usePartyNames(access.companyId, rows, !access.isDistributor);
+  const names = usePartyNames(access.companyId, rows, access.distributorId);
   const visible = useMemo(() => filterPayments(rows, filters), [rows, filters]);
   const summary = useMemo(() => summarizePayments(visible), [visible]);
   const today = todayColombo();

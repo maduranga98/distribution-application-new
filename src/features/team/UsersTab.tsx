@@ -86,15 +86,24 @@ export function UsersTab({ data }: Props) {
           </span>
         ),
       },
-      {
-        id: 'distributor',
-        header: t('team.users.col.distributor'),
-        accessorFn: (row) =>
-          row.distributorId
-            ? (data.distributors.names.get(row.distributorId) ?? row.distributorId)
-            : '',
-        cell: ({ getValue }) => getValue<string>() || '—',
-      },
+      // Someone who can only see one distributor does not need it repeated on every row.
+      ...(data.distributors.fixedId
+        ? []
+        : [
+            {
+              id: 'distributor',
+              header: t('team.users.col.distributor'),
+              accessorFn: (row) =>
+                row.distributorId
+                  ? (data.distributors.names.get(row.distributorId) ?? row.distributorId)
+                  : '',
+              cell: ({ row }) =>
+                (row.original.distributorId &&
+                  (data.distributors.names.get(row.original.distributorId) ??
+                    row.original.distributorId)) ||
+                '—',
+            } satisfies ColumnDef<TeamUser>,
+          ]),
       {
         id: 'vehicle',
         header: t('team.users.col.vehicle'),
@@ -185,7 +194,7 @@ export function UsersTab({ data }: Props) {
         },
       },
     ],
-    [actor, data.distributors.names, vehicleNames, signIns],
+    [actor, data.distributors.names, data.distributors.fixedId, vehicleNames, signIns],
   );
 
   const confirm = async () => {

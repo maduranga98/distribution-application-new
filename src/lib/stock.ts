@@ -65,7 +65,9 @@ export function buildStockRows(
   const byId = new Map(products.map((product) => [product.id, product]));
   return balances.map((balance) => {
     const product = byId.get(balance.productId);
-    const level = product ? effectiveReorderLevel(product, defaultThreshold) : 0;
+    // Goods on the road are not a place to restock, so they are never "low".
+    const inTransit = parseLocation(balance.location)?.kind === 'transit';
+    const level = product && !inTransit ? effectiveReorderLevel(product, defaultThreshold) : 0;
     const cost = product?.cost ?? 0;
     return {
       id: balance.id,
@@ -106,7 +108,7 @@ export type LocationTotal = {
   lowCount: number;
 };
 
-/** Totals per location of the given rows, largest value first. */
+/** Totals per location of the given rows, largest value first. Empty, settled places are left out. */
 export function totalsByLocation(rows: readonly StockRow[]): LocationTotal[] {
   const totals = new Map<string, LocationTotal>();
   for (const row of rows) {
@@ -122,9 +124,9 @@ export function totalsByLocation(rows: readonly StockRow[]): LocationTotal[] {
     if (row.low) total.lowCount += 1;
     totals.set(row.location, total);
   }
-  return [...totals.values()].sort(
-    (a, b) => b.value - a.value || a.location.localeCompare(b.location),
-  );
+  return [...totals.values()]
+    .filter((total) => total.products > 0 || total.lowCount > 0)
+    .sort((a, b) => b.value - a.value || a.location.localeCompare(b.location));
 }
 
 // ------------------------------------------------------------- adjustments

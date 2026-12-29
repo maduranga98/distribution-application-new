@@ -65,7 +65,7 @@ function Slip({ deposit }: { deposit: ChequeDeposit }) {
   );
   const cheques = useDepositCheques(access.companyId, scope, deposit.id);
   const payments = useMemo(() => (cheques.status === 'ready' ? cheques.rows : []), [cheques]);
-  const names = usePartyNames(access.companyId, payments, !access.isDistributor);
+  const names = usePartyNames(access.companyId, payments, access.distributorId);
   const [busy, setBusy] = useState<'print' | 'pdf' | null>(null);
 
   const settings = company.status === 'ready' ? company.doc : null;

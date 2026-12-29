@@ -33,7 +33,8 @@ export const distributorHomeEn = {
   'targets.saved': '{count} targets saved',
   'targets.nothingChanged': 'Nothing changed',
   'targets.saveFailed': 'Could not save the targets. Try again.',
-  'targets.invalid': 'Check the highlighted row: amounts are rupees with up to two decimals, visits are whole numbers.',
+  'targets.invalid':
+    'Check the highlighted row: amounts are rupees with up to two decimals, visits are whole numbers.',
   'targets.noTarget': 'No target',
 
   // ---- reports
@@ -75,6 +76,11 @@ export const distributorHomeEn = {
   'reports.monthly.byRoute': 'By route',
 
   // ---- distributor home
+  'home.account': 'Your account with the company',
+  'home.owed': 'You owe',
+  'home.newLoading': 'New loading',
+  'home.newOrder': 'New order',
+  'home.shops': 'Shops',
   'home.today': 'Today',
   'home.monthlyReport': 'Monthly sales',
   'home.bills': 'Bills',
