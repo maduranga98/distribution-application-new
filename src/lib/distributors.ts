@@ -9,6 +9,7 @@
 
 import { z } from 'zod';
 import { readBool, readDate, readInt, readText, isRecord } from './readers';
+import { isSignInName } from './signInName';
 import { diffValues, type Scalar, type ValueChanges } from './settings';
 
 /** Order statuses that no longer count as open. Keep in step with advanceOrder. */
@@ -152,11 +153,12 @@ export const loginSchema = z.object({
     .trim()
     .min(2, { error: 'distributors.login.invalidName' })
     .max(120, { error: 'distributors.login.invalidName' }),
+  /** A username or an email: what the person will sign in with. */
   email: z
     .string({ error: 'distributors.login.invalidEmail' })
     .trim()
     .max(120, { error: 'distributors.login.invalidEmail' })
-    .regex(EMAIL_PATTERN, { error: 'distributors.login.invalidEmail' }),
+    .refine(isSignInName, { error: 'distributors.login.invalidEmail' }),
   /** Blank, or a mobile number as 07XXXXXXXX. */
   phone: z
     .string({ error: 'distributors.error.phone' })

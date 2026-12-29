@@ -9,10 +9,7 @@ function pick(source: string): string {
   return source.charAt(randomInt(source.length));
 }
 
-/** A random temporary password without look-alike characters, shown once. */
-export function generateTemporaryPassword(length = 14): string {
-  const chars = [pick(UPPER), pick(LOWER), pick(DIGITS)];
-  while (chars.length < length) chars.push(pick(ALL));
+function shuffle(chars: string[]): string {
   for (let i = chars.length - 1; i > 0; i -= 1) {
     const j = randomInt(i + 1);
     const swap = chars[i] as string;
@@ -20,6 +17,13 @@ export function generateTemporaryPassword(length = 14): string {
     chars[j] = swap;
   }
   return chars.join('');
+}
+
+/** A random temporary password without look-alike characters, shown once. */
+export function generateTemporaryPassword(length = 14): string {
+  const chars = [pick(UPPER), pick(LOWER), pick(DIGITS)];
+  while (chars.length < length) chars.push(pick(ALL));
+  return shuffle(chars);
 }
 
 export const REP_PASSWORD_LENGTH = 6;
@@ -43,4 +47,16 @@ export function generateRepPassword(): string {
     pin = String(randomInt(0, 1_000_000)).padStart(REP_PASSWORD_LENGTH, '0');
   } while (isWeakPin(pin));
   return pin;
+}
+
+export const LOGIN_PASSWORD_LENGTH = 8;
+
+/**
+ * A distributor's or staff member's password: eight lower-case letters and
+ * digits without look-alikes, short enough to type from a note.
+ */
+export function generateLoginPassword(): string {
+  const chars = [pick(LOWER), pick(DIGITS)];
+  while (chars.length < LOGIN_PASSWORD_LENGTH) chars.push(pick(LOWER + DIGITS));
+  return shuffle(chars);
 }

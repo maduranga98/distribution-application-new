@@ -2,9 +2,17 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import { REP_CODE_PATTERN } from '../team/repCode';
 import { isValidTimeZone } from '../platform/fields';
+import { USERNAME_PATTERN } from './signInName';
 import { COMPANY_MODES, CREATABLE_ROLES } from './roles';
 
 const email = z.string().trim().toLowerCase().pipe(z.email());
+/** An email a person owns; the .local domains are reserved for usernames and rep codes. */
+const loginEmail = email.refine((value) => !value.endsWith('.local'), 'Invalid email');
+const username = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.string().regex(USERNAME_PATTERN, '3 to 30 letters, numbers, dots or dashes'));
 const displayName = z.string().trim().min(2).max(120);
 const optionalId = z
   .string()
@@ -139,7 +147,8 @@ const changeableId = z
  */
 export const createUserSchema = z
   .object({
-    email: email.optional(),
+    email: loginEmail.optional(),
+    username: username.optional(),
     repCode: repCode.optional(),
     displayName,
     phone,
@@ -150,8 +159,12 @@ export const createUserSchema = z
   })
   .superRefine((value, context) => {
     if (value.role === 'rep') return;
-    if (!value.email) {
-      context.addIssue({ code: 'custom', path: ['email'], message: 'An email is required.' });
+    if (Boolean(value.email) === Boolean(value.username)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['email'],
+        message: 'Give a username or an email.',
+      });
     }
     if (value.repCode) {
       context.addIssue({
@@ -163,12 +176,15 @@ export const createUserSchema = z
   });
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 
-/** Only the fields present are changed. `distributorId` and the login email never change here. */
+/** Only the fields present are changed. `distributorId` never changes here. */
 export const updateUserSchema = z.object({
   uid: z.string().trim().min(1).max(128),
   displayName: displayName.optional(),
   phone: phone.optional(),
   role: z.enum(CREATABLE_ROLES).optional(),
+  /** A new sign-in name, for anyone but a rep: one of the two. */
+  email: loginEmail.optional(),
+  username: username.optional(),
   repCode: repCode.optional(),
   vehicleId: changeableId,
   dailyCashLimit: dailyCashLimit.optional(),

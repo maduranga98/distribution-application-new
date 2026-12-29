@@ -253,8 +253,14 @@ describe('loginSchema', () => {
     ).toBe(true);
   });
 
+  it('accepts a username in place of an email', () => {
+    expect(
+      loginSchema.safeParse({ displayName: 'Nimal', email: 'kandy.foods', phone: '' }).success,
+    ).toBe(true);
+  });
+
   it('rejects a short name, bad email and bad phone', () => {
-    const result = loginSchema.safeParse({ displayName: 'N', email: 'nope', phone: '123' });
+    const result = loginSchema.safeParse({ displayName: 'N', email: 'a@b', phone: '123' });
     expect(result.success).toBe(false);
     expect(result.error?.issues.map((i) => i.path[0]).sort()).toEqual([
       'displayName',

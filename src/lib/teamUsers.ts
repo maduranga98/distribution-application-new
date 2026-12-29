@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import { isRole, type Role } from './access';
 import { parseLkMobile } from './distributors';
+import { isSignInName, signInField, signInName } from './signInName';
 import { isRecord, readBool, readDate, readInt, readText } from './readers';
 
 /** Roles createUser can make; owners come from company setup only. */
@@ -19,7 +20,6 @@ export type CreatableRole = (typeof CREATABLE_ROLES)[number];
 export const MAX_DAILY_CASH_LIMIT_CENTS = 10_000_000_000;
 
 export const REP_CODE_PATTERN = /^[A-Z0-9]{3,4}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // ---------------------------------------------------------------- rep codes
 
@@ -89,9 +89,9 @@ export function parseTeamUser(uid: string, data: unknown): TeamUser | null {
   };
 }
 
-/** What a person signs in with: the rep code for a rep, the email for everyone else. */
+/** What a person signs in with: a rep code, or else a username or email. */
 export function loginLabel(user: Pick<TeamUser, 'role' | 'repCode' | 'email'>): string {
-  return user.role === 'rep' ? user.repCode : user.email;
+  return user.role === 'rep' ? user.repCode : signInName(user.email);
 }
 
 export function sortUsers(users: readonly TeamUser[]): TeamUser[] {
@@ -154,7 +154,7 @@ export function userToFormValues(user: TeamUser, routeIds: readonly string[]): U
   return {
     role: user.role === 'owner' ? 'manager' : (user.role as CreatableRole),
     displayName: user.displayName,
-    email: user.role === 'rep' ? '' : user.email,
+    email: user.role === 'rep' ? '' : signInName(user.email),
     repCode: user.repCode,
     phone: user.phone,
     distributorId: user.distributorId ?? '',
@@ -196,7 +196,7 @@ export const userFormSchema = z
       if (value.repCode !== '' && !REP_CODE_PATTERN.test(value.repCode)) {
         fail('repCode', 'team.error.repCode');
       }
-    } else if (!EMAIL_PATTERN.test(value.email)) {
+    } else if (!isSignInName(value.email)) {
       fail('email', 'team.error.email');
     }
     if (value.phone !== '' && parseLkMobile(value.phone) === null) {
@@ -212,6 +212,7 @@ export type CreateUserPayload = {
   displayName: string;
   phone: string | null;
   email?: string;
+  username?: string;
   repCode?: string;
   distributorId?: string;
   vehicleId?: string | null;
@@ -223,6 +224,8 @@ export type UpdateUserPayload = {
   displayName?: string;
   phone?: string | null;
   role?: CreatableRole;
+  email?: string;
+  username?: string;
   repCode?: string;
   vehicleId?: string | null;
   dailyCashLimit?: number;
@@ -245,7 +248,7 @@ export function buildCreatePayload(values: UserFormValues): CreateUserPayload {
     payload.dailyCashLimit = values.dailyCashLimit ?? 0;
     payload.vehicleId = values.vehicleId === '' ? null : values.vehicleId;
   } else {
-    payload.email = values.email.trim().toLowerCase();
+    Object.assign(payload, signInField(values.email));
   }
   if (values.role === 'rep' || values.role === 'distributor') {
     payload.distributorId = values.distributorId;
@@ -255,7 +258,7 @@ export function buildCreatePayload(values: UserFormValues): CreateUserPayload {
 
 /**
  * The updateUser request: only what changed, or null when nothing did. The
- * distributor and the login email never change on an existing user.
+ * distributor never changes on an existing user.
  */
 export function buildUpdatePayload(
   previous: TeamUser,
@@ -274,8 +277,11 @@ export function buildUpdatePayload(
     if (vehicleId !== previous.vehicleId) payload.vehicleId = vehicleId;
     const limit = values.dailyCashLimit ?? 0;
     if (limit !== previous.dailyCashLimit) payload.dailyCashLimit = limit;
-  } else if (values.role !== previous.role) {
-    payload.role = values.role;
+  } else {
+    if (values.role !== previous.role) payload.role = values.role;
+    if (values.email.trim().toLowerCase() !== signInName(previous.email).toLowerCase()) {
+      Object.assign(payload, signInField(values.email));
+    }
   }
   return Object.keys(payload).length > 1 ? payload : null;
 }

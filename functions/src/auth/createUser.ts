@@ -8,7 +8,8 @@ import { repLoginEmail } from '../team/repCode';
 import { reserveGeneratedRepCode } from '../team/generateRepCode';
 import { applyRepVehicle } from '../team/vehicles';
 import { readCaller } from './caller';
-import { generateRepPassword, generateTemporaryPassword } from './password';
+import { generateLoginPassword, generateRepPassword } from './password';
+import { usernameEmail } from './signInName';
 import {
   canAdministerUsers,
   canCreateRole,
@@ -122,7 +123,11 @@ export const createUser = onCall<unknown, Promise<CreateUserResult>>(
         repCode = await reserveGeneratedRepCode(db, caller.companyId, PENDING_UID);
       }
     }
-    const loginEmail = repCode ? repLoginEmail(caller.companyId, repCode) : (input.email ?? '');
+    const loginEmail = repCode
+      ? repLoginEmail(caller.companyId, repCode)
+      : input.username
+        ? usernameEmail(input.username)
+        : (input.email ?? '');
 
     // The vehicle is attached after the account exists, so claims and the vehicle
     // document are written by the one function that keeps them in step.
@@ -137,7 +142,7 @@ export const createUser = onCall<unknown, Promise<CreateUserResult>>(
       createdBy: caller.uid,
     };
 
-    const temporaryPassword = repCode ? generateRepPassword() : generateTemporaryPassword();
+    const temporaryPassword = repCode ? generateRepPassword() : generateLoginPassword();
     let uid: string;
     try {
       uid = await createAuthAccount(loginEmail, input.displayName, temporaryPassword);

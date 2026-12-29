@@ -4,6 +4,7 @@ import { useReadySession } from '../../app/session-context';
 import { useDistributorUsers, type DistributorUser } from '../../data/useDistributorUsers';
 import { isRole } from '../../lib/access';
 import { t } from '../../lib/i18n';
+import { signInName } from '../../lib/signInName';
 import { Badge, Button, DataTable } from '../../ui';
 
 type Props = {
@@ -26,7 +27,11 @@ export function UsersTab({ distributorId, canCreate, allowed, onCreate }: Props)
         accessorFn: (row) => row.displayName,
         cell: ({ row }) => <span className="font-medium">{row.original.displayName}</span>,
       },
-      { id: 'email', header: t('distributors.users.email'), accessorFn: (row) => row.email },
+      {
+        id: 'email',
+        header: t('distributors.users.email'),
+        accessorFn: (row) => signInName(row.email),
+      },
       {
         id: 'role',
         header: t('distributors.users.role'),

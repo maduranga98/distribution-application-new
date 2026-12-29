@@ -167,6 +167,20 @@ test('4. owner creates a distributor login, a rep and a store user', async ({ pa
   await logout(page);
 });
 
+test('4b. a store user with a username signs in with it', async ({ page }) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  const username = `stores.${Date.now()}`;
+  const password = await createUserOnTeamPage(page, {
+    role: 'Store',
+    name: 'Uma Username',
+    login: username,
+  });
+  expect(password).toHaveLength(8);
+  await logout(page);
+  await login(page, username, password);
+  await logout(page);
+});
+
 test('5. the distributor imports customers', async ({ page }) => {
   await login(page, distributorLogin.email, distributorLogin.password);
   await page.goto('/customers/import');
@@ -584,7 +598,8 @@ test('15. the distributor loads a vehicle; the warehouse and the vehicle stock m
   expect(posted?.get('totalValue')).toBeGreaterThan(0);
   // Posting handed the vehicle to the rep named on the loading.
   await eventually(
-    async () => (await company(co.companyId).collection('vehicles').doc(vehicle.id).get()).get('repId'),
+    async () =>
+      (await company(co.companyId).collection('vehicles').doc(vehicle.id).get()).get('repId'),
     (repId) => repId === posted?.get('repId'),
     'the vehicle assigned to the rep',
   );

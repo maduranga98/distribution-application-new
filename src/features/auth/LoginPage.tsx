@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { signInWithEmail } from '../../data/authApi';
 import { authErrorKey, errorCode, safeRedirectPath } from '../../lib/authErrors';
 import { t } from '../../lib/i18n';
+import { toAuthEmail } from '../../lib/signInName';
 import { Button } from '../../ui/Button';
 import { FormField } from '../../ui/FormField';
 import { Input } from '../../ui/Input';
@@ -16,11 +17,8 @@ type LoginValues = { email: string; password: string };
 
 function createSchema() {
   return z.object({
-    email: z
-      .string()
-      .trim()
-      .min(1, t('auth.validation.emailRequired'))
-      .pipe(z.email(t('auth.validation.emailInvalid'))),
+    // A username or an email; a wrong one gets the same answer as a wrong password.
+    email: z.string().trim().min(1, t('auth.validation.nameRequired')),
     password: z.string().min(1, t('auth.validation.passwordRequired')),
   });
 }
@@ -45,7 +43,7 @@ export function LoginPage() {
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setSubmitError(null);
     try {
-      await signInWithEmail(email, password);
+      await signInWithEmail(toAuthEmail(email), password);
       navigate(from, { replace: true });
     } catch (error) {
       setSubmitError(t(authErrorKey(errorCode(error))));
@@ -56,9 +54,10 @@ export function LoginPage() {
     <AuthLayout title={t('auth.title')} subtitle={t('auth.subtitle')}>
       <form onSubmit={(event) => void onSubmit(event)} noValidate className="flex flex-col gap-4">
         {submitError && <FormError message={submitError} />}
-        <FormField label={t('auth.email')} error={errors.email?.message} required>
+        <FormField label={t('auth.signInName')} error={errors.email?.message} required>
           <Input
-            type="email"
+            autoCapitalize="none"
+            spellCheck={false}
             autoComplete="username"
             autoFocus
             className="h-11"
