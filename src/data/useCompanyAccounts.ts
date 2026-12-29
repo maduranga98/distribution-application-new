@@ -31,21 +31,21 @@ const parseAccountDoc = (id: string, data: DocumentData): CompanyAccount =>
   parseCompanyAccount(id, data);
 const parseEntryDoc = (id: string, data: DocumentData): CompanyEntry => parseCompanyEntry(id, data);
 
-export function useCompanyAccountList(companyId: string): LiveList<CompanyAccount> {
+export function useCompanyAccountList(companyId: string | null): LiveList<CompanyAccount> {
   const createQuery = useCallback(
-    () => query(collection(db, 'companies', companyId, 'companyAccounts')),
+    () => query(collection(db, 'companies', companyId ?? '', 'companyAccounts')),
     [companyId],
   );
-  return useLiveQuery(`${companyId}/companyAccounts`, createQuery, parseAccountDoc);
+  return useLiveQuery(companyId ? `${companyId}/companyAccounts` : null, createQuery, parseAccountDoc);
 }
 
 /** The whole book, newest first, live: balances need every entry since the accounts opened. */
-export function useCompanyEntries(companyId: string): LiveList<CompanyEntry> {
+export function useCompanyEntries(companyId: string | null): LiveList<CompanyEntry> {
   const createQuery = useCallback(
-    () => query(collection(db, 'companies', companyId, 'companyEntries'), orderBy('date', 'desc')),
+    () => query(collection(db, 'companies', companyId ?? '', 'companyEntries'), orderBy('date', 'desc')),
     [companyId],
   );
-  return useLiveQuery(`${companyId}/companyEntries`, createQuery, parseEntryDoc);
+  return useLiveQuery(companyId ? `${companyId}/companyEntries` : null, createQuery, parseEntryDoc);
 }
 
 const PAGE = 2000;

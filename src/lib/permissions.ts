@@ -57,6 +57,9 @@ export const PERMISSIONS = {
     'material.move',
     'accounts.read',
     'accounts.write',
+    'purchase.read',
+    'purchase.order',
+    'purchase.receive',
   ],
   manager: [
     'dashboard.open',
@@ -104,6 +107,9 @@ export const PERMISSIONS = {
     'material.move',
     'accounts.read',
     'accounts.write',
+    'purchase.read',
+    'purchase.order',
+    'purchase.receive',
   ],
   store: [
     'dashboard.open',
@@ -118,6 +124,8 @@ export const PERMISSIONS = {
     'stock.adjust',
     'material.read',
     'material.move',
+    'purchase.read',
+    'purchase.receive',
   ],
   distributor: [
     'dashboard.open',

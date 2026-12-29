@@ -407,6 +407,7 @@ const PROBES: Partial<Record<Action, Probe>> = {
   'closing.read': (db) => db.doc(`${A}/repShortages/x1`).get(),
   'cashbook.read': (db) => db.doc(`${A}/cashbook/x1`).get(),
   'accounts.read': (db) => db.doc(`${A}/companyEntries/x1`).get(),
+  'purchase.read': (db) => db.doc(`${A}/purchaseOrders/x1`).get(),
   'accounts.write': (db, uid) =>
     db.doc(`${A}/companyEntries/probe`).set({
       kind: 'expense',
@@ -462,6 +463,9 @@ const NOT_IN_RULES: readonly Action[] = [
   'distributor.updateContact',
   // postMaterialMovement and recordProduction; materials.emulator.test.ts covers them.
   'material.move',
+  // savePurchaseOrder, receivePurchase and the rest; purchasing.emulator.test.ts covers them.
+  'purchase.order',
+  'purchase.receive',
   'order.create',
   'order.advance',
   'grn.send',

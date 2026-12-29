@@ -8,11 +8,13 @@ import { marketReturnsEn } from './en.marketReturns';
 import { distributorHomeEn } from './en.distributorHome';
 import { reportsEn } from './en.reports';
 import { materialsEn } from './en.materials';
+import { purchasingEn } from './en.purchasing';
 
 /** English dictionary. Add new languages as sibling files with the same keys. */
 export const en = {
   ...reportsEn,
   ...materialsEn,
+  ...purchasingEn,
   ...distributorHomeEn,
   ...closingsEn,
   ...marketReturnsEn,

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { payExpense } from '../../data/companyAccountsWrite';
-import type { AccountBalance, ExpenseRow } from '../../lib/companyAccounts';
+import type { CompanyAccount, ExpenseRow } from '../../lib/companyAccounts';
 import { todayColombo } from '../../lib/dates';
 import { t } from '../../lib/i18n';
 import { formatLkr } from '../../lib/money';
@@ -10,7 +10,7 @@ type Props = {
   companyId: string;
   uid: string;
   expense: ExpenseRow;
-  accounts: readonly AccountBalance[];
+  accounts: readonly Pick<CompanyAccount, 'id' | 'name' | 'active'>[];
   onClose: () => void;
 };
 

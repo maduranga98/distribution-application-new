@@ -160,8 +160,9 @@ export const MATERIAL_MOVE_KINDS = [
   'decrease',
 ] as const;
 
-/** 'production' is written by the recordProduction callable only, never posted by hand. */
-export type MaterialHistoryKind = MaterialMoveKind | 'production';
+/** Production and purchase kinds are written by their own callables, never posted by hand. */
+export type MaterialHistoryKind =
+  MaterialMoveKind | 'production' | 'purchase' | 'purchase_cancel';
 export type MaterialMoveKind = (typeof MATERIAL_MOVE_KINDS)[number];
 
 const INCOMING: readonly MaterialMoveKind[] = ['receive', 'opening', 'increase'];

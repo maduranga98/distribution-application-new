@@ -245,6 +245,8 @@ export const MOVEMENT_TYPES = [
   'adjustment',
   'opening',
   'production',
+  'purchase',
+  'purchase_cancel',
 ] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 

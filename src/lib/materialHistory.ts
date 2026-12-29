@@ -1,6 +1,9 @@
 import { isRecord, readDate, readInt, readText } from './readers';
 import { MATERIAL_MOVE_KINDS, type MaterialHistoryKind } from './materials';
 
+/** Written by their own callables, not by postMaterialMovement. */
+const FUNCTION_KINDS = ['production', 'purchase', 'purchase_cancel'] as const;
+
 export type MaterialMovement = {
   id: string;
   kind: MaterialHistoryKind;
@@ -17,9 +20,9 @@ export type MaterialMovement = {
 export function parseMaterialMovement(id: string, raw: unknown): MaterialMovement {
   const data = isRecord(raw) ? raw : {};
   const kind =
-    data.kind === 'production'
-      ? 'production'
-      : (MATERIAL_MOVE_KINDS.find((value) => value === data.kind) ?? 'increase');
+    FUNCTION_KINDS.find((value) => value === data.kind) ??
+    MATERIAL_MOVE_KINDS.find((value) => value === data.kind) ??
+    'increase';
   return {
     id,
     kind,

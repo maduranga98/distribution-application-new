@@ -13,6 +13,8 @@ export const MOVEMENT_TYPES = [
   'adjustment',
   'opening',
   'production',
+  'purchase',
+  'purchase_cancel',
 ] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
@@ -79,6 +81,12 @@ export function checkMovement(data: unknown): MovementCheck {
   }
   if (type === 'production' && (from !== null || to === null)) {
     return { ok: false, reason: 'Produced stock has only a to location.' };
+  }
+  if (type === 'purchase' && (from !== null || to === null)) {
+    return { ok: false, reason: 'Bought stock has only a to location.' };
+  }
+  if (type === 'purchase_cancel' && (from === null || to !== null)) {
+    return { ok: false, reason: 'A cancelled purchase has only a from location.' };
   }
   if (type === 'damage' && (from === null || to !== null)) {
     return { ok: false, reason: 'A damage movement has only a from location.' };

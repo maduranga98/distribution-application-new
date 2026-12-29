@@ -413,6 +413,22 @@ service cloud.firestore {
         && data.lines is list && data.lines.size() >= 1 && data.lines.size() <= 50;
     }
 
+    // A supplier the company buys from. Mirrors supplierSchema in src/lib/purchasing.ts.
+    function validSupplier(data) {
+      return data.keys().hasOnly(['name', 'phone', 'email', 'address', 'vatNumber',
+          'paymentTermsDays', 'notes', 'active', 'createdAt', 'createdBy', 'updatedAt',
+          'updatedBy'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.phone is string && data.phone.size() <= 30
+        && data.email is string && data.email.size() <= 254
+        && data.address is string && data.address.size() <= 200
+        && data.vatNumber is string && data.vatNumber.size() <= 30
+        && data.paymentTermsDays is int
+        && data.paymentTermsDays >= 0 && data.paymentTermsDays <= 365
+        && data.notes is string && data.notes.size() <= 300
+        && data.active is bool;
+    }
+
     // A company cash or bank account.
     function validCompanyAccount(data) {
       return data.keys().hasOnly(['name', 'type', 'openingBalance', 'openingDate', 'active',
@@ -460,6 +476,7 @@ service cloud.firestore {
     // once, in full (its id is pay_{expenseId}).
     function validNewCompanyEntry(companyId, id, data) {
       return data.reversesId == ''
+        && !id.matches('^pur_.*')
         && data.amount > 0
         && (data.kind == 'expense'
           ? data.category != '' && data.vat >= 0 && data.vat <= data.amount
@@ -484,6 +501,8 @@ service cloud.firestore {
     function validCompanyReversal(companyId, id, data) {
       return data.reversesId != ''
         && id == 'rev_' + data.reversesId
+        // A supplier bill is undone by cancelling its receipt, so the stock goes with it.
+        && !data.reversesId.matches('^pur_.*')
         && get(companyEntryPath(companyId, data.reversesId)).data.reversesId == ''
         && data.kind == get(companyEntryPath(companyId, data.reversesId)).data.kind
         && data.date == get(companyEntryPath(companyId, data.reversesId)).data.date
@@ -1530,6 +1549,32 @@ service cloud.firestore {
         allow read: if isStaff(companyId)
           || (sameCompany(companyId) && isRole('distributor')
               && id.split('_')[0] == request.auth.token.distributorId);
+        allow write: if false;
+      }
+
+      // Who the company buys from. Owner and manager write them; the store reads
+      // them to receive goods. Never deleted (use active = false).
+      // Actions: purchase.read, masterData.write
+      match /suppliers/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow create: if isStaff(companyId) && areaOn('stock')
+          && validSupplier(request.resource.data);
+        allow update: if isStaff(companyId) && areaOn('stock')
+          && validSupplier(request.resource.data)
+          && !changesAny(['createdBy', 'createdAt']);
+        allow delete: if false;
+      }
+
+      // Purchase orders and what was received on them are written by the
+      // purchasing callables only, which move the stock and the bill with them.
+      // Actions: purchase.read, purchase.order, purchase.receive
+      match /purchaseOrders/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
+        allow write: if false;
+      }
+
+      match /purchaseReceipts/{id} {
+        allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
         allow write: if false;
       }
 

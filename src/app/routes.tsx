@@ -25,6 +25,19 @@ const RepAppPage = lazy(() =>
 const MaterialsPage = lazy(() =>
   import('../features/materials/MaterialsPage').then((m) => ({ default: m.MaterialsPage })),
 );
+const PurchasingPage = lazy(() =>
+  import('../features/purchasing/PurchasingPage').then((m) => ({ default: m.PurchasingPage })),
+);
+const PurchaseOrderFormPage = lazy(() =>
+  import('../features/purchasing/OrderFormPage').then((m) => ({
+    default: m.PurchaseOrderFormPage,
+  })),
+);
+const PurchaseOrderPage = lazy(() =>
+  import('../features/purchasing/OrderDetailPage').then((m) => ({
+    default: m.PurchaseOrderPage,
+  })),
+);
 const ProductionPage = lazy(() =>
   import('../features/production/ProductionPage').then((m) => ({ default: m.ProductionPage })),
 );
@@ -365,6 +378,20 @@ export const router = createBrowserRouter([
                     children: [
                       { path: 'materials', element: <MaterialsPage /> },
                       { path: 'production', element: <ProductionPage /> },
+                    ],
+                  },
+                  {
+                    element: <RequireRole roles={['owner', 'manager', 'store']} redirectTo="/" />,
+                    children: [
+                      { path: 'purchasing', element: <PurchasingPage /> },
+                      { path: 'purchasing/orders/:id', element: <PurchaseOrderPage /> },
+                    ],
+                  },
+                  {
+                    element: <RequireRole roles={['owner', 'manager']} redirectTo="/purchasing" />,
+                    children: [
+                      { path: 'purchasing/orders/new', element: <PurchaseOrderFormPage /> },
+                      { path: 'purchasing/orders/:id/edit', element: <PurchaseOrderFormPage /> },
                     ],
                   },
                   {

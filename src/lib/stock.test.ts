@@ -172,6 +172,8 @@ describe('movement types', () => {
       'adjustment',
       'opening',
       'production',
+      'purchase',
+      'purchase_cancel',
     ]);
     expect(isMovementType('writeoff')).toBe(true);
     expect(isMovementType('gift')).toBe(false);
