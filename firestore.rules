@@ -383,6 +383,88 @@ service cloud.firestore {
           'receiptPath', 'reversesId', 'createdBy', 'createdAt']);
     }
 
+    // A company cash or bank account.
+    function validCompanyAccount(data) {
+      return data.keys().hasOnly(['name', 'type', 'openingBalance', 'openingDate', 'active',
+          'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.type in ['cash', 'bank']
+        && data.openingBalance is int
+        && data.openingBalance >= -100000000000 && data.openingBalance <= 100000000000
+        && data.openingDate is string
+        && data.openingDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.active is bool;
+    }
+
+    function companyEntryPath(companyId, id) {
+      return /databases/$(database)/documents/companies/$(companyId)/companyEntries/$(id);
+    }
+
+    function isCompanyAccount(companyId, id) {
+      return exists(/databases/$(database)/documents/companies/$(companyId)/companyAccounts/$(id));
+    }
+
+    // The shape every company entry has. Mirrors src/lib/companyAccounts.ts.
+    function validCompanyEntry(data) {
+      return data.keys().hasOnly(['kind', 'date', 'amount', 'accountId', 'toAccountId', 'category',
+          'payee', 'note', 'vat', 'dueDate', 'refId', 'reversesId', 'createdBy', 'createdAt'])
+        && data.keys().hasAll(['kind', 'date', 'amount', 'accountId', 'toAccountId', 'category',
+          'payee', 'note', 'vat', 'dueDate', 'refId', 'reversesId', 'createdBy', 'createdAt'])
+        && data.kind in ['expense', 'payment', 'income', 'transfer', 'owner_in', 'owner_out']
+        && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.amount is int && data.amount != 0
+        && data.amount >= -100000000000 && data.amount <= 100000000000
+        && data.accountId is string && data.toAccountId is string
+        && data.category in ['', 'stock_purchase', 'salaries', 'transport', 'fuel', 'rent',
+          'utilities', 'marketing', 'sms', 'repairs', 'bank_charges', 'equipment', 'loan', 'tax',
+          'other']
+        && data.payee is string && data.payee.size() <= 120
+        && data.note is string && data.note.size() <= 300
+        && data.vat is int
+        && data.dueDate is string && data.dueDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && data.refId is string && data.reversesId is string;
+    }
+
+    // A first-hand entry: positive money, naming accounts that exist. Only an
+    // expense may be left unpaid (no account); a payment settles one such expense
+    // once, in full (its id is pay_{expenseId}).
+    function validNewCompanyEntry(companyId, id, data) {
+      return data.reversesId == ''
+        && data.amount > 0
+        && (data.kind == 'expense'
+          ? data.category != '' && data.vat >= 0 && data.vat <= data.amount
+          : data.category == '' && data.vat == 0)
+        && (data.accountId == ''
+          ? data.kind == 'expense'
+          : isCompanyAccount(companyId, data.accountId))
+        && (data.kind == 'transfer'
+          ? data.toAccountId != data.accountId && isCompanyAccount(companyId, data.toAccountId)
+          : data.toAccountId == '')
+        && (data.kind == 'payment'
+          ? id == 'pay_' + data.refId
+            && get(companyEntryPath(companyId, data.refId)).data.kind == 'expense'
+            && get(companyEntryPath(companyId, data.refId)).data.accountId == ''
+            && get(companyEntryPath(companyId, data.refId)).data.amount == data.amount
+            && !exists(companyEntryPath(companyId, 'rev_' + data.refId))
+          : data.refId == '');
+    }
+
+    // A reversal undoes one entry exactly, once (its id is rev_{entryId}), on
+    // the same date, so both the period and the account come out as before.
+    function validCompanyReversal(companyId, id, data) {
+      return data.reversesId != ''
+        && id == 'rev_' + data.reversesId
+        && get(companyEntryPath(companyId, data.reversesId)).data.reversesId == ''
+        && data.kind == get(companyEntryPath(companyId, data.reversesId)).data.kind
+        && data.date == get(companyEntryPath(companyId, data.reversesId)).data.date
+        && data.amount == -get(companyEntryPath(companyId, data.reversesId)).data.amount
+        && data.vat == -get(companyEntryPath(companyId, data.reversesId)).data.vat
+        && data.category == get(companyEntryPath(companyId, data.reversesId)).data.category
+        && data.accountId == get(companyEntryPath(companyId, data.reversesId)).data.accountId
+        && data.toAccountId == get(companyEntryPath(companyId, data.reversesId)).data.toAccountId
+        && data.refId == get(companyEntryPath(companyId, data.reversesId)).data.refId;
+    }
+
     // A stock location a client may name: store_{id}, dist_{id}, ret_{id} (a
     // distributor's market returns area) or a vehicle id. Customers (cust_) are
     // never a place where stock is kept. Mirrors parseLocation in
@@ -1347,6 +1429,36 @@ service cloud.firestore {
           || (sameCompany(companyId) && isRole('distributor')
               && id.split('_')[0] == request.auth.token.distributorId);
         allow write: if false;
+      }
+
+      // The company's own cash and bank accounts. Balances are never stored: they
+      // are worked out from the opening amount, companyEntries and distributor payments.
+      // Actions: accounts.read, accounts.write
+      match /companyAccounts/{id} {
+        allow read: if isStaff(companyId);
+        allow create: if isStaff(companyId)
+          && validCompanyAccount(request.resource.data)
+          && isCreator()
+          && request.resource.data.createdAt == request.time;
+        allow update: if isStaff(companyId)
+          && validCompanyAccount(request.resource.data)
+          && !changesAny(['type', 'createdBy', 'createdAt'])
+          && request.resource.data.updatedBy == request.auth.uid;
+        allow delete: if false;
+      }
+
+      // The company's book of money facts. Append only: a mistake is put right
+      // with a reversing entry, never an edit or a delete.
+      // Actions: accounts.read, accounts.write
+      match /companyEntries/{id} {
+        allow read: if isStaff(companyId);
+        allow create: if isStaff(companyId)
+          && validCompanyEntry(request.resource.data)
+          && isCreator()
+          && request.resource.data.createdAt == request.time
+          && (validNewCompanyEntry(companyId, id, request.resource.data)
+            || validCompanyReversal(companyId, id, request.resource.data));
+        allow update, delete: if false;
       }
 
       // Goods collected from a shop. The rep app creates the document once, as a fact
