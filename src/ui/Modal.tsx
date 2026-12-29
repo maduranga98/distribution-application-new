@@ -65,7 +65,11 @@ export function Modal({
             className="-mr-2 -mt-1"
           />
         </div>
-        {children && <div className="overflow-y-auto px-6 py-3">{children}</div>}
+        {children && (
+          <div className="relative min-h-0 overflow-y-auto overscroll-contain px-6 py-3">
+            {children}
+          </div>
+        )}
         {footer && <div className="flex justify-end gap-2 px-6 pb-5 pt-3">{footer}</div>}
       </div>
     </div>

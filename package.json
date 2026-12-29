@@ -22,6 +22,8 @@
     "platform-admin": "tsx scripts/create-platform-admin.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/noto-sans-sinhala": "^6.0.0",
     "@hookform/resolvers": "^7.0.13",
     "@tanstack/react-table": "^8.21.3",
     "firebase": "^10.14.1",

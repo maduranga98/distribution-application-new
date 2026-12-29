@@ -1,5 +1,7 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { t } from '../lib/i18n';
+import { BrandLogo, BrandMark } from '../ui/Logo';
 import { useReadySession } from './session-context';
 import { useAuth } from './auth-context';
 import { visibleGroups } from './navigation';
@@ -19,9 +21,16 @@ export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavPr
     off,
     companySeesShopData: company.companySeesShopData,
   });
+  const navRef = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+
+  // The menu is taller than most screens: keep the current page's entry in sight.
+  useEffect(() => {
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname]);
 
   return (
-    <nav aria-label={t('nav.label')} className="flex flex-col gap-4 px-3 py-4">
+    <nav ref={navRef} aria-label={t('nav.label')} className="flex flex-col gap-3 px-3 py-3">
       {groups.map((group, index) => (
         <div key={group.labelKey ?? group.items[0]?.to ?? index} className="flex flex-col gap-0.5">
           {group.labelKey &&
@@ -33,7 +42,7 @@ export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavPr
             ) : (
               <p
                 className={`px-3 pb-1 text-xs font-medium uppercase tracking-wide ${
-                  dark ? 'text-white/50' : 'text-neutral-400'
+                  dark ? 'text-white/80' : 'text-neutral-500'
                 }`}
               >
                 {t(group.labelKey)}
@@ -50,13 +59,13 @@ export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavPr
                 onClick={onNavigate}
                 title={collapsed ? label : undefined}
                 className={({ isActive }) =>
-                  `flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${
+                  `flex h-9 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${
                     collapsed ? 'justify-center' : ''
                   } ${
                     dark
                       ? isActive
-                        ? 'bg-white/15 text-white'
-                        : 'text-white/75 hover:bg-white/10 hover:text-white'
+                        ? 'bg-accent-700 text-white'
+                        : 'text-white/90 hover:bg-white/10 hover:text-white'
                       : isActive
                         ? 'bg-accent-50 text-accent-700'
                         : 'text-neutral-700 hover:bg-neutral-100'
@@ -76,14 +85,12 @@ export function SidebarNav({ collapsed, dark = false, onNavigate }: SidebarNavPr
 
 export function Brand({ collapsed }: { collapsed: boolean }) {
   return (
-    <div className="flex h-14 shrink-0 items-center gap-3 border-b border-white/15 px-4 text-white">
-      <span
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-sm font-bold text-accent-700"
-        aria-hidden="true"
-      >
-        D
-      </span>
-      {!collapsed && <span className="truncate text-sm font-semibold">{t('app.name')}</span>}
+    <div
+      className={`flex h-14 shrink-0 items-center border-b border-white/15 px-4 ${
+        collapsed ? 'justify-center' : ''
+      }`}
+    >
+      {collapsed ? <BrandMark reversed /> : <BrandLogo reversed />}
     </div>
   );
 }
@@ -91,12 +98,12 @@ export function Brand({ collapsed }: { collapsed: boolean }) {
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
-      className={`hidden print:hidden shrink-0 flex-col bg-accent-700 transition-[width] duration-200 md:flex ${
+      className={`hidden print:hidden shrink-0 flex-col bg-accent-600 transition-[width] duration-200 md:flex ${
         collapsed ? 'w-16' : 'w-64'
       }`}
     >
       <Brand collapsed={collapsed} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <SidebarNav collapsed={collapsed} dark />
       </div>
     </aside>
