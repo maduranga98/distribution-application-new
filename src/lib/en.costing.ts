@@ -27,6 +27,8 @@ export const costingEn = {
   'costing.recipe.none':
     'This product has no recipe, so the cost comes only from the costs you add below.',
   'costing.recipe.output': 'One batch makes {count} {unit}.',
+  'costing.recipe.add': 'Add recipe',
+  'costing.recipe.edit': 'Edit recipe',
   'costing.recipe.missing': 'Material no longer exists',
   'costing.extras.title': 'Packing, labour and other costs',
   'costing.extras.kind': 'Type',

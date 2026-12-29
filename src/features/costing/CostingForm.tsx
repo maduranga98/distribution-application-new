@@ -112,7 +112,7 @@ export function CostingForm({ product, costing, recipe, materials, mode }: Props
   return (
     <form onSubmit={submit} noValidate className="grid items-start gap-6 lg:grid-cols-3">
       <div className="flex flex-col gap-6 lg:col-span-2">
-        <RecipeCard breakdown={breakdown} unit={product.baseUnit} />
+        <RecipeCard breakdown={breakdown} unit={product.baseUnit} productId={product.id} />
         <ExtraLines control={control} />
         <Card title={t('costing.batch.title')}>
           <div className="grid gap-5 sm:grid-cols-3">

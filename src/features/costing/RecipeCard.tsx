@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { CostBreakdown } from '../../lib/costing';
 import { t } from '../../lib/i18n';
 import { formatMaterialQty } from '../../lib/materials';
@@ -5,12 +6,22 @@ import { formatLkr } from '../../lib/money';
 import { unitLabel, type BaseUnit } from '../../lib/units';
 import { Card } from '../../ui';
 
-type Props = { breakdown: CostBreakdown; unit: BaseUnit };
+type Props = { breakdown: CostBreakdown; unit: BaseUnit; productId: string };
 
 /** The raw materials of one batch, read from the product's recipe. */
-export function RecipeCard({ breakdown, unit }: Props) {
+export function RecipeCard({ breakdown, unit, productId }: Props) {
   return (
-    <Card title={t('costing.recipe.title')}>
+    <Card
+      title={t('costing.recipe.title')}
+      actions={
+        <Link
+          to={`/production?recipe=${encodeURIComponent(productId)}`}
+          className="text-sm font-medium text-accent-600 hover:text-accent-700"
+        >
+          {t(breakdown.outputQty === 0 ? 'costing.recipe.add' : 'costing.recipe.edit')}
+        </Link>
+      }
+    >
       {breakdown.outputQty === 0 ? (
         <p className="text-sm text-neutral-500">{t('costing.recipe.none')}</p>
       ) : (
