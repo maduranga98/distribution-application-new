@@ -4,12 +4,14 @@ import {
   connectFirestoreEmulator,
   getFirestore,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import { t } from './lib/i18n';
+import { savedCopyOff } from './lib/savedCopy';
 
 function requireEnv(name: keyof ImportMetaEnv): string {
   const value = import.meta.env[name];
@@ -38,7 +40,10 @@ export const auth = getAuth(app);
 
 export const db = isFirstInit
   ? initializeFirestore(app, {
-      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+      // A tab that could not start on the saved copy runs without it (lib/savedCopy.ts).
+      localCache: savedCopyOff()
+        ? memoryLocalCache()
+        : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
     })
   : getFirestore(app);
 
