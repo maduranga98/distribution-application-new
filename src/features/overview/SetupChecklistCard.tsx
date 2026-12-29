@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
 import { useReadySession } from '../../app/session-context';
+import { useDismissed } from '../../data/useDismissed';
 import { useSetupProgress } from '../../data/useSetupProgress';
 import { t } from '../../lib/i18n';
-import { Badge, Card, Spinner } from '../../ui';
+import { Badge, Card, IconButton } from '../../ui';
+import { CloseIcon } from '../../ui/icons';
 
 function CheckMark({ done }: { done: boolean }) {
   return (
@@ -27,29 +29,38 @@ function CheckMark({ done }: { done: boolean }) {
   );
 }
 
-/** First-run checklist. Items link to their module and tick as the data appears. */
+/**
+ * First-run checklist. Items link to their module and tick as the data appears.
+ * It goes away once every step is done, or when the user closes it.
+ */
 export function SetupChecklistCard() {
-  const { companyId, company } = useReadySession();
+  const { companyId, company, user } = useReadySession();
+  const [dismissed, dismiss] = useDismissed(`setup-dismissed:${companyId}:${user.uid}`);
   const progress = useSetupProgress(companyId, company.mode);
+
+  // Nothing while loading either, so a finished company never sees it flash past.
+  if (dismissed || progress.status === 'loading') return null;
+  if (progress.status === 'ready' && progress.complete) return null;
 
   return (
     <Card
       title={t('setup.title')}
       actions={
-        progress.status === 'ready' ? (
-          <Badge tone={progress.complete ? 'success' : 'neutral'}>
-            {progress.complete
-              ? t('setup.complete')
-              : t('setup.progress', { done: progress.doneCount, total: progress.items.length })}
-          </Badge>
-        ) : undefined
+        <div className="flex items-center gap-2">
+          {progress.status === 'ready' && (
+            <Badge>
+              {t('setup.progress', { done: progress.doneCount, total: progress.items.length })}
+            </Badge>
+          )}
+          <IconButton
+            label={t('setup.close')}
+            icon={<CloseIcon className="size-4" />}
+            onClick={dismiss}
+            className="-my-1 -mr-2 size-8"
+          />
+        </div>
       }
     >
-      {progress.status === 'loading' && (
-        <div className="flex justify-center py-6">
-          <Spinner label={t('common.loading')} />
-        </div>
-      )}
       {progress.status === 'error' && (
         <p role="alert" className="text-sm text-red-600">
           {t('setup.error')}
@@ -57,9 +68,7 @@ export function SetupChecklistCard() {
       )}
       {progress.status === 'ready' && (
         <>
-          <p className="mb-3 text-sm text-neutral-500">
-            {progress.complete ? t('setup.completeBody') : t('setup.intro')}
-          </p>
+          <p className="mb-3 text-sm text-neutral-500">{t('setup.intro')}</p>
           <ul className="divide-y divide-neutral-100">
             {progress.items.map((item) => (
               <li key={item.step}>
