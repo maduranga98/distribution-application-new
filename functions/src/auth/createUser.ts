@@ -5,12 +5,14 @@ import { callable } from '../observe/log';
 import { adminAuth, adminDb } from '../admin';
 import { PENDING_UID, assignRepCode, releaseRepCode, reserveRepCode } from '../team/repCodes';
 import { repLoginEmail } from '../team/repCode';
+import { reserveGeneratedRepCode } from '../team/generateRepCode';
 import { applyRepVehicle } from '../team/vehicles';
 import { readCaller } from './caller';
-import { generateTemporaryPassword } from './password';
+import { generateRepPassword, generateTemporaryPassword } from './password';
 import {
   canAdministerUsers,
   canCreateRole,
+  profileAllowsUser,
   resolveTargetScope,
   type Caller,
   type TargetScope,
@@ -95,7 +97,7 @@ export const createUser = onCall<unknown, Promise<CreateUserResult>>(
       throw new HttpsError('permission-denied', 'You cannot create users.');
     }
     const input: CreateUserInput = parseInput(createUserSchema, request.data);
-    if (!canCreateRole(caller.role, input.role)) {
+    if (!canCreateRole(caller.role, input.role) || !profileAllowsUser(caller, input.role)) {
       throw new HttpsError('permission-denied', `You cannot create ${input.role} users.`);
     }
 
@@ -110,7 +112,16 @@ export const createUser = onCall<unknown, Promise<CreateUserResult>>(
     });
     await assertScopeInCompany(db, caller.companyId, input.role, scope);
 
-    const repCode = input.role === 'rep' ? (input.repCode ?? null) : null;
+    // A rep code left blank is generated; either way it is reserved before the account exists.
+    let repCode: string | null = null;
+    if (input.role === 'rep') {
+      if (input.repCode) {
+        repCode = input.repCode;
+        await reserveRepCode(db, caller.companyId, repCode, PENDING_UID);
+      } else {
+        repCode = await reserveGeneratedRepCode(db, caller.companyId, PENDING_UID);
+      }
+    }
     const loginEmail = repCode ? repLoginEmail(caller.companyId, repCode) : (input.email ?? '');
 
     // The vehicle is attached after the account exists, so claims and the vehicle
@@ -126,9 +137,7 @@ export const createUser = onCall<unknown, Promise<CreateUserResult>>(
       createdBy: caller.uid,
     };
 
-    if (repCode) await reserveRepCode(db, caller.companyId, repCode, PENDING_UID);
-
-    const temporaryPassword = generateTemporaryPassword();
+    const temporaryPassword = repCode ? generateRepPassword() : generateTemporaryPassword();
     let uid: string;
     try {
       uid = await createAuthAccount(loginEmail, input.displayName, temporaryPassword);

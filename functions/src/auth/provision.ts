@@ -12,13 +12,16 @@ export type NewUser = {
   distributorId: string | null;
   vehicleId: string | null;
   createdBy: string;
+  /** Areas switched off by an access profile. */
+  off?: readonly string[];
 };
 
 /** Custom claims for a user: the only source of identity for rules and functions. */
-export function claimsFor(user: NewUser): Record<string, string> {
-  const claims: Record<string, string> = { companyId: user.companyId, role: user.role };
+export function claimsFor(user: NewUser): Record<string, string | string[]> {
+  const claims: Record<string, string | string[]> = { companyId: user.companyId, role: user.role };
   if (user.distributorId) claims.distributorId = user.distributorId;
   if (user.vehicleId) claims.vehicleId = user.vehicleId;
+  if (user.off && user.off.length > 0) claims.off = [...user.off];
   return claims;
 }
 

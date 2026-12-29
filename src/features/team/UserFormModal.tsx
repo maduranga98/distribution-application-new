@@ -1,6 +1,9 @@
 import { useId, useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useCan } from '../../app/useCan';
+import { setUserAccess } from '../../data/accessApi';
+import { useAccessProfiles } from '../../data/useAccessProfiles';
+import type { Role } from '../../lib/access';
 import { setRepRoutes } from '../../data/routesWrite';
 import { apiErrorCode, createTeamUser, updateTeamUser } from '../../data/teamApi';
 import { t } from '../../lib/i18n';
@@ -43,6 +46,8 @@ type Props = {
   /** The user to edit, or null to create one. */
   user: TeamUser | null;
   data: TeamData;
+  /** Limits the roles offered; defaults to every role the caller may create. */
+  roles?: readonly Role[];
   /** Called with the temporary password of a newly created user. */
   onCreated: (credentials: Credentials) => void;
 };
@@ -56,7 +61,7 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((item) => b.includes(item));
 }
 
-function FormModal({ onClose, user, data, onCreated }: Props) {
+function FormModal({ onClose, user, data, roles, onCreated }: Props) {
   const { companyId, actor } = useTeamContext();
   const canCreate = useCan('user.create');
   const toast = useToast();
@@ -78,7 +83,10 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
     resolver: schemaResolver<UserFormValues>(userFormSchema),
     defaultValues: user
       ? userToFormValues(user, originalRoutes)
-      : emptyUserValues(distributors.fixedId ?? ''),
+      : emptyUserValues(
+          distributors.fixedId ?? '',
+          assignableRoles(actor.role).filter((item) => roles?.includes(item) ?? true)[0],
+        ),
     mode: 'onTouched',
   });
   const {
@@ -91,10 +99,16 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
   const role = useWatch({ control, name: 'role' });
   const distributorId = useWatch({ control, name: 'distributorId' });
   const isRep = role === 'rep';
+  const takesProfile = actor.role === 'owner' && (role === 'manager' || role === 'store');
+  const profiles = useAccessProfiles(takesProfile ? companyId : null);
+  const [profileId, setProfileId] = useState(user?.accessProfileId ?? '');
+  const profileChanged = takesProfile && profileId !== (user?.accessProfileId ?? '');
   const editingRep = user?.role === 'rep';
 
   const roleOptions = useMemo(() => {
-    const allowed: CreatableRole[] = [...assignableRoles(actor.role)];
+    const allowed: CreatableRole[] = assignableRoles(actor.role).filter(
+      (item) => roles?.includes(item) ?? true,
+    );
     const base = user
       ? editingRep
         ? ['rep' as const]
@@ -105,7 +119,7 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
         ? [...base, user.role as CreatableRole]
         : base;
     return list.map((value) => ({ value, label: roleLabel(value) }));
-  }, [actor.role, user, editingRep]);
+  }, [actor.role, user, editingRep, roles]);
 
   const vehicleOptions = vehicles
     .filter(
@@ -137,7 +151,7 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
       if (user) {
         const payload = buildUpdatePayload(user, values);
         const routesChanged = rep && !sameSet(values.routeIds, originalRoutes);
-        if (!payload && !routesChanged) {
+        if (!payload && !routesChanged && !profileChanged) {
           toast.show(t('team.form.nothingChanged'));
           onClose();
           return;
@@ -146,6 +160,7 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
         if (routesChanged) {
           await setRepRoutes(companyId, actor.uid, user.uid, routes, values.routeIds);
         }
+        if (profileChanged) await setUserAccess(user.uid, profileId || null);
         toast.show(t('team.form.saved'), { tone: 'success' });
         onClose();
         return;
@@ -158,6 +173,13 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
           await setRepRoutes(companyId, actor.uid, created.uid, routes, values.routeIds);
         } catch {
           routeWarning = true;
+        }
+      }
+      if (profileChanged) {
+        try {
+          await setUserAccess(created.uid, profileId || null);
+        } catch {
+          toast.show(t('access.assignFailed'), { tone: 'error' });
         }
       }
       onClose();
@@ -228,7 +250,7 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
                 label={t('team.form.repCode')}
                 hint={t('team.form.repCodeHint')}
                 error={fieldError(errors.repCode)}
-                required
+                required={editingRep}
               >
                 <Input
                   autoComplete="off"
@@ -249,6 +271,18 @@ function FormModal({ onClose, user, data, onCreated }: Props) {
                   autoComplete="off"
                   disabled={Boolean(user)}
                   {...register('email')}
+                />
+              </FormField>
+            )}
+            {takesProfile && (
+              <FormField label={t('access.label')} hint={t('access.hint')}>
+                <Select
+                  value={profileId}
+                  onChange={(event) => setProfileId(event.target.value)}
+                  options={[
+                    { value: '', label: t('access.full') },
+                    ...readyRows(profiles).map((item) => ({ value: item.id, label: item.name })),
+                  ]}
                 />
               </FormField>
             )}

@@ -1,5 +1,6 @@
 import { logger } from 'firebase-functions/v2';
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
+import { CALLABLE_AREAS, readOff, type Area } from '../auth/areas';
 
 /**
  * Structured logging for every callable and trigger. Each entry is one JSON
@@ -41,6 +42,12 @@ function identityOf(request: CallableRequest<unknown>): Identity {
   };
 }
 
+function assertAreaOn(off: readonly string[], area: Area): void {
+  if (off.includes(area)) {
+    throw new HttpsError('permission-denied', 'Your access profile does not allow this.');
+  }
+}
+
 /**
  * Wraps a callable handler: logs one structured entry per call (success,
  * client error or internal error) and turns an unexpected exception into a
@@ -55,6 +62,8 @@ export function callable<T>(
     const started = Date.now();
     const who = identityOf(request);
     try {
+      const area = CALLABLE_AREAS[name];
+      if (area) assertAreaOn(readOff(request.auth?.token.off), area);
       const result = await handler(request);
       logger.info(`${name} ok`, {
         fn: name,

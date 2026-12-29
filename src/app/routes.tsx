@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { Navigate, Outlet, createBrowserRouter, useLocation } from 'react-router-dom';
+import { Outlet, createBrowserRouter, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './ErrorBoundary';
 import { RouteError } from './RouteError';
 import { StatusScreen } from './StatusScreen';
@@ -193,6 +193,12 @@ const ClaimDetailPage = lazy(() =>
 const CashbookPage = lazy(() =>
   import('../features/cashbook/CashbookPage').then((m) => ({ default: m.CashbookPage })),
 );
+const RepsPage = lazy(() =>
+  import('../features/team/RepsPage').then((m) => ({ default: m.RepsPage })),
+);
+const CompanyTeamPage = lazy(() =>
+  import('../features/team/CompanyTeamPage').then((m) => ({ default: m.CompanyTeamPage })),
+);
 const TargetsRoutePage = lazy(() =>
   import('../features/team/TargetsPage').then((m) => ({ default: m.TargetsRoutePage })),
 );
@@ -368,7 +374,9 @@ export const router = createBrowserRouter([
                     element: <RequireRole roles={['distributor']} redirectTo="/team" />,
                     children: [{ path: 'team/targets', element: <TargetsRoutePage /> }],
                   },
-                  { path: 'reps', element: <Navigate to="/team" replace /> },
+                  { path: 'reps', element: <RepsPage /> },
+                  { path: 'company-team', element: <CompanyTeamPage /> },
+                  { path: 'fleet', element: <TeamPage fleet /> },
                   {
                     element: <RequireRole roles={['owner', 'manager']} redirectTo="/" />,
                     children: [{ path: 'accounts', element: <AccountsPage /> }],

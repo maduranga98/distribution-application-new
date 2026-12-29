@@ -3,6 +3,7 @@ import { onIdTokenChanged, signOut as firebaseSignOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import { useClaimsWatcher } from '../data/useClaimsWatcher';
 import { isRole } from '../lib/access';
+import { readAreas } from '../lib/accessAreas';
 import { t } from '../lib/i18n';
 import { AuthContext, type AuthUser, type AuthValue, type Claims } from './auth-context';
 
@@ -23,6 +24,7 @@ function parseClaims(claims: Record<string, unknown>): Claims {
     distributorId: stringClaim(claims.distributorId),
     vehicleId: stringClaim(claims.vehicleId),
     platformAdmin: claims.platformAdmin === true,
+    off: readAreas(claims.off),
   };
 }
 

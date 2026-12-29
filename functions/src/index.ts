@@ -55,6 +55,9 @@ export {
   listUserSignIns,
   resetUserPassword,
   updateUser,
+  deleteAccessProfile,
+  saveAccessProfile,
+  setUserAccess,
 } from './team';
 export {
   approveStockAdjust,

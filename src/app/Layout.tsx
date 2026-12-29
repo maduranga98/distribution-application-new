@@ -10,6 +10,7 @@ import { SessionLoading } from './SessionLoading';
 import { Sidebar, SidebarNav } from './Sidebar';
 import { StatusScreen } from './StatusScreen';
 import { TopBar } from './TopBar';
+import { useAuth } from './auth-context';
 import { findNavItem, isNavItemVisible } from './navigation';
 import { useReadySession, useSession } from './session-context';
 import { useMediaQuery } from './useMediaQuery';
@@ -23,11 +24,13 @@ function Shell() {
   const [navOpen, setNavOpen] = useState(false);
   const collapsed = collapsedChoice ?? !isDesktop;
 
+  const off = useAuth().claims?.off;
   const item = findNavItem(pathname);
   const allowed =
     !item ||
     isNavItemVisible(item, role, company.mode, {
       companySeesShopData: company.companySeesShopData,
+      off,
     });
 
   return (

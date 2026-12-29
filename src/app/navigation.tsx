@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { Area } from '../lib/accessAreas';
 import { canAccess, type Access, type CompanyMode, type Role } from '../lib/access';
 import { customerAccess } from '../lib/customerAccess';
 import type { MessageKey } from '../lib/i18n';
@@ -27,12 +28,22 @@ import {
 } from '../ui/icons';
 
 /** Company settings that decide whether a nav item is shown. */
-export type NavFlags = { companySeesShopData: boolean };
+export type NavFlags = {
+  companySeesShopData: boolean;
+  /** Areas the user's access profile has switched off. */
+  off?: readonly Area[];
+};
 
 export type NavItem = Access & {
   to: string;
   titleKey: MessageKey;
   icon: ComponentType<IconProps>;
+  /** Hidden when the user's access profile switches this area off. */
+  area?: Area;
+  /** Only for users no access profile restricts. */
+  unrestrictedOnly?: boolean;
+  /** Shown in the menu to these roles only; other allowed roles may still open the route. */
+  menuRoles?: readonly Role[];
   /** A further test on top of roles and modes, for items that depend on company settings. */
   visible?: (role: Role, mode: CompanyMode, flags: NavFlags) => boolean;
 };
@@ -70,6 +81,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       {
         to: '/orders',
+        area: 'orders',
         titleKey: 'nav.orders',
         icon: OrdersIcon,
         roles: ['owner', 'manager', 'store', 'distributor'],
@@ -77,6 +89,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/grn',
+        area: 'orders',
         titleKey: 'nav.grn',
         icon: GrnIcon,
         roles: ['owner', 'manager', 'store', 'distributor'],
@@ -84,6 +97,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/stock',
+        area: 'stock',
         titleKey: 'nav.stock',
         icon: StockIcon,
         roles: [...COMPANY_STAFF, 'store', 'distributor'],
@@ -91,6 +105,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/loading',
+        area: 'reps',
         titleKey: 'nav.loading',
         icon: LoadingIcon,
         roles: STAFF_AND_DISTRIBUTOR,
@@ -98,6 +113,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/closings',
+        area: 'reps',
         titleKey: 'nav.closings',
         icon: ClosingsIcon,
         roles: STAFF_AND_DISTRIBUTOR,
@@ -105,6 +121,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/market-returns',
+        area: 'stock',
         titleKey: 'nav.marketReturns',
         icon: MarketReturnsIcon,
         roles: STAFF_AND_DISTRIBUTOR,
@@ -112,6 +129,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/bills',
+        area: 'orders',
         titleKey: 'nav.bills',
         icon: BillsIcon,
         roles: [...COMPANY_STAFF, 'distributor'],
@@ -119,6 +137,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/sms',
+        area: 'settings',
         titleKey: 'nav.sms',
         icon: MessageIcon,
         roles: COMPANY_STAFF,
@@ -127,15 +146,45 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     ],
   },
   {
-    labelKey: 'nav.group.masterData',
+    labelKey: 'nav.group.people',
     items: [
       {
         to: '/distributors',
+        area: 'distributors',
         titleKey: 'nav.distributors',
         icon: DistributorsIcon,
         roles: COMPANY_STAFF,
         modes: PRINCIPAL_ONLY,
       },
+      {
+        to: '/reps',
+        area: 'reps',
+        titleKey: 'nav.salesReps',
+        icon: RepsIcon,
+        roles: COMPANY_STAFF,
+        modes: ALL_MODES,
+      },
+      {
+        to: '/company-team',
+        titleKey: 'nav.companyTeam',
+        icon: CustomersIcon,
+        unrestrictedOnly: true,
+        roles: COMPANY_STAFF,
+        modes: ALL_MODES,
+      },
+      {
+        to: '/fleet',
+        area: 'reps',
+        titleKey: 'nav.fleet',
+        icon: LoadingIcon,
+        roles: COMPANY_STAFF,
+        modes: ALL_MODES,
+      },
+    ],
+  },
+  {
+    labelKey: 'nav.group.masterData',
+    items: [
       {
         // The distributor's own profile. In direct mode the profile is the company
         // settings page, so the item is hidden.
@@ -147,6 +196,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/products',
+        area: 'products',
         titleKey: 'nav.products',
         icon: ProductsIcon,
         roles: [...COMPANY_STAFF, 'store'],
@@ -154,6 +204,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/stores',
+        area: 'products',
         titleKey: 'nav.stores',
         icon: StoresIcon,
         roles: [...COMPANY_STAFF, 'store'],
@@ -161,6 +212,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/customers',
+        area: 'distributors',
         titleKey: 'nav.customers',
         icon: CustomersIcon,
         roles: [...COMPANY_STAFF, 'distributor'],
@@ -173,6 +225,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         to: '/team',
         titleKey: 'nav.team',
         icon: RepsIcon,
+        // Staff use Sales reps, Company team and Vehicles; /team still opens rep pages for them.
+        menuRoles: ['distributor'],
         roles: [...COMPANY_STAFF, 'distributor'],
         modes: ALL_MODES,
       },
@@ -184,6 +238,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       {
         // The company's own books. In direct mode the company is the distributor and uses the cash book.
         to: '/accounts',
+        area: 'finance',
         titleKey: 'nav.accounts',
         icon: AccountsIcon,
         roles: COMPANY_STAFF,
@@ -191,6 +246,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/payments',
+        area: 'finance',
         titleKey: 'nav.payments',
         icon: PaymentsIcon,
         roles: [...COMPANY_STAFF, 'distributor'],
@@ -198,6 +254,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/balances',
+        area: 'finance',
         titleKey: 'nav.balances',
         icon: BalancesIcon,
         roles: [...COMPANY_STAFF, 'distributor'],
@@ -205,6 +262,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       {
         to: '/cashbook',
+        area: 'finance',
         titleKey: 'nav.cashbook',
         icon: CashbookIcon,
         roles: STAFF_AND_DISTRIBUTOR,
@@ -227,6 +285,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       {
         to: '/settings',
+        area: 'settings',
         titleKey: 'nav.settings',
         icon: SettingsIcon,
         roles: COMPANY_STAFF,
@@ -243,6 +302,9 @@ export function isNavItemVisible(
   mode: CompanyMode,
   flags: NavFlags,
 ): boolean {
+  const off = flags.off ?? [];
+  if (item.area && off.includes(item.area)) return false;
+  if (item.unrestrictedOnly && off.length > 0) return false;
   return canAccess(item, role, mode) && (item.visible?.(role, mode, flags) ?? true);
 }
 
@@ -250,7 +312,10 @@ export function isNavItemVisible(
 export function visibleGroups(role: Role, mode: CompanyMode, flags: NavFlags): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => isNavItemVisible(item, role, mode, flags)),
+    items: group.items.filter(
+      (item) =>
+        (item.menuRoles?.includes(role) ?? true) && isNavItemVisible(item, role, mode, flags),
+    ),
   })).filter((group) => group.items.length > 0);
 }
 

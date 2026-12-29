@@ -53,10 +53,10 @@ describe('createUserSchema', () => {
     expect(parsed.dailyCashLimit).toBe(0);
   });
 
-  it('needs a rep code for a rep and an email for everyone else', () => {
-    expect(() =>
-      parseInput(createUserSchema, { email: 'a@b.co', displayName: 'Alice', role: 'rep' }),
-    ).toThrow(/repCode/);
+  it('lets a rep code be left out and needs an email for everyone else', () => {
+    expect(
+      parseInput(createUserSchema, { displayName: 'Alice', role: 'rep' }).repCode,
+    ).toBeUndefined();
     expect(() => parseInput(createUserSchema, { displayName: 'Alice', role: 'store' })).toThrow(
       /email/,
     );
