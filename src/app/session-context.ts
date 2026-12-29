@@ -6,10 +6,10 @@ import type { AuthUser } from './auth-context';
 export type SessionUser = AuthUser;
 
 export type Session =
-  | { status: 'loading' }
+  | { status: 'loading'; signOut: () => Promise<void> }
   | { status: 'signed-out' }
   | { status: 'no-access'; signOut: () => Promise<void> }
-  | { status: 'error'; message: string }
+  | { status: 'error'; message: string; signOut: () => Promise<void> }
   | {
       status: 'ready';
       user: SessionUser;

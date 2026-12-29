@@ -1,3 +1,5 @@
+import { isBrokenFirestore, turnSavedCopyOff } from './savedCopy';
+
 /**
  * One place that every unexpected UI error goes through. Today it writes a
  * structured line to the console; to send errors to a collector, call it from
@@ -17,6 +19,11 @@ export function reportError(error: unknown, context: Record<string, string> = {}
 
 /** Reports errors that React cannot catch: async failures and unhandled promise rejections. */
 export function installGlobalErrorReporting(): void {
-  window.addEventListener('error', (event) => reportError(event.error ?? event.message));
-  window.addEventListener('unhandledrejection', (event) => reportError(event.reason));
+  const report = (error: unknown) => {
+    reportError(error);
+    // No reload here: the user may be typing. The next one starts on a working client.
+    if (isBrokenFirestore(error)) turnSavedCopyOff();
+  };
+  window.addEventListener('error', (event) => report(event.error ?? event.message));
+  window.addEventListener('unhandledrejection', (event) => report(event.reason));
 }

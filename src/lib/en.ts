@@ -51,6 +51,13 @@ export const en = {
   'user.menu': 'User menu',
   'user.signOut': 'Sign out',
 
+  'session.stuck.signIn.title': 'Sign-in is not responding',
+  'session.stuck.account.title': 'Your company account is not loading',
+  'session.stuck.body':
+    'Check the internet connection, close other tabs of this site, then reload.',
+  'session.reload': 'Reload',
+  'session.error.noCompany':
+    'This login belongs to a company that is not in the database (ID {companyId}).',
   'session.loading': 'Loading your workspace',
   'session.signedOut.title': 'You are signed out',
   'session.signedOut.body': 'Sign in to open the dashboard.',
