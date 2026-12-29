@@ -1,3 +1,4 @@
+import { accountsEn } from './en.accounts';
 import { loadingEn } from './en.loading';
 import { platformEn } from './en.platform';
 import { closingsEn } from './en.closings';
@@ -13,6 +14,7 @@ export const en = {
   ...closingsEn,
   ...marketReturnsEn,
   ...cashbookEn,
+  ...accountsEn,
   ...loadingEn,
   ...platformEn,
   'app.name': 'Company Dashboard',

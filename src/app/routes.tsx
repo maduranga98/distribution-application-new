@@ -22,6 +22,9 @@ const LoginPage = lazy(() =>
 const RepAppPage = lazy(() =>
   import('../features/auth/RepAppPage').then((m) => ({ default: m.RepAppPage })),
 );
+const AccountsPage = lazy(() =>
+  import('../features/accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })),
+);
 const AddStockPage = lazy(() =>
   import('../features/stock/AddStockPage').then((m) => ({ default: m.AddStockPage })),
 );
@@ -366,6 +369,10 @@ export const router = createBrowserRouter([
                     children: [{ path: 'team/targets', element: <TargetsRoutePage /> }],
                   },
                   { path: 'reps', element: <Navigate to="/team" replace /> },
+                  {
+                    element: <RequireRole roles={['owner', 'manager']} redirectTo="/" />,
+                    children: [{ path: 'accounts', element: <AccountsPage /> }],
+                  },
                   { path: 'payments', element: <PaymentsPage /> },
                   { path: 'payments/new', element: <RecordPaymentPage /> },
                   { path: 'payments/cheques', element: <ChequesPage /> },
