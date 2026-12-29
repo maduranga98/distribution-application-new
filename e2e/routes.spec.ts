@@ -30,15 +30,18 @@ test('a route is planned and its day is followed', async ({ page }) => {
     owner,
   );
   const rep = (await root.collection('users').where('role', '==', 'rep').get()).docs[0]!.id;
-  await root.collection('routes').doc('town').set({
-    name: 'Kandy town',
-    code: 'TOWN',
-    distributorId: 'self',
-    area: 'Kandy',
-    repIds: [rep],
-    visitDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
-    active: true,
-  });
+  await root
+    .collection('routes')
+    .doc('town')
+    .set({
+      name: 'Kandy town',
+      code: 'TOWN',
+      distributorId: 'self',
+      area: 'Kandy',
+      repIds: [rep],
+      visitDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+      active: true,
+    });
   const shops = ['City Stores', 'Hill Bakery', 'Lake Grocery'];
   for (const [index, name] of shops.entries()) {
     await root
