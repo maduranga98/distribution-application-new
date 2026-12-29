@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
+import { Link } from 'react-router-dom';
 import { reverseExpense } from '../../data/companyAccountsWrite';
 import {
   CATEGORY_KEYS,
@@ -12,6 +13,7 @@ import {
 import { formatDate } from '../../lib/dates';
 import { t } from '../../lib/i18n';
 import { centsToDecimal, formatLkr } from '../../lib/money';
+import { isPurchaseBill } from '../../lib/purchasing';
 import { Badge, Button, ConfirmDialog, DataTable, useToast } from '../../ui';
 import { PayModal } from './PayModal';
 
@@ -86,9 +88,18 @@ export function ExpensesTab({ companyId, uid, entries, accounts }: Props) {
                   {t('accounts.pay')}
                 </Button>
               )}
-              <Button size="sm" variant="ghost" onClick={() => setReversing(row.original)}>
-                {t('accounts.reverse')}
-              </Button>
+              {isPurchaseBill(row.original.id) ? (
+                <Link
+                  to="/purchasing?tab=bills"
+                  className="self-center text-sm font-medium text-accent-700 hover:underline"
+                >
+                  {t('accounts.expenses.fromPurchasing')}
+                </Link>
+              ) : (
+                <Button size="sm" variant="ghost" onClick={() => setReversing(row.original)}>
+                  {t('accounts.reverse')}
+                </Button>
+              )}
             </div>
           ),
       },

@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useReadySession } from '../../app/session-context';
 import { postMaterialMovement } from '../../data/materialsApi';
 import { t, type MessageKey } from '../../lib/i18n';
@@ -163,6 +164,11 @@ export function MaterialMoveModal({
             onChange={(event) => setQuantity(event.target.value)}
           />
         </FormField>
+        {kind === 'receive' && session.company.mode === 'principal' && (
+          <Link to="/purchasing" className="text-sm font-medium text-accent-700 hover:underline">
+            {t('materials.move.usePurchasing')}
+          </Link>
+        )}
         {kind === 'receive' && (
           <div className="grid gap-5 sm:grid-cols-2">
             <FormField label={t('materials.move.supplier')}>

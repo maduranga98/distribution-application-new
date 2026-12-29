@@ -123,6 +123,15 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         area: 'stock',
       },
       {
+        // Buying into company stock; what is owed is paid from Accounts.
+        to: '/purchasing',
+        area: 'stock',
+        titleKey: 'nav.purchasing',
+        icon: GrnIcon,
+        roles: [...COMPANY_STAFF, 'store'],
+        modes: PRINCIPAL_ONLY,
+      },
+      {
         to: '/loading',
         area: 'reps',
         titleKey: 'nav.loading',

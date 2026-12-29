@@ -31,6 +31,8 @@ function referenceLabel(movement: StockMovement): string {
       return t('stock.ref.invoice');
     case 'order':
       return t('stock.ref.order');
+    case 'purchase':
+      return t('stock.ref.purchase');
     case 'load':
       return t('stock.ref.load');
     default:

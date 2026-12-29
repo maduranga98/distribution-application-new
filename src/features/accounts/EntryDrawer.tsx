@@ -139,6 +139,11 @@ export function EntryDrawer({ companyId, uid, accounts, onClose }: Props) {
             />
           </FormField>
         )}
+        {expense && category === 'stock_purchase' && (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            {t('accounts.form.usePurchasing')}
+          </p>
+        )}
         <FormField label={t('accounts.form.amount')} required>
           <MoneyInput value={amount} onChange={setAmount} />
         </FormField>

@@ -31,6 +31,8 @@ const ACTION_AREAS: Partial<Record<Action, Area>> = {
   'stock.adjust': 'stock',
   'costing.manage': 'products',
   'material.move': 'stock',
+  'purchase.order': 'stock',
+  'purchase.receive': 'stock',
   'payment.create': 'finance',
   'accounts.write': 'finance',
   'credit.manage': 'finance',
