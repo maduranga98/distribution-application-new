@@ -135,7 +135,7 @@ const changeableId = z
 
 /**
  * Reps sign in with a rep code (their login email is made from it), everyone
- * else with an email. Exactly one of the two is required, by role.
+ * else with an email. A rep code left out is generated; only reps have one.
  */
 export const createUserSchema = z
   .object({
@@ -149,12 +149,7 @@ export const createUserSchema = z
     dailyCashLimit: dailyCashLimit.default(0),
   })
   .superRefine((value, context) => {
-    if (value.role === 'rep') {
-      if (!value.repCode) {
-        context.addIssue({ code: 'custom', path: ['repCode'], message: 'A rep code is required.' });
-      }
-      return;
-    }
+    if (value.role === 'rep') return;
     if (!value.email) {
       context.addIssue({ code: 'custom', path: ['email'], message: 'An email is required.' });
     }

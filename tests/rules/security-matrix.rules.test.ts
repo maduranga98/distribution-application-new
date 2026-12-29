@@ -71,6 +71,18 @@ const MATRIX: Entry[] = [
     readers: STAFF,
     clientWritable: true,
   },
+  {
+    path: '/companyAccounts/a1',
+    data: { name: 'A', type: 'cash' },
+    readers: STAFF,
+    clientWritable: true,
+  },
+  {
+    path: '/companyEntries/e1',
+    data: { kind: 'expense' },
+    readers: STAFF,
+    clientWritable: true,
+  },
   { path: '/categories/c1', data: { name: 'C' }, readers: EVERYONE_A, clientWritable: true },
   { path: '/brands/b1', data: { name: 'B' }, readers: EVERYONE_A, clientWritable: true },
   { path: '/priceLists/pl1', data: { name: 'L' }, readers: EVERYONE_A, clientWritable: true },

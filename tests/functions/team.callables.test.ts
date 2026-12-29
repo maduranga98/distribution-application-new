@@ -166,17 +166,22 @@ describe('creating a rep', () => {
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
   });
 
-  it('refuses bad rep codes and needs a code instead of an email', async () => {
+  it('makes a four digit code and a six digit password when no code is given', async () => {
+    const first = await create(owner, { role: 'rep', distributorId: 'dist-1' });
+    const second = await create(owner, { role: 'rep', distributorId: 'dist-1' });
+    expect(first.repCode).toMatch(/^[1-9]\d{3}$/);
+    expect(second.repCode).not.toBe(first.repCode);
+    expect(first.temporaryPassword).toMatch(/^\d{6}$/);
+    await expect(signIn(first.email, first.temporaryPassword)).resolves.toBeTruthy();
+  });
+
+  it('refuses bad rep codes', async () => {
     for (const bad of ['AB', 'ABCDE', 'A B', 'a-b']) {
       await rejects(
         create(owner, { role: 'rep', repCode: bad, distributorId: 'dist-1' }),
         'INVALID_ARGUMENT',
       );
     }
-    await rejects(
-      create(owner, { role: 'rep', email: email('no-code'), distributorId: 'dist-1' }),
-      'INVALID_ARGUMENT',
-    );
   });
 
   it('does not keep the code when the distributor is unknown', async () => {
@@ -370,6 +375,36 @@ describe('vehicles and reps', () => {
     expect((await userDoc(company.companyId, rep.uid)).get('vehicleId')).toBeNull();
     const vehicle = await adminDb().doc(`companies/${company.companyId}/vehicles/veh-1b`).get();
     expect(vehicle.get('repId')).toBeNull();
+  });
+});
+
+describe('access profiles', () => {
+  it('lets only the owner make them, applies them to claims and enforces them', async () => {
+    const manager = await create(owner, { role: 'manager', email: email('limited') });
+    const profile = await call<{ id: string }>(
+      'saveAccessProfile',
+      { name: 'No reps', off: ['reps'] },
+      owner,
+    );
+    let token = await signIn(manager.email, manager.temporaryPassword);
+    await rejects(call('saveAccessProfile', { name: 'Mine', off: [] }, token), 'PERMISSION_DENIED');
+    await rejects(
+      call('setUserAccess', { uid: manager.uid, profileId: null }, token),
+      'PERMISSION_DENIED',
+    );
+
+    await call('setUserAccess', { uid: manager.uid, profileId: profile.id }, owner);
+    const claims = (await adminAuth().getUser(manager.uid)).customClaims;
+    expect(claims?.off).toEqual(['reps']);
+    token = await signIn(manager.email, manager.temporaryPassword);
+    await rejects(create(token, { role: 'rep', distributorId: 'dist-1' }), 'PERMISSION_DENIED');
+    await rejects(create(token, { role: 'store', email: email('sneaky') }), 'PERMISSION_DENIED');
+    await rejects(call('deleteAccessProfile', { id: profile.id }, owner), 'FAILED_PRECONDITION');
+
+    await call('saveAccessProfile', { id: profile.id, name: 'All', off: [] }, owner);
+    expect((await adminAuth().getUser(manager.uid)).customClaims?.off).toBeUndefined();
+    await call('setUserAccess', { uid: manager.uid, profileId: null }, owner);
+    await call('deleteAccessProfile', { id: profile.id }, owner);
   });
 });
 

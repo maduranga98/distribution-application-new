@@ -1,4 +1,5 @@
 import { HttpsError } from 'firebase-functions/v2/https';
+import type { Area } from './areas';
 import { SELF_DISTRIBUTOR_ID, type CompanyMode, type CreatableRole, type Role } from './roles';
 
 /** The verified identity of whoever called a function (from custom claims). */
@@ -7,10 +8,25 @@ export type Caller = {
   companyId: string;
   role: Role;
   distributorId: string | null;
+  /** Areas an access profile has switched off (managers and store users only). */
+  off?: readonly Area[];
 };
 
 /** Roles that may call createUser and setUserActive. */
 const USER_ADMIN_ROLES: readonly Role[] = ['owner', 'manager', 'distributor'];
+
+/**
+ * Whether the caller's access profile lets them administer users of this role.
+ * Reps and distributor logins belong to their own areas. A restricted user can
+ * never create or change company staff, so a profile cannot be worked around by
+ * making a less restricted account.
+ */
+export function profileAllowsUser(caller: Caller, target: Role): boolean {
+  const off = caller.off ?? [];
+  if (target === 'rep') return !off.includes('reps');
+  if (target === 'distributor') return !off.includes('distributors');
+  return off.length === 0;
+}
 
 /**
  * Who may create which role.
@@ -46,6 +62,7 @@ export type TargetUser = {
  */
 export function canSetActive(caller: Caller, target: TargetUser): boolean {
   if (caller.uid === target.uid || target.role === 'owner') return false;
+  if (!profileAllowsUser(caller, target.role)) return false;
   switch (caller.role) {
     case 'owner':
       return true;

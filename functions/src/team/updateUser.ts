@@ -2,6 +2,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { callable } from '../observe/log';
 import { adminAuth, adminDb } from '../admin';
+import { readOff } from '../auth/areas';
 import { readCaller } from '../auth/caller';
 import { loadCompanyMode } from '../auth/createUser';
 import { canAdministerUsers, canChangeRole, canEditUser } from '../auth/policy';
@@ -105,6 +106,11 @@ export const updateUser = onCall<unknown, Promise<UpdateUserResult>>(
       changes.repCode = newCode;
       changes.email = repLoginEmail(caller.companyId, newCode);
     }
+    const staffRole = newRole === 'manager' || newRole === 'store';
+    if (newRole && !staffRole) {
+      changes.accessProfileId = null;
+      changes.accessOff = [];
+    }
     if (newRole) {
       changes.role = newRole;
       changes.claimsUpdatedAt = FieldValue.serverTimestamp();
@@ -126,6 +132,7 @@ export const updateUser = onCall<unknown, Promise<UpdateUserResult>>(
           distributorId: newRole === 'manager' || newRole === 'store' ? null : distributorId,
           vehicleId: null,
           createdBy: caller.uid,
+          off: staffRole ? readOff(snapshot.get('accessOff')) : [],
         }),
       );
       if (newRole === 'manager' || newRole === 'store') {

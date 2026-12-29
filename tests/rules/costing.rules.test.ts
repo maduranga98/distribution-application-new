@@ -50,6 +50,12 @@ describe('product costings', () => {
     }
   });
 
+  it('refuses a manager whose profile has products switched off', async () => {
+    const claims = { ...USERS.managerA.claims, off: ['products'] };
+    const db = env.authenticatedContext(USERS.managerA.uid, claims).firestore();
+    await assertFails(db.doc(PATH).set(costing('managerA')));
+  });
+
   it('refuses a malformed costing and any delete', async () => {
     await assertFails(write('ownerA', { extrasQty: 0 }));
     await assertFails(write('ownerA', { markupBp: 1.5 }));

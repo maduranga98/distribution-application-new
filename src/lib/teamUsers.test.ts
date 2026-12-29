@@ -133,8 +133,15 @@ describe('userFormSchema', () => {
     expect(result.repCode).toBe('AB1');
   });
 
+  it('allows an empty rep code, which is then generated', () => {
+    expect(firstIssue(values({ repCode: '' }))).toBeNull();
+    expect(buildCreatePayload(userFormSchema.parse(values({ repCode: '' })))).not.toHaveProperty(
+      'repCode',
+    );
+  });
+
   it('rejects bad rep codes', () => {
-    for (const repCode of ['', 'AB', 'ABCDE', 'A B', 'A-B']) {
+    for (const repCode of ['AB', 'ABCDE', 'A B', 'A-B']) {
       expect(firstIssue(values({ repCode }))).toEqual({
         path: 'repCode',
         message: 'team.error.repCode',

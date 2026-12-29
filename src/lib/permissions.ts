@@ -55,6 +55,8 @@ export const PERMISSIONS = {
     'cashbook.read',
     'material.read',
     'material.move',
+    'accounts.read',
+    'accounts.write',
   ],
   manager: [
     'dashboard.open',
@@ -100,6 +102,8 @@ export const PERMISSIONS = {
     'cashbook.read',
     'material.read',
     'material.move',
+    'accounts.read',
+    'accounts.write',
   ],
   store: [
     'dashboard.open',

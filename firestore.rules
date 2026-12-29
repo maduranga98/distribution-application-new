@@ -52,6 +52,13 @@ service cloud.firestore {
       return hasClaim('role') && request.auth.token.role in roles;
     }
 
+    // An access profile can switch areas of the company app off for a manager or
+    // store user (the `off` claim). Client writes of that area are then refused.
+    // Mirrors src/lib/accessAreas.ts and functions/src/auth/areas.ts.
+    function areaOn(area) {
+      return !(area in request.auth.token.get('off', []));
+    }
+
     // The document is scoped to the caller's own distributor.
     function sameDistributor(data) {
       return hasClaim('distributorId')
@@ -406,6 +413,88 @@ service cloud.firestore {
         && data.lines is list && data.lines.size() >= 1 && data.lines.size() <= 50;
     }
 
+    // A company cash or bank account.
+    function validCompanyAccount(data) {
+      return data.keys().hasOnly(['name', 'type', 'openingBalance', 'openingDate', 'active',
+          'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.type in ['cash', 'bank']
+        && data.openingBalance is int
+        && data.openingBalance >= -100000000000 && data.openingBalance <= 100000000000
+        && data.openingDate is string
+        && data.openingDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.active is bool;
+    }
+
+    function companyEntryPath(companyId, id) {
+      return /databases/$(database)/documents/companies/$(companyId)/companyEntries/$(id);
+    }
+
+    function isCompanyAccount(companyId, id) {
+      return exists(/databases/$(database)/documents/companies/$(companyId)/companyAccounts/$(id));
+    }
+
+    // The shape every company entry has. Mirrors src/lib/companyAccounts.ts.
+    function validCompanyEntry(data) {
+      return data.keys().hasOnly(['kind', 'date', 'amount', 'accountId', 'toAccountId', 'category',
+          'payee', 'note', 'vat', 'dueDate', 'refId', 'reversesId', 'createdBy', 'createdAt'])
+        && data.keys().hasAll(['kind', 'date', 'amount', 'accountId', 'toAccountId', 'category',
+          'payee', 'note', 'vat', 'dueDate', 'refId', 'reversesId', 'createdBy', 'createdAt'])
+        && data.kind in ['expense', 'payment', 'income', 'transfer', 'owner_in', 'owner_out']
+        && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.amount is int && data.amount != 0
+        && data.amount >= -100000000000 && data.amount <= 100000000000
+        && data.accountId is string && data.toAccountId is string
+        && data.category in ['', 'stock_purchase', 'salaries', 'transport', 'fuel', 'rent',
+          'utilities', 'marketing', 'sms', 'repairs', 'bank_charges', 'equipment', 'loan', 'tax',
+          'other']
+        && data.payee is string && data.payee.size() <= 120
+        && data.note is string && data.note.size() <= 300
+        && data.vat is int
+        && data.dueDate is string && data.dueDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && data.refId is string && data.reversesId is string;
+    }
+
+    // A first-hand entry: positive money, naming accounts that exist. Only an
+    // expense may be left unpaid (no account); a payment settles one such expense
+    // once, in full (its id is pay_{expenseId}).
+    function validNewCompanyEntry(companyId, id, data) {
+      return data.reversesId == ''
+        && data.amount > 0
+        && (data.kind == 'expense'
+          ? data.category != '' && data.vat >= 0 && data.vat <= data.amount
+          : data.category == '' && data.vat == 0)
+        && (data.accountId == ''
+          ? data.kind == 'expense'
+          : isCompanyAccount(companyId, data.accountId))
+        && (data.kind == 'transfer'
+          ? data.toAccountId != data.accountId && isCompanyAccount(companyId, data.toAccountId)
+          : data.toAccountId == '')
+        && (data.kind == 'payment'
+          ? id == 'pay_' + data.refId
+            && get(companyEntryPath(companyId, data.refId)).data.kind == 'expense'
+            && get(companyEntryPath(companyId, data.refId)).data.accountId == ''
+            && get(companyEntryPath(companyId, data.refId)).data.amount == data.amount
+            && !exists(companyEntryPath(companyId, 'rev_' + data.refId))
+          : data.refId == '');
+    }
+
+    // A reversal undoes one entry exactly, once (its id is rev_{entryId}), on
+    // the same date, so both the period and the account come out as before.
+    function validCompanyReversal(companyId, id, data) {
+      return data.reversesId != ''
+        && id == 'rev_' + data.reversesId
+        && get(companyEntryPath(companyId, data.reversesId)).data.reversesId == ''
+        && data.kind == get(companyEntryPath(companyId, data.reversesId)).data.kind
+        && data.date == get(companyEntryPath(companyId, data.reversesId)).data.date
+        && data.amount == -get(companyEntryPath(companyId, data.reversesId)).data.amount
+        && data.vat == -get(companyEntryPath(companyId, data.reversesId)).data.vat
+        && data.category == get(companyEntryPath(companyId, data.reversesId)).data.category
+        && data.accountId == get(companyEntryPath(companyId, data.reversesId)).data.accountId
+        && data.toAccountId == get(companyEntryPath(companyId, data.reversesId)).data.toAccountId
+        && data.refId == get(companyEntryPath(companyId, data.reversesId)).data.refId;
+    }
+
     // A stock location a client may name: store_{id}, dist_{id}, ret_{id} (a
     // distributor's market returns area) or a vehicle id. Customers (cust_) are
     // never a place where stock is kept. Mirrors parseLocation in
@@ -684,7 +773,7 @@ service cloud.firestore {
       // Action: settings.update
       allow read: if sameCompany(companyId);
       allow create, delete: if false;
-      allow update: if isStaff(companyId)
+      allow update: if isStaff(companyId) && areaOn('settings')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'settings'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
@@ -720,19 +809,27 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Access profiles (name and switched-off areas). Written by the
+      // saveAccessProfile and deleteAccessProfile functions, for the owner.
+      // Action: user.read
+      match /accessProfiles/{id} {
+        allow read: if isStaff(companyId);
+        allow write: if false;
+      }
+
       // Master data: read by every role in the company, written by owner and manager.
       // Never deleted (use active = false).
       // Actions: masterData.read, masterData.write
       match /products/{id} {
         allow read: if sameCompany(companyId);
-        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow create, update: if sameCompany(companyId) && areaOn('products') && isAnyRole(['owner', 'manager']);
         allow delete: if false;
 
         // Create-only price history: who changed which prices, and when.
         // `old` and `new` hold only the prices that changed. Staff only.
         match /priceHistory/{entryId} {
           allow read: if isStaff(companyId);
-          allow create: if isStaff(companyId) && validPriceHistory();
+          allow create: if isStaff(companyId) && areaOn('products') && validPriceHistory();
           allow update, delete: if false;
         }
       }
@@ -742,7 +839,8 @@ service cloud.firestore {
       // Action: costing.manage
       match /productCostings/{productId} {
         allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
-        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager'])
+        allow create, update: if sameCompany(companyId) && areaOn('products')
+          && isAnyRole(['owner', 'manager'])
           && request.resource.data.keys().hasOnly([
             'extrasQty', 'extras', 'wastageBp', 'markupBp', 'updatedAt', 'updatedBy'])
           && request.resource.data.extrasQty is int
@@ -761,13 +859,13 @@ service cloud.firestore {
       // deleted (use active = false). Actions: masterData.read, masterData.write
       match /categories/{id} {
         allow read: if sameCompany(companyId);
-        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow create, update: if sameCompany(companyId) && areaOn('products') && isAnyRole(['owner', 'manager']);
         allow delete: if false;
       }
 
       match /brands/{id} {
         allow read: if sameCompany(companyId);
-        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow create, update: if sameCompany(companyId) && areaOn('products') && isAnyRole(['owner', 'manager']);
         allow delete: if false;
       }
 
@@ -775,18 +873,18 @@ service cloud.firestore {
       // stays with active = false) and its create-only price history.
       match /priceLists/{id} {
         allow read: if sameCompany(companyId);
-        allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+        allow create, update: if sameCompany(companyId) && areaOn('products') && isAnyRole(['owner', 'manager']);
         allow delete: if false;
 
         match /items/{itemId} {
           allow read: if sameCompany(companyId);
-          allow create, update: if sameCompany(companyId) && isAnyRole(['owner', 'manager']);
+          allow create, update: if sameCompany(companyId) && areaOn('products') && isAnyRole(['owner', 'manager']);
           allow delete: if false;
         }
 
         match /priceHistory/{entryId} {
           allow read: if isStaff(companyId);
-          allow create: if isStaff(companyId) && validPriceHistory();
+          allow create: if isStaff(companyId) && areaOn('products') && validPriceHistory();
           allow update, delete: if false;
         }
       }
@@ -795,11 +893,11 @@ service cloud.firestore {
       // company) is never deactivated or re-flagged by a client.
       match /stores/{id} {
         allow read: if sameCompany(companyId);
-        allow create: if sameCompany(companyId)
+        allow create: if sameCompany(companyId) && areaOn('products')
           && isAnyRole(['owner', 'manager'])
           && request.resource.data.get('isDefault', false) == false
           && isCreator();
-        allow update: if sameCompany(companyId)
+        allow update: if sameCompany(companyId) && areaOn('products')
           && isAnyRole(['owner', 'manager'])
           && !changesAny(['isDefault', 'createdBy', 'createdAt', 'distributorId'])
           && !(resource.data.get('isDefault', false) == true
@@ -813,8 +911,10 @@ service cloud.firestore {
       // Actions: material.read, masterData.write
       match /rawMaterials/{id} {
         allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
-        allow create: if isStaff(companyId) && validRawMaterial(request.resource.data);
-        allow update: if isStaff(companyId) && validRawMaterial(request.resource.data)
+        allow create: if isStaff(companyId) && areaOn('stock')
+          && validRawMaterial(request.resource.data);
+        allow update: if isStaff(companyId) && areaOn('stock')
+          && validRawMaterial(request.resource.data)
           && !changesAny(['unit', 'createdBy', 'createdAt']);
         allow delete: if false;
       }
@@ -837,7 +937,7 @@ service cloud.firestore {
       // Actions: material.read, masterData.write
       match /recipes/{productId} {
         allow read: if sameCompany(companyId) && isAnyRole(['owner', 'manager', 'store']);
-        allow create, update: if isStaff(companyId)
+        allow create, update: if isStaff(companyId) && areaOn('stock')
           && validRecipe(productId, request.resource.data);
         allow delete: if false;
       }
@@ -858,13 +958,13 @@ service cloud.firestore {
         );
         // The 'self' distributor of a direct-mode company is made by createCompany
         // and setCompanyMode only; a client never creates it or flags another as self.
-        allow create: if sameCompany(companyId)
+        allow create: if sameCompany(companyId) && areaOn('distributors')
           && isAnyRole(['owner', 'manager'])
           && id != 'self'
           && !hasAnyKey(request.resource.data, ['balance', 'isSelf']);
         // A distributor with a non-zero balance cannot be deactivated. (Open
         // orders are checked by the dashboard; rules cannot query them.)
-        allow update: if sameCompany(companyId)
+        allow update: if sameCompany(companyId) && areaOn('distributors')
           && isAnyRole(['owner', 'manager'])
           && !changesAny(['balance', 'isSelf'])
           && !(resource.data.get('active', true) != false
@@ -874,7 +974,7 @@ service cloud.firestore {
         // balance, credit limit, trade discount, payment terms, code, active or isSelf.
         // The changed keys must all be in the list, so any other change is refused.
         // Action: distributor.updateContact
-        allow update: if sameCompany(companyId)
+        allow update: if sameCompany(companyId) && areaOn('distributors')
           && isRole('distributor')
           && hasClaim('distributorId')
           && request.auth.token.distributorId == id
@@ -897,7 +997,7 @@ service cloud.firestore {
         allow read: if canReadScoped(companyId, resource.data)
           || (sameCompany(companyId) && isRole('store'))
           || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
-        allow create: if sameCompany(companyId)
+        allow create: if sameCompany(companyId) && areaOn('reps')
           && request.resource.data.locationType == 'vehicle'
           && request.resource.data.locationId == id
           && !id.matches('^ret_.*')
@@ -906,7 +1006,7 @@ service cloud.firestore {
             isAnyRole(['owner', 'manager'])
             || (isRole('distributor') && sameDistributor(request.resource.data))
           );
-        allow update: if sameCompany(companyId)
+        allow update: if sameCompany(companyId) && areaOn('reps')
           && !changesAny(['repId', 'locationId', 'locationType', 'distributorId'])
           && (
             isAnyRole(['owner', 'manager'])
@@ -922,14 +1022,14 @@ service cloud.firestore {
       match /routes/{id} {
         allow read: if canReadScoped(companyId, resource.data)
           || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
-        allow create: if sameCompany(companyId)
+        allow create: if sameCompany(companyId) && areaOn('reps')
           && request.resource.data.name is string
           && request.resource.data.repIds is list
           && (
             isAnyRole(['owner', 'manager'])
             || (isRole('distributor') && sameDistributor(request.resource.data))
           );
-        allow update: if sameCompany(companyId)
+        allow update: if sameCompany(companyId) && areaOn('reps')
           && !changesAny(['distributorId'])
           && (
             isAnyRole(['owner', 'manager'])
@@ -967,14 +1067,14 @@ service cloud.firestore {
         // The credit hold fields (creditHold, creditHoldReason, creditHoldBy,
         // creditHoldAt) are written only by the setCreditHold function, which
         // audits every change. No client may create or change them.
-        allow create: if sameCompany(companyId)
+        allow create: if sameCompany(companyId) && areaOn('distributors')
           && !hasAnyKey(request.resource.data, ['balance', 'lastBillAt', 'creditHold', 'creditHoldReason', 'creditHoldBy', 'creditHoldAt'])
           && (
             isAnyRole(['owner', 'manager'])
             || (isRole('distributor') && sameDistributor(request.resource.data))
             || (isRole('rep') && validRepOutlet(request.resource.data))
           );
-        allow update: if sameCompany(companyId)
+        allow update: if sameCompany(companyId) && areaOn('distributors')
           && !changesAny(['balance', 'lastBillAt', 'distributorId', 'creditHold', 'creditHoldReason', 'creditHoldBy', 'creditHoldAt'])
           && (
             isAnyRole(['owner', 'manager'])
@@ -993,14 +1093,14 @@ service cloud.firestore {
         allow read: if canReadScoped(companyId, resource.data)
           || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data)
             && resource.data.get('createdBy', '') == request.auth.uid);
-        allow create: if sameCompany(companyId)
+        allow create: if sameCompany(companyId) && areaOn('finance')
           && validFollowUp(request.resource.data)
           && isCreator()
           && (
             isAnyRole(['owner', 'manager'])
             || (isAnyRole(['distributor', 'rep']) && sameDistributor(request.resource.data))
           );
-        allow update: if sameCompany(companyId)
+        allow update: if sameCompany(companyId) && areaOn('finance')
           && validFollowUp(request.resource.data)
           && !changesAny(['distributorId', 'customerId', 'createdBy', 'createdAt', 'type', 'balanceAtPromise'])
           && (
@@ -1018,7 +1118,7 @@ service cloud.firestore {
       // Actions: customer.read, customer.write
       match /customerRequests/{id} {
         allow read: if canReadOwnScoped(companyId, resource.data);
-        allow create: if sameCompany(companyId)
+        allow create: if sameCompany(companyId) && areaOn('distributors')
           && isRole('rep')
           && sameDistributor(request.resource.data)
           && repOwns(request.resource.data)
@@ -1027,7 +1127,7 @@ service cloud.firestore {
           && request.resource.data.draft is map
           && request.resource.data.createdAt == request.time
           && !hasAnyKey(request.resource.data, ['customerId', 'reviewedBy', 'reviewedAt', 'rejectReason']);
-        allow update: if sameCompany(companyId)
+        allow update: if sameCompany(companyId) && areaOn('distributors')
           && resource.data.status == 'pending_approval'
           && request.resource.data.status in ['approved', 'rejected']
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -1083,7 +1183,7 @@ service cloud.firestore {
       // put right with another one. The balance function applies each and audits it.
       match /balanceAdjustments/{id} {
         allow read: if canReadScoped(companyId, resource.data);
-        allow create: if sameCompany(companyId) && (
+        allow create: if sameCompany(companyId) && areaOn('finance') && (
           (validOpeningAdjustment(request.resource.data)
             && (
               isAnyRole(['owner', 'manager'])
@@ -1160,7 +1260,7 @@ service cloud.firestore {
           || (sameCompany(companyId) && isRole('distributor') && sameDistributor(resource.data)
             && (resource.data.status in ['sent', 'approved', 'rejected', 'cancelled']
               || isDirectMode(companyId)));
-        allow create: if sameCompany(companyId)
+        allow create: if sameCompany(companyId) && areaOn('orders')
           && validGrnDraft(request.resource.data)
           && isCreator()
           && request.resource.data.createdAt == request.time
@@ -1168,7 +1268,7 @@ service cloud.firestore {
             isAnyRole(['owner', 'manager', 'store'])
             || (isRole('distributor') && sameDistributor(request.resource.data))
           );
-        allow update: if sameCompany(companyId)
+        allow update: if sameCompany(companyId) && areaOn('orders')
           && resource.data.status == 'draft'
           && validGrnDraft(request.resource.data)
           && !changesAny(['status', 'createdBy', 'createdAt'])
@@ -1203,7 +1303,7 @@ service cloud.firestore {
       // Actions: payment.read, payment.create
       match /payments/{id} {
         allow read: if canReadOwnScoped(companyId, resource.data);
-        allow create: if sameCompany(companyId)
+        allow create: if sameCompany(companyId) && areaOn('finance')
           && validPayment(request.resource.data)
           && (
             (request.resource.data.type == 'customer' && (
@@ -1278,7 +1378,7 @@ service cloud.firestore {
         allow read: if canReadScoped(companyId, resource.data)
           || (sameCompany(companyId) && isRole('store'))
           || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data));
-        allow create: if sameCompany(companyId) && (
+        allow create: if sameCompany(companyId) && areaOn('stock') && (
           (isAnyRole(['owner', 'manager', 'store']) && validManualMovement(companyId, request.resource.data))
           || (isRole('distributor') && validDistributorMovement(companyId, request.resource.data))
         );
@@ -1383,7 +1483,7 @@ service cloud.firestore {
       match /stocktakes/{id} {
         allow read: if canReadScoped(companyId, resource.data);
         allow create, delete: if false;
-        allow update: if sameCompany(companyId)
+        allow update: if sameCompany(companyId) && areaOn('stock')
           && (isAnyRole(['owner', 'manager'])
             || (isRole('distributor') && sameDistributor(resource.data)))
           && resource.data.status == 'counting'
@@ -1431,6 +1531,36 @@ service cloud.firestore {
           || (sameCompany(companyId) && isRole('distributor')
               && id.split('_')[0] == request.auth.token.distributorId);
         allow write: if false;
+      }
+
+      // The company's own cash and bank accounts. Balances are never stored: they
+      // are worked out from the opening amount, companyEntries and distributor payments.
+      // Actions: accounts.read, accounts.write
+      match /companyAccounts/{id} {
+        allow read: if isStaff(companyId);
+        allow create: if isStaff(companyId) && areaOn('finance')
+          && validCompanyAccount(request.resource.data)
+          && isCreator()
+          && request.resource.data.createdAt == request.time;
+        allow update: if isStaff(companyId) && areaOn('finance')
+          && validCompanyAccount(request.resource.data)
+          && !changesAny(['type', 'createdBy', 'createdAt'])
+          && request.resource.data.updatedBy == request.auth.uid;
+        allow delete: if false;
+      }
+
+      // The company's book of money facts. Append only: a mistake is put right
+      // with a reversing entry, never an edit or a delete.
+      // Actions: accounts.read, accounts.write
+      match /companyEntries/{id} {
+        allow read: if isStaff(companyId);
+        allow create: if isStaff(companyId) && areaOn('finance')
+          && validCompanyEntry(request.resource.data)
+          && isCreator()
+          && request.resource.data.createdAt == request.time
+          && (validNewCompanyEntry(companyId, id, request.resource.data)
+            || validCompanyReversal(companyId, id, request.resource.data));
+        allow update, delete: if false;
       }
 
       // Goods collected from a shop. The rep app creates the document once, as a fact

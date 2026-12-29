@@ -406,6 +406,24 @@ const PROBES: Partial<Record<Action, Probe>> = {
     }),
   'closing.read': (db) => db.doc(`${A}/repShortages/x1`).get(),
   'cashbook.read': (db) => db.doc(`${A}/cashbook/x1`).get(),
+  'accounts.read': (db) => db.doc(`${A}/companyEntries/x1`).get(),
+  'accounts.write': (db, uid) =>
+    db.doc(`${A}/companyEntries/probe`).set({
+      kind: 'expense',
+      date: '2026-12-12',
+      amount: 1_000,
+      accountId: '',
+      toAccountId: '',
+      category: 'rent',
+      payee: '',
+      note: '',
+      vat: 0,
+      dueDate: '',
+      refId: '',
+      reversesId: '',
+      createdBy: uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }),
   // A distributor's own expense; every other role is refused by the same document.
   'cashbook.write': (db, uid) =>
     db.doc(`${A}/expenses/probe`).set({

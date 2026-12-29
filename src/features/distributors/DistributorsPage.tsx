@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useCan } from '../../app/useCan';
 import { useReadySession } from '../../app/session-context';
@@ -15,8 +15,9 @@ import {
 import { t } from '../../lib/i18n';
 import { centsToDecimal, formatLkr } from '../../lib/money';
 import { SETTINGS_DEFAULTS } from '../../lib/settings';
-import { Button, DataTable, PageHeader, Select } from '../../ui';
+import { Button, DataTable, PageHeader, Select, Tabs } from '../../ui';
 import { DistributorFormModal } from './DistributorFormModal';
+import { DistributorLogins } from './DistributorLogins';
 import { StatusBadge } from './StatusBadge';
 
 function buildColumns(): ColumnDef<Distributor>[] {
@@ -71,6 +72,8 @@ export function DistributorsPage() {
   const [creating, setCreating] = useState(false);
   const [status, setStatus] = useState<StatusFilter>('all');
   const [area, setArea] = useState('');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'logins' ? 'logins' : 'list';
 
   const columns = useMemo(() => buildColumns(), []);
   const all = useMemo(() => (state.status === 'ready' ? state.distributors : []), [state]);
@@ -101,42 +104,56 @@ export function DistributorsPage() {
           ) : undefined
         }
       />
-      <DataTable
-        columns={columns}
-        data={filtered}
-        loading={state.status === 'loading'}
-        error={state.status === 'error' ? state.message : undefined}
-        emptyTitle={all.length === 0 ? t('distributors.empty.title') : t('table.noResults')}
-        emptyDescription={all.length === 0 ? t('distributors.empty.body') : undefined}
-        emptyAction={all.length === 0 ? newButton : undefined}
-        exportFileName="distributors"
-        getRowId={(row) => row.id}
-        onRowClick={(row) => navigate(`/distributors/${row.id}`)}
-        toolbar={
-          <>
-            <div className="w-40">
-              <Select
-                aria-label={t('distributors.filter.status')}
-                value={status}
-                onChange={(event) => setStatus(event.target.value as StatusFilter)}
-                options={[
-                  { value: 'all', label: t('distributors.filter.all') },
-                  { value: 'active', label: t('distributors.status.active') },
-                  { value: 'inactive', label: t('distributors.status.inactive') },
-                ]}
+      <Tabs
+        aria-label={t('distributors.title')}
+        value={tab}
+        onChange={(value) => setParams(value === 'list' ? {} : { tab: value }, { replace: true })}
+        items={[
+          {
+            value: 'list',
+            label: t('distributors.tab.list'),
+            content: (
+              <DataTable
+                columns={columns}
+                data={filtered}
+                loading={state.status === 'loading'}
+                error={state.status === 'error' ? state.message : undefined}
+                emptyTitle={all.length === 0 ? t('distributors.empty.title') : t('table.noResults')}
+                emptyDescription={all.length === 0 ? t('distributors.empty.body') : undefined}
+                emptyAction={all.length === 0 ? newButton : undefined}
+                exportFileName="distributors"
+                getRowId={(row) => row.id}
+                onRowClick={(row) => navigate(`/distributors/${row.id}`)}
+                toolbar={
+                  <>
+                    <div className="w-40">
+                      <Select
+                        aria-label={t('distributors.filter.status')}
+                        value={status}
+                        onChange={(event) => setStatus(event.target.value as StatusFilter)}
+                        options={[
+                          { value: 'all', label: t('distributors.filter.all') },
+                          { value: 'active', label: t('distributors.status.active') },
+                          { value: 'inactive', label: t('distributors.status.inactive') },
+                        ]}
+                      />
+                    </div>
+                    <div className="w-44">
+                      <Select
+                        aria-label={t('distributors.filter.area')}
+                        value={area}
+                        onChange={(event) => setArea(event.target.value)}
+                        placeholder={t('distributors.filter.allAreas')}
+                        options={areas.map((item) => ({ value: item, label: item }))}
+                      />
+                    </div>
+                  </>
+                }
               />
-            </div>
-            <div className="w-44">
-              <Select
-                aria-label={t('distributors.filter.area')}
-                value={area}
-                onChange={(event) => setArea(event.target.value)}
-                placeholder={t('distributors.filter.allAreas')}
-                options={areas.map((item) => ({ value: item, label: item }))}
-              />
-            </div>
-          </>
-        }
+            ),
+          },
+          { value: 'logins', label: t('distributors.tab.logins'), content: <DistributorLogins /> },
+        ]}
       />
       <DistributorFormModal
         open={creating}

@@ -1,4 +1,5 @@
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
+import { readOff } from './areas';
 import type { Caller } from './policy';
 import { isRole } from './roles';
 
@@ -10,7 +11,9 @@ export function readCaller(request: CallableRequest<unknown>): Caller {
   if (typeof companyId !== 'string' || !companyId || !isRole(role)) {
     throw new HttpsError('permission-denied', 'Your account is not linked to a company.');
   }
+  const off = readOff(auth.token.off);
   return {
+    ...(off.length > 0 ? { off } : {}),
     uid: auth.uid,
     companyId,
     role,

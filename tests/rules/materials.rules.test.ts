@@ -4,7 +4,7 @@ import {
   assertSucceeds,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { COMPANY_A, as, createEnv, type UserKey } from './helpers';
+import { COMPANY_A, USERS, as, createEnv, type UserKey } from './helpers';
 
 let env: RulesTestEnvironment;
 const A = `companies/${COMPANY_A}`;
@@ -84,5 +84,14 @@ describe('raw materials', () => {
     await assertFails(doc('storeA', 'recipes/p1').update({ outputQty: 1 }));
     await assertFails(doc('ownerA', 'recipes/p2').set(recipe));
     await assertFails(doc('ownerA', 'productions/r2').set({ productId: 'p1', qty: 1 }));
+  });
+
+  it('refuses changes from a user whose stock area is switched off', async () => {
+    const db = env
+      .authenticatedContext(USERS.managerA.uid, { ...USERS.managerA.claims, off: ['stock'] })
+      .firestore();
+    await assertFails(db.doc(`${A}/rawMaterials/m1`).update({ cost: 1 }));
+    await assertFails(db.doc(`${A}/recipes/p1`).update({ outputQty: 2 }));
+    await assertSucceeds(db.doc(`${A}/rawMaterials/m1`).get());
   });
 });

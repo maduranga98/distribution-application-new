@@ -4,6 +4,10 @@ import {
   assertSucceeds,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
+
+const serverTimestamp = () => firebase.firestore.FieldValue.serverTimestamp();
 import { COMPANY_A, COMPANY_B, as, createEnv, type UserKey } from './helpers';
 
 const A = `companies/${COMPANY_A}`;
@@ -246,5 +250,45 @@ describe('routes', () => {
     const db = as(env, 'distributorA1').firestore();
     await assertSucceeds(db.doc(`${A}/customers/c-d1`).update({ routeOrder: 2 }));
     await assertFails(db.doc(`${A}/customers/c-d2`).update({ routeOrder: 2 }));
+  });
+});
+
+describe('access profiles', () => {
+  const restricted = (off: string[]) =>
+    env
+      .authenticatedContext('manager-a', { companyId: COMPANY_A, role: 'manager', off })
+      .firestore();
+
+  it('refuses writes in a switched-off area only', async () => {
+    await assertFails(
+      restricted(['products']).doc(`${A}/categories/c1`).set({ name: 'Drinks', active: true }),
+    );
+    await assertSucceeds(
+      restricted(['finance']).doc(`${A}/categories/c1`).set({ name: 'Drinks', active: true }),
+    );
+    await assertFails(restricted(['reps']).doc(`${A}/routes/r-d1`).update({ name: 'R9' }));
+    await assertSucceeds(restricted([]).doc(`${A}/routes/r-d1`).update({ name: 'R9' }));
+  });
+
+  it('keeps the company accounts from a manager without finance', async () => {
+    const account = {
+      name: 'Till',
+      type: 'cash',
+      openingBalance: 0,
+      openingDate: '2026-12-01',
+      active: true,
+      createdBy: 'manager-a',
+      createdAt: serverTimestamp(),
+    };
+    await assertFails(restricted(['finance']).doc(`${A}/companyAccounts/a1`).set(account));
+    await assertSucceeds(restricted(['stock']).doc(`${A}/companyAccounts/a1`).set(account));
+  });
+
+  it('lets staff read profiles and nobody write them', async () => {
+    await assertSucceeds(as(env, 'managerA').firestore().doc(`${A}/accessProfiles/p1`).get());
+    await assertFails(as(env, 'storeA').firestore().doc(`${A}/accessProfiles/p1`).get());
+    await assertFails(
+      as(env, 'ownerA').firestore().doc(`${A}/accessProfiles/p1`).set({ name: 'x', off: [] }),
+    );
   });
 });

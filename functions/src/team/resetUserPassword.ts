@@ -4,7 +4,7 @@ import { callable } from '../observe/log';
 import { adminAuth, adminDb } from '../admin';
 import { readCaller } from '../auth/caller';
 import { loadCompanyMode } from '../auth/createUser';
-import { generateTemporaryPassword } from '../auth/password';
+import { generateRepPassword, generateTemporaryPassword } from '../auth/password';
 import { canAdministerUsers, canEditUser } from '../auth/policy';
 import { isRole } from '../auth/roles';
 import { parseInput, resetUserPasswordSchema } from '../auth/schemas';
@@ -43,7 +43,7 @@ export const resetUserPassword = onCall<unknown, Promise<ResetUserPasswordResult
     });
     if (!allowed) throw new HttpsError('permission-denied', 'You cannot change this user.');
 
-    const temporaryPassword = generateTemporaryPassword();
+    const temporaryPassword = role === 'rep' ? generateRepPassword() : generateTemporaryPassword();
     const auth = adminAuth();
     await auth.updateUser(uid, { password: temporaryPassword });
     await auth.revokeRefreshTokens(uid);
