@@ -85,6 +85,18 @@ export const StockIcon = make(
     <path d="M3 7.5l9 4.5 9-4.5M12 12v9" />
   </>,
 );
+export const MaterialsIcon = make(
+  <>
+    <path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.500-2.500L14 9V3" />
+    <path d="M7.500 15h9" />
+  </>,
+);
+export const ProductionIcon = make(
+  <>
+    <path d="M3 21V10l6 4v-4l6 4V5h4l2 16H3z" />
+    <path d="M7 18h2M13 18h2" />
+  </>,
+);
 export const CustomersIcon = make(
   <>
     <circle cx="9" cy="8" r="3.5" />

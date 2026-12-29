@@ -51,6 +51,8 @@ export const CALLABLE_AREAS: Readonly<Record<string, Area>> = {
   startStocktake: 'stock',
   finishStocktake: 'stock',
   cancelStocktake: 'stock',
+  postMaterialMovement: 'stock',
+  recordProduction: 'stock',
   receiveMarketReturn: 'stock',
   inspectMarketReturn: 'stock',
   submitClaim: 'stock',

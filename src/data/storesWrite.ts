@@ -129,13 +129,21 @@ export async function saveStore(params: {
 
 /** Throws StoreBlockedError unless the store is not the default and holds no stock. */
 export async function assertCanDeactivate(companyId: string, store: Store): Promise<void> {
-  const balances = await getDocsFromServer(
-    query(
-      collection(db, 'companies', companyId, 'stockBalances'),
-      where('location', '==', storeLocation(store.id)),
+  const [balances, materials] = await Promise.all([
+    getDocsFromServer(
+      query(
+        collection(db, 'companies', companyId, 'stockBalances'),
+        where('location', '==', storeLocation(store.id)),
+      ),
     ),
-  );
-  const quantities = balances.docs.map((item) => {
+    getDocsFromServer(
+      query(
+        collection(db, 'companies', companyId, 'materialBalances'),
+        where('storeId', '==', store.id),
+      ),
+    ),
+  ]);
+  const quantities = [...balances.docs, ...materials.docs].map((item) => {
     const qty: unknown = item.get('qty');
     return typeof qty === 'number' ? qty : 0;
   });

@@ -29,6 +29,7 @@ const ACTION_AREAS: Partial<Record<Action, Area>> = {
   'grn.send': 'orders',
   'grn.cancel': 'orders',
   'stock.adjust': 'stock',
+  'material.move': 'stock',
   'payment.create': 'finance',
   'accounts.write': 'finance',
   'credit.manage': 'finance',

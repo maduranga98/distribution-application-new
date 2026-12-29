@@ -23,6 +23,7 @@ import {
   stockValue,
   toManualMovement,
   totalsByLocation,
+  stockOwnerOf,
 } from './stock';
 
 const tea = parseProduct('p1', {
@@ -158,7 +159,7 @@ describe('adjustments', () => {
 });
 
 describe('movement types', () => {
-  it('keeps the nine existing types and adds writeoff', () => {
+  it('keeps the nine existing types and adds writeoff and production', () => {
     expect(MOVEMENT_TYPES).toEqual([
       'grn_out',
       'grn_in',
@@ -170,6 +171,7 @@ describe('movement types', () => {
       'writeoff',
       'adjustment',
       'opening',
+      'production',
     ]);
     expect(isMovementType('writeoff')).toBe(true);
     expect(isMovementType('gift')).toBe(false);
@@ -397,5 +399,19 @@ describe('negative stock', () => {
 
   it('is empty when nothing is below zero', () => {
     expect(negativeLocations([])).toEqual([]);
+  });
+});
+
+describe('stockOwnerOf', () => {
+  it('counts only stores as the company stock when it has distributors', () => {
+    expect(stockOwnerOf('store_s1', 'principal')).toBe('company');
+    for (const location of ['dist_d1', 'ret_d1', 'transit_g1', 'v1']) {
+      expect(stockOwnerOf(location, 'principal')).toBe('distributors');
+    }
+  });
+
+  it('counts everything as the company stock in direct mode', () => {
+    expect(stockOwnerOf('dist_self', 'direct')).toBe('company');
+    expect(stockOwnerOf('v1', 'direct')).toBe('company');
   });
 });

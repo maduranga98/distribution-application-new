@@ -16,6 +16,7 @@ export {
   resolveShortage,
 } from './closing';
 export { cancelLoading, postLoading } from './loading';
+export { postMaterialMovement, recordProduction } from './materials';
 export {
   inspectMarketReturn,
   onMarketReturnCreated,

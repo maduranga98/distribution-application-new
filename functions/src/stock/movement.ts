@@ -12,6 +12,7 @@ export const MOVEMENT_TYPES = [
   'writeoff',
   'adjustment',
   'opening',
+  'production',
 ] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
@@ -75,6 +76,9 @@ export function checkMovement(data: unknown): MovementCheck {
 
   if (type === 'opening' && (from !== null || to === null)) {
     return { ok: false, reason: 'Opening stock has only a to location.' };
+  }
+  if (type === 'production' && (from !== null || to === null)) {
+    return { ok: false, reason: 'Produced stock has only a to location.' };
   }
   if (type === 'damage' && (from === null || to !== null)) {
     return { ok: false, reason: 'A damage movement has only a from location.' };

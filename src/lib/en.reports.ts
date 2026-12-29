@@ -142,6 +142,7 @@ export const reportsEn = {
 
   // ---- reports: each report
   'reports.noRoute': 'No route',
+  'reports.locationType.company': 'Company stores',
   'reports.locationType.store': 'Store',
   'reports.locationType.distributor': 'Distributor',
   'reports.salesByDistributor.title': 'Sales by distributor',
