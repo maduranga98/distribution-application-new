@@ -61,7 +61,18 @@ test('a route is planned and its day is followed', async ({ page }) => {
 
   await login(page, co.ownerEmail, co.temporaryPassword);
   await page.goto('/routes?tab=plan');
-  await page.getByRole('button', { name: 'Shops', exact: true }).click();
+  // A new route is given its code; nobody types one.
+  await page.getByRole('button', { name: 'New route' }).first().click();
+  const form = page.getByRole('dialog');
+  await form.getByRole('textbox', { name: 'Name' }).fill('Lake side');
+  await expect(form.getByRole('textbox', { name: 'Code' })).toHaveCount(0);
+  await form.getByRole('checkbox', { name: 'Mon' }).check();
+  await form.getByRole('button', { name: 'Create route' }).click();
+  await expect(page.getByRole('cell', { name: 'R001' })).toBeVisible();
+  await page
+    .getByRole('row', { name: /Kandy town/ })
+    .getByRole('button', { name: 'Shops', exact: true })
+    .click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Add shops' }).click();
   for (const name of shops) await dialog.getByRole('checkbox', { name }).check();

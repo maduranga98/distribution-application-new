@@ -63,6 +63,17 @@ export function findRouteCodeConflict(
   return routes.some((route) => route.id !== exceptId && route.code.toUpperCase() === wanted);
 }
 
+const AUTO_CODE = /^R(\d{1,9})$/i;
+
+/** The code of a new route: one above the highest R-number in use (R001, R002, ...). */
+export function nextRouteCode(routes: readonly Pick<Route, 'code'>[]): string {
+  const highest = routes.reduce(
+    (max, route) => Math.max(max, Number(AUTO_CODE.exec(route.code)?.[1] ?? 0)),
+    0,
+  );
+  return `R${String(highest + 1).padStart(3, '0')}`;
+}
+
 /** Routes a rep is assigned to. */
 export function routeIdsForRep(routes: readonly Route[], repId: string): string[] {
   return routes.filter((route) => route.repIds.includes(repId)).map((route) => route.id);
