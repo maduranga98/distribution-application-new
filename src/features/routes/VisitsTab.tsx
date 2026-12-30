@@ -73,6 +73,11 @@ export function VisitsTab({ data }: { data: TeamData }) {
         header: past ? t('routes.visits.col.missed') : t('routes.visits.col.toVisit'),
         accessorFn: (row) => row.stops.length - row.visited,
       },
+      {
+        id: 'unproven',
+        header: t('routes.visits.col.unproven'),
+        accessorFn: (row) => row.unproven,
+      },
     ],
     [past],
   );

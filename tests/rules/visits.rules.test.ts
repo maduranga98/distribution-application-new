@@ -57,6 +57,24 @@ describe('visits', () => {
     await assertFails(visit('repA1').set(fresh({ note: 'x' })));
   });
 
+  it('takes a reason and the position, or a sale without a reason', async () => {
+    const location = { lat: 6.9, lng: 79.8, accuracy: 12 };
+    await assertSucceeds(
+      visit('repA1').set(fresh({ outcome: 'noSale', reason: 'closed', location })),
+    );
+    await assertSucceeds(
+      visit('repA1', `rep1_${DATE}_c2`).set(
+        fresh({ customerId: 'c2', outcome: 'sale', location: null }),
+      ),
+    );
+    const other = (extra: Record<string, unknown>) =>
+      visit('repA1', `rep1_${DATE}_c3`).set(fresh({ customerId: 'c3', ...extra }));
+    await assertFails(other({ outcome: 'noSale' }));
+    await assertFails(other({ outcome: 'noSale', reason: 'bored' }));
+    await assertFails(other({ outcome: 'sale', reason: 'closed' }));
+    await assertFails(other({ outcome: 'sale', location: { lat: 'x', lng: 1, accuracy: 1 } }));
+  });
+
   it('is read by the rep, their distributor and the company staff', async () => {
     await assertSucceeds(visit('repA1').set(fresh()));
     await assertSucceeds(visit('repA1').get());

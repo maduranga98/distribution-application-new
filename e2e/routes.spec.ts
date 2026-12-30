@@ -54,6 +54,8 @@ test('a route is planned and its day is followed', async ({ page }) => {
         address: `${index + 1} Temple Road, Kandy`,
         distributorId: 'self',
         routeId: '',
+        latitude: 7.2906,
+        longitude: 80.6337,
         active: true,
         balance: 0,
       });
@@ -85,11 +87,22 @@ test('a route is planned and its day is followed', async ({ page }) => {
   await root
     .collection('visits')
     .doc(`${rep}_${today}_c0`)
-    .set({ distributorId: 'self', repId: rep, customerId: 'c0', routeId: 'town', date: today });
+    .set({
+      distributorId: 'self',
+      repId: rep,
+      customerId: 'c0',
+      routeId: 'town',
+      date: today,
+      outcome: 'noSale',
+      reason: 'has_stock',
+      location: { lat: 7.2951, lng: 80.6337, accuracy: 10 },
+    });
 
   await page.goto('/routes');
   await expect(page.getByText('1 of 3')).toBeVisible();
   await page.getByText('Nimal Perera').click();
   await expect(page.getByRole('dialog').getByText('Visited, no sale')).toBeVisible();
   await expect(page.getByRole('dialog').getByText('To visit')).toHaveCount(2);
+  await expect(page.getByRole('dialog').getByText('Still has stock')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText(/\d+ m from the shop/)).toBeVisible();
 });

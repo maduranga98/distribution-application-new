@@ -1347,17 +1347,34 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // A rep's "visited, no sale" mark: the shop was on the day's route and
-      // nothing was billed or collected there. One per rep, shop and day, so the
-      // id says which. Append-only.
+      function validVisitProof(data) {
+        let at = data.get('location', null);
+        return (
+          (!('outcome' in data) && !('reason' in data))
+          || (data.get('outcome', '') == 'sale' && !('reason' in data))
+          || (data.get('outcome', '') == 'noSale' && data.get('reason', '') in
+            ['closed', 'has_stock', 'no_money', 'owner_away', 'other', 'new_shop'])
+        ) && (
+          at == null
+          || (at.keys().hasOnly(['lat', 'lng', 'accuracy'])
+            && at.lat is number && at.lng is number && at.accuracy is number)
+        );
+      }
+
+      // A rep's visit to a shop on the day's route: where the phone was and,
+      // when nothing was billed or collected (outcome 'noSale'), why. One per
+      // rep, shop and day, so the id says which. Append-only. A record without
+      // an outcome is a visit with no sale, from an older app.
       // Actions: customer.read
       match /visits/{id} {
         allow read: if canReadOwnScoped(companyId, resource.data);
         allow create: if isRole('rep')
           && canCreateFact(companyId, request.resource.data)
           && request.resource.data.keys().hasOnly([
-            'distributorId', 'repId', 'customerId', 'routeId', 'date', 'createdBy', 'createdAt'
+            'distributorId', 'repId', 'customerId', 'routeId', 'date', 'createdBy', 'createdAt',
+            'outcome', 'reason', 'location'
           ])
+          && validVisitProof(request.resource.data)
           && request.resource.data.customerId is string
           && request.resource.data.routeId is string
           && request.resource.data.date is string
