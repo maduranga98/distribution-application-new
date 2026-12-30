@@ -9,7 +9,7 @@
 
 import type { MessageKey } from './i18n';
 import { isBaseUnit, DEFAULT_BASE_UNIT, MAX_QUANTITY, type BaseUnit } from './units';
-import { isOrderStatus, type OrderStatus } from './orderFlow';
+import { isClosed, isOrderStatus, type OrderStatus } from './orderFlow';
 import { isRecord, readBool, readDate, readInt, readText } from './readers';
 
 export { ORDER_STATUSES, type OrderStatus } from './orderFlow';
@@ -228,6 +228,7 @@ export function hasReducedLines(items: readonly OrderItem[]): boolean {
 // --------------------------------------------------------------------- tabs
 
 export const ORDER_TABS = [
+  'open',
   'all',
   'placed',
   'accepted',
@@ -245,6 +246,7 @@ export function isOrderTab(value: unknown): value is OrderTab {
 }
 
 export const ORDER_TAB_KEYS: Record<OrderTab, MessageKey> = {
+  open: 'orders.tab.open',
   all: 'orders.tab.all',
   placed: 'orders.tab.placed',
   accepted: 'orders.tab.accepted',
@@ -256,12 +258,13 @@ export const ORDER_TAB_KEYS: Record<OrderTab, MessageKey> = {
   closed: 'orders.tab.closed',
 };
 
-/** Cancelled and rejected orders share one tab. */
-export function tabOf(status: OrderStatus): Exclude<OrderTab, 'all'> {
+/** The tab of one status. Cancelled and rejected orders share one. */
+export function tabOf(status: OrderStatus): Exclude<OrderTab, 'all' | 'open'> {
   return status === 'cancelled' || status === 'rejected' ? 'closed' : status;
 }
 
 export function matchesTab(tab: OrderTab, status: OrderStatus): boolean {
+  if (tab === 'open') return !isClosed(status);
   return tab === 'all' || tabOf(status) === tab;
 }
 
@@ -272,19 +275,26 @@ export function filterByTab(orders: readonly Order[], tab: OrderTab): Order[] {
 export function countByTab(orders: readonly Order[]): Record<OrderTab, number> {
   const counts = Object.fromEntries(ORDER_TABS.map((tab) => [tab, 0])) as Record<OrderTab, number>;
   counts.all = orders.length;
-  for (const order of orders) counts[tabOf(order.status)] += 1;
+  for (const order of orders) {
+    counts[tabOf(order.status)] += 1;
+    if (!isClosed(order.status)) counts.open += 1;
+  }
   return counts;
 }
 
 /** The tabs a role sees, in order. The store role works from the pick step onward. */
 export function tabsFor(role: string): OrderTab[] {
   if (role === 'store') return ['sent_to_store', 'set', 'billed', 'dispatched', 'all'];
-  return [...ORDER_TABS];
+  return ORDER_TABS.filter((tab) => tab !== 'open' || role === 'owner' || role === 'manager');
 }
 
-/** The tab a role lands on: the owner and manager on what needs deciding, the store on what to pick. */
+/**
+ * The tab a role lands on: the owner and manager on every order still in
+ * progress, so an order stays in view as it moves along; the store on what to
+ * pick.
+ */
 export function defaultTab(role: string): OrderTab {
-  if (role === 'owner' || role === 'manager') return 'placed';
+  if (role === 'owner' || role === 'manager') return 'open';
   if (role === 'store') return 'sent_to_store';
   return 'all';
 }

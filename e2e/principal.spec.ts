@@ -411,6 +411,14 @@ test('10. the company accepts the order and sends it to the store', async ({ pag
     'order sent to the store',
   );
 
+  // The order stays on the list the owner lands on, however far it has moved.
+  await page.goto('/orders');
+  await expect(page.getByRole('button', { name: /In progress/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('cell', { name: 'With store' })).toBeVisible();
+
   // Stock is reserved, not moved: the store still holds 405 on hand.
   const storeId = await idWhere(co.companyId, 'stores', 'code', 'MAIN');
   const teaId = await idWhere(co.companyId, 'products', 'code', 'TEA100');
