@@ -1,5 +1,5 @@
 import { t } from '../../lib/i18n';
-import type { RepDay, VisitKind } from '../../lib/visits';
+import type { GpsCheck, RepDay, VisitKind } from '../../lib/visits';
 import { Badge, Drawer } from '../../ui';
 
 type Props = {
@@ -17,6 +17,17 @@ const TONES: Record<VisitKind, 'success' | 'info' | 'neutral'> = {
   noSale: 'neutral',
 };
 
+function GpsNote({ gps }: { gps: GpsCheck }) {
+  const warn = gps.status === 'away' || gps.status === 'noLocation';
+  return (
+    <p className={`text-xs ${warn ? 'text-red-600' : 'text-neutral-500'}`}>
+      {gps.status === 'away'
+        ? t('routes.gps.away', { metres: gps.metres })
+        : t(`routes.gps.${gps.status}`)}
+    </p>
+  );
+}
+
 export function StopsDrawer({ day, title, past, onClose }: Props) {
   return (
     <Drawer open={day !== null} onClose={onClose} title={title}>
@@ -32,6 +43,10 @@ export function StopsDrawer({ day, title, past, onClose }: Props) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-neutral-900">{stop.name}</p>
               <p className="truncate text-xs text-neutral-500">{stop.address || stop.routeName}</p>
+              {stop.reason && (
+                <p className="text-xs text-neutral-700">{t(`routes.reason.${stop.reason}`)}</p>
+              )}
+              {stop.gps && <GpsNote gps={stop.gps} />}
             </div>
             {stop.visit ? (
               <Badge tone={TONES[stop.visit]}>{t(`routes.visit.${stop.visit}`)}</Badge>

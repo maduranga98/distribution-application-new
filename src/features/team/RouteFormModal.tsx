@@ -6,6 +6,7 @@ import {
   WEEKDAYS,
   emptyRouteValues,
   findRouteCodeConflict,
+  nextRouteCode,
   routeFormSchema,
   routeToFormValues,
   type Route,
@@ -54,7 +55,9 @@ function FormModal({ onClose, route, data }: Props) {
 
   const form = useForm<RouteFormValues>({
     resolver: schemaResolver<RouteFormValues>(routeFormSchema),
-    defaultValues: route ? routeToFormValues(route) : emptyRouteValues(distributors.fixedId ?? ''),
+    defaultValues: route
+      ? routeToFormValues(route)
+      : { ...emptyRouteValues(distributors.fixedId ?? ''), code: nextRouteCode(routes) },
     mode: 'onTouched',
   });
   const {
@@ -78,6 +81,8 @@ function FormModal({ onClose, route, data }: Props) {
 
   const submit = form.handleSubmit(async (values) => {
     setError(null);
+    // A new route's code is worked out when saving, from the routes there are now.
+    if (!route) values = { ...values, code: nextRouteCode(routes) };
     if (findRouteCodeConflict(values.code, routes, route?.id ?? null)) {
       setFieldError('code', { message: 'team.error.routeCodeUsed' });
       return;
@@ -107,7 +112,12 @@ function FormModal({ onClose, route, data }: Props) {
             <Button variant="secondary" onClick={close}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" form={formId} loading={saving}>
+            <Button
+              type="submit"
+              form={formId}
+              loading={saving}
+              disabled={data.routes.status !== 'ready'}
+            >
               {route ? t('team.form.save') : t('team.routes.create')}
             </Button>
           </>
@@ -118,14 +128,16 @@ function FormModal({ onClose, route, data }: Props) {
             <FormField label={t('team.routes.name')} error={fieldError(errors.name)} required>
               <Input autoComplete="off" {...register('name')} />
             </FormField>
-            <FormField
-              label={t('team.routes.code')}
-              hint={t('team.routes.codeHint')}
-              error={fieldError(errors.code)}
-              required
-            >
-              <Input autoComplete="off" className="font-mono uppercase" {...register('code')} />
-            </FormField>
+            {route && (
+              <FormField
+                label={t('team.routes.code')}
+                hint={t('team.routes.codeHint')}
+                error={fieldError(errors.code)}
+                required
+              >
+                <Input autoComplete="off" className="font-mono uppercase" {...register('code')} />
+              </FormField>
+            )}
             {distributors.fixedId === null && (
               <FormField
                 label={t('team.form.distributor')}

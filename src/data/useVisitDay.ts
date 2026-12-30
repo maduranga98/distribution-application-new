@@ -3,7 +3,12 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { isRecord, readText } from '../lib/readers';
 import { scopeKey, type Scope } from '../lib/scope';
-import { parsePlanCustomer, type PlanCustomer, type ShopContact } from '../lib/visits';
+import {
+  parsePlanCustomer,
+  parseVisitRecord,
+  type PlanCustomer,
+  type ShopContact,
+} from '../lib/visits';
 import { scopedQuery } from './scopedQuery';
 import { useLiveQuery, type LiveList } from './useLive';
 import { useLoad, type Loaded } from './useLoad';
@@ -23,7 +28,6 @@ function contact(kind: ShopContact['kind'], customerKey: string) {
 
 const parseBill = contact('billed', 'customerId');
 const parsePayment = contact('collected', 'partyId');
-const parseVisit = contact('noSale', 'customerId');
 
 function useDayContacts(
   name: string,
@@ -55,7 +59,7 @@ export function useShopContacts(
 ): LiveList<ShopContact> {
   const bills = useDayContacts('invoices', companyId, scope, date, parseBill);
   const payments = useDayContacts('payments', companyId, scope, date, parsePayment);
-  const visits = useDayContacts('visits', companyId, scope, date, parseVisit);
+  const visits = useDayContacts('visits', companyId, scope, date, parseVisitRecord);
   return useMemo<LiveList<ShopContact>>(() => {
     const lists = [bills, payments, visits];
     const failed = lists.find((list) => list.status === 'error');

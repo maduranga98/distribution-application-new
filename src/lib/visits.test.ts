@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Route } from './routes';
-import { planDay, routesOn, weekdayOf, type PlanCustomer, type ShopContact } from './visits';
+import {
+  checkGps,
+  parseVisitRecord,
+  planDay,
+  routesOn,
+  weekdayOf,
+  type PlanCustomer,
+  type ShopContact,
+} from './visits';
 
 const route = (id: string, extra: Partial<Route> = {}): Route => ({
   id,
@@ -20,6 +28,8 @@ const shop = (id: string, extra: Partial<PlanCustomer> = {}): PlanCustomer => ({
   address: '',
   routeId: 'r1',
   routeOrder: 0,
+  latitude: null,
+  longitude: null,
   active: true,
   createdAt: null,
   ...extra,
@@ -92,5 +102,42 @@ describe('planDay', () => {
       ['rep1', 2],
       ['rep2', 1],
     ]);
+  });
+});
+
+describe('GPS proof', () => {
+  const here = { latitude: 6.9271, longitude: 79.8612 };
+
+  it('tells at the shop from away, allowing for the reading error', () => {
+    const at = (lat: number, accuracy: number) => ({ location: { lat, lng: 79.8612, accuracy } });
+    expect(checkGps(here, at(6.9272, 10))).toEqual({ status: 'at' });
+    expect(checkGps(here, at(6.9316, 10))).toMatchObject({ status: 'away' });
+    expect(checkGps(here, at(6.9316, 400))).toEqual({ status: 'at' });
+    expect(checkGps(here, { location: null })).toEqual({ status: 'noLocation' });
+    expect(checkGps({ latitude: null, longitude: null }, at(6.9, 1))).toEqual({
+      status: 'noShopLocation',
+    });
+  });
+
+  it('reads a sale record as proof only and puts the reason on a no sale', () => {
+    const record = (customerId: string, extra: Record<string, unknown>) =>
+      parseVisitRecord('v', { repId: 'rep1', customerId, location: null, ...extra });
+    const [day] = planDay(
+      TUESDAY,
+      [route('r1')],
+      [shop('a'), shop('b'), shop('c')],
+      [
+        record('a', { outcome: 'noSale', reason: 'closed' }),
+        record('b', { outcome: 'sale' }),
+        { repId: 'rep1', customerId: 'b', kind: 'billed' },
+        record('c', { outcome: 'sale' }),
+      ],
+    );
+    expect(day?.stops.map((s) => [s.visit, s.reason, s.gps?.status ?? null])).toEqual([
+      ['noSale', 'closed', 'noLocation'],
+      ['billed', null, 'noLocation'],
+      [null, null, null],
+    ]);
+    expect(day?.unproven).toBe(2);
   });
 });
