@@ -628,7 +628,10 @@ describe('day closings', () => {
     await assertFails(db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ reviewedBy: 'x' })));
     await assertFails(db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ expected: {} })));
     await assertFails(
-      db.doc(`${A}/dayClosings/v1_${DATE}`).set(closing({ submittedAt: new Date() })),
+      // A phone's own clock, a minute behind: "now" can equal the server's millisecond.
+      db
+        .doc(`${A}/dayClosings/v1_${DATE}`)
+        .set(closing({ submittedAt: new Date(Date.now() - 60_000) })),
     );
     await assertFails(db.doc(`${A}/dayClosings/not-the-id`).set(closing()));
   });
