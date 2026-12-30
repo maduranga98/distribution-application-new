@@ -37,7 +37,7 @@ import { inspectSchema, receiveSchema, submitClaimSchema } from './schemas';
  *   collected -> received    receiveMarketReturn   the goods reached the warehouse
  *   received  -> inspected   inspectMarketReturn   per line: resell, claim, destroy, back to supplier
  *   inspected -> claimed     submitClaim           the claim lines go to the company
- * The company's decision (claimed -> settled or rejected) is written elsewhere.
+ * The company's decision (claimed -> settled or rejected) is decideClaim in decide.ts.
  *
  * Every movement is checked against the returns area's balance inside the
  * transaction first: the stock trigger marks a refused movement permanently.

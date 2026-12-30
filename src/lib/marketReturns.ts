@@ -137,12 +137,16 @@ export type MarketReturn = {
 };
 
 export type ClaimLine = {
+  returnId: string;
   productId: string;
   qty: number;
   reason: ReturnReason;
   batchNo: string;
   unitCost: number;
   claimValue: number;
+  /** Set by the company's decision; null until then. */
+  approvedQty: number | null;
+  approvedValue: number | null;
 };
 
 export type MarketClaim = {
@@ -223,13 +227,18 @@ function parseClaimLine(raw: unknown): ClaimLine | null {
   if (!isRecord(raw)) return null;
   const productId = readText(raw, 'productId');
   if (productId === '') return null;
+  const whole = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
   return {
+    returnId: readText(raw, 'returnId'),
     productId,
     qty: readInt(raw, 'qty'),
     reason: isReason(raw.reason) ? raw.reason : 'other',
     batchNo: readText(raw, 'batchNo'),
     unitCost: readInt(raw, 'unitCost'),
     claimValue: readInt(raw, 'claimValue'),
+    approvedQty: whole(raw.approvedQty),
+    approvedValue: whole(raw.approvedValue),
   };
 }
 
@@ -314,9 +323,9 @@ export function totals(rows: readonly MarketReturn[]): { atCost: number; atPrice
   );
 }
 
-/** Open claims: submitted, or approved in part and not yet settled. */
+/** Open claims: still waiting for the company's decision. */
 export function openClaims(claims: readonly MarketClaim[]): MarketClaim[] {
-  return claims.filter((claim) => claim.status === 'submitted' || claim.status === 'approved');
+  return claims.filter((claim) => claim.status === 'submitted');
 }
 
 export type ReasonTotal = { reason: ReturnReason; atCost: number; qty: number };

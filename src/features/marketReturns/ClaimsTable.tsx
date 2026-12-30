@@ -8,10 +8,16 @@ import { CLAIM_STATUS_KEYS, type MarketClaim } from '../../lib/marketReturns';
 import { DataTable } from '../../ui';
 import { ClaimStatusBadge } from './StatusBadges';
 
-type Props = { rows: readonly MarketClaim[]; loading: boolean; error?: string };
+type Props = {
+  rows: readonly MarketClaim[];
+  loading: boolean;
+  error?: string;
+  /** Given to company staff, who see every distributor's claims. */
+  distributorNames?: ReadonlyMap<string, string>;
+};
 
 /** Claims to the company with their status, value and the company's credit note once decided. */
-export function ClaimsTable({ rows, loading, error }: Props) {
+export function ClaimsTable({ rows, loading, error, distributorNames }: Props) {
   const navigate = useNavigate();
   const columns = useMemo<ColumnDef<MarketClaim>[]>(
     () => [
@@ -29,6 +35,16 @@ export function ClaimsTable({ rows, loading, error }: Props) {
           </Link>
         ),
       },
+      ...(distributorNames
+        ? [
+            {
+              id: 'distributor',
+              header: t('marketReturns.claims.col.distributor'),
+              accessorFn: (row: MarketClaim) =>
+                distributorNames.get(row.distributorId) ?? row.distributorId,
+            },
+          ]
+        : []),
       {
         id: 'submitted',
         header: t('marketReturns.claims.col.submitted'),
@@ -76,7 +92,7 @@ export function ClaimsTable({ rows, loading, error }: Props) {
         cell: ({ row }) => <ClaimStatusBadge status={row.original.status} />,
       },
     ],
-    [],
+    [distributorNames],
   );
 
   return (

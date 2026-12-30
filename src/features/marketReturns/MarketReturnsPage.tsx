@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useReadySession } from '../../app/session-context';
 import { useCan } from '../../app/useCan';
 import { marketReturnErrorMessage, submitClaim } from '../../data/marketReturnsApi';
+import { useDistributors } from '../../data/useDistributors';
 import { useMarketClaims, useMarketReturns } from '../../data/useMarketReturns';
 import { t } from '../../lib/i18n';
 import { formatLkr } from '../../lib/money';
@@ -21,7 +22,7 @@ import { ClaimsTable } from './ClaimsTable';
 import { MarketReturnsTable } from './MarketReturnsTable';
 import { useReturnNames } from './useReturnNames';
 
-const STAGES = ['collected', 'received', 'inspected', 'claimed', 'settled'] as const;
+const STAGES = ['collected', 'received', 'inspected', 'claimed', 'settled', 'rejected'] as const;
 /** Most returns one claim carries (the function's limit). */
 const CLAIM_BATCH = 50;
 
@@ -38,7 +39,7 @@ export function MarketReturnsPage() {
     () => scopeFor(session.role, session.distributorId),
     [session.role, session.distributorId],
   );
-  const [tab, setTab] = useState<string>('collected');
+  const [tab, setTab] = useState<string>(session.role === 'distributor' ? 'collected' : 'claims');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -47,6 +48,19 @@ export function MarketReturnsPage() {
   const rows = useMemo(() => (returns.status === 'ready' ? returns.rows : []), [returns]);
   const customerIds = useMemo(() => rows.map((row) => row.customerId), [rows]);
   const names = useReturnNames(scope, customerIds);
+  const isStaff = session.role !== 'distributor';
+  const distributors = useDistributors(isStaff ? session.companyId : null);
+  const distributorNames = useMemo(
+    () =>
+      isStaff
+        ? new Map(
+            distributors.status === 'ready'
+              ? distributors.distributors.map((item) => [item.id, item.name])
+              : [],
+          )
+        : undefined,
+    [isStaff, distributors],
+  );
 
   const counts = useMemo(() => countByStatus(rows), [rows]);
   const open = useMemo(() => openClaims(claims.status === 'ready' ? claims.rows : []), [claims]);
@@ -115,6 +129,7 @@ export function MarketReturnsPage() {
         <Card flush>
           <ClaimsTable
             rows={claims.status === 'ready' ? claims.rows : []}
+            distributorNames={distributorNames}
             loading={claims.status === 'loading'}
             error={claims.status === 'error' ? claims.message : undefined}
           />

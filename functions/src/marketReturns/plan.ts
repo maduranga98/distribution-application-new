@@ -22,7 +22,7 @@ export type ReturnMovementData = {
   qty: number;
   fromLocation: string | null;
   toLocation: string | null;
-  refType: 'marketReturn';
+  refType: 'marketReturn' | 'marketClaim';
   refId: string;
   refNo: string;
   note: string;
