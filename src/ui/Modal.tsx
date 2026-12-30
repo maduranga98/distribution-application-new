@@ -70,7 +70,7 @@ export function Modal({
             {children}
           </div>
         )}
-        {footer && <div className="flex justify-end gap-2 px-6 pb-5 pt-3">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-2 px-6 pb-5 pt-3">{footer}</div>}
       </div>
     </div>
   );

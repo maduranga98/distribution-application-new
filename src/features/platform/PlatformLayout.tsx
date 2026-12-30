@@ -41,7 +41,7 @@ export function PlatformLayout() {
           </h2>
           <Button variant="secondary" onClick={() => setSwitching(true)}>
             <SwitchIcon className="size-4" />
-            {t('platform.switch.button')}
+            <span className="max-sm:sr-only">{t('platform.switch.button')}</span>
           </Button>
           <PlatformUserMenu />
         </header>

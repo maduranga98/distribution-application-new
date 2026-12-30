@@ -17,7 +17,7 @@ export function Card({ title, actions, flush = false, className = '', children }
       className={`rounded-xl border border-neutral-200 bg-white ${className}`}
     >
       {(title || actions) && (
-        <div className="flex items-center justify-between gap-3 border-b border-neutral-100 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 px-5 py-3">
           {title && (
             <h2 id={titleId} className="text-sm font-semibold text-neutral-900">
               {title}

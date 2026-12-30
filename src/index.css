@@ -62,4 +62,201 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent-600;
   }
+
+  /* A grid without column templates must not grow past its box to fit a wide child. */
+  .grid {
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+/* Unlayered, so these win over the utilities on the same elements. */
+
+/* iOS zooms the page when a focused control has text under 16px. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}
+
+/*
+ * Phones. Screen only, so printed pages keep their desktop layout.
+ * .stack-table turns each row of a DataTable into a card; .table-toolbar and
+ * .filter-bar lay their controls out in two columns.
+ */
+@media screen and (width < 40rem) {
+  .stack-table,
+  .stack-table > tbody,
+  .stack-table > tfoot,
+  .stack-table > thead {
+    display: block;
+  }
+
+  /* The headings become a strip of sort buttons above the cards. */
+  .stack-table > thead > tr {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .stack-table > thead th {
+    flex: none;
+  }
+
+  .stack-table > thead th[data-sortable='false'] {
+    display: none;
+  }
+
+  .stack-table > tbody > tr,
+  .stack-table > tfoot > tr {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0.875rem 1rem;
+  }
+
+  .stack-table > tbody td,
+  .stack-table > tfoot td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    min-width: 0;
+    padding: 0;
+    text-align: right;
+    white-space: normal;
+  }
+
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 45%;
+    text-align: left;
+    font-weight: 400;
+    color: var(--color-neutral-500);
+  }
+
+  .stack-table td > .stack-value {
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+
+  /* The first column names the card. */
+  .stack-table td[data-part='title'] {
+    justify-content: flex-start;
+    text-align: left;
+    font-weight: 600;
+  }
+
+  .stack-table td[data-part='select'] {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+  }
+
+  .stack-table tr:has(td[data-part='select']) td[data-part='title'] {
+    padding-right: 2rem;
+  }
+
+  .stack-table > tbody td[data-part='actions'] {
+    position: static;
+    justify-content: flex-end;
+    background: transparent;
+  }
+
+  .stack-table td[data-part='actions']:not(:has(.stack-value > *)),
+  .stack-table > tfoot td:empty {
+    display: none;
+  }
+
+  .stack-table > tbody td[data-part='empty'] {
+    display: block;
+    padding: 2rem 0;
+    text-align: center;
+  }
+
+  .table-toolbar,
+  .filter-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 0.5rem;
+  }
+
+  .filter-bar {
+    gap: 0.75rem;
+  }
+
+  .table-toolbar > *,
+  .filter-bar > * {
+    width: auto;
+    min-width: 0;
+  }
+
+  .table-toolbar > :is(input, select),
+  .filter-bar :is(select, input:not([type='checkbox'])) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .table-toolbar > [data-part='search'],
+  .table-toolbar > [data-part='actions'],
+  .table-toolbar > [role='group'],
+  .table-toolbar .date-range,
+  .filter-bar > .date-range,
+  .filter-bar > .month-picker {
+    grid-column: 1 / -1;
+  }
+
+  /* Status chips stay on one line and scroll sideways. */
+  .table-toolbar [role='group']:has(> button) {
+    grid-column: 1 / -1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .table-toolbar [role='group']:has(> button) > * {
+    flex: none;
+  }
+
+  /* A box holding several filters becomes its own two-column grid. */
+  .table-toolbar > div:not([data-part], .date-range, :has(> button, > label)):has(> :nth-child(2)) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .table-toolbar > div:not([data-part], .date-range) > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .table-toolbar > div:not([data-part], .date-range) > :is(input, select) {
+    width: 100%;
+  }
+
+  .date-range {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .date-range input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .date-range > [data-part='presets'] {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    white-space: nowrap;
+  }
+
+  .date-range > [data-part='presets'] > * {
+    padding-inline: 0.375rem;
+  }
 }

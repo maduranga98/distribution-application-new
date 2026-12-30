@@ -141,7 +141,9 @@ type ReportBodyProps<F extends ReportFilters, Row> = Required<
     | 'totalLabel'
   >
 > &
-  Pick<ReportPageProps<F, Row>, 'filterFields' | 'describeFilters' | 'cellRenderers'> & { ctx: ReportContext };
+  Pick<ReportPageProps<F, Row>, 'filterFields' | 'describeFilters' | 'cellRenderers'> & {
+    ctx: ReportContext;
+  };
 
 function ReportBody<F extends ReportFilters, Row>({
   ctx,
@@ -172,7 +174,11 @@ function ReportBody<F extends ReportFilters, Row>({
 
   // An open end of the range falls back to this month, so a query is always bounded.
   const byMonth = dateRange && period === 'month';
-  const from = byMonth ? monthBounds(month).from : dateRange ? range.from || startOfMonth(today) : '';
+  const from = byMonth
+    ? monthBounds(month).from
+    : dateRange
+      ? range.from || startOfMonth(today)
+      : '';
   const to = byMonth ? monthBounds(month).to : dateRange ? range.to || today : '';
 
   const persist = (next: typeof store) => {
@@ -264,7 +270,7 @@ function ReportBody<F extends ReportFilters, Row>({
         }
       />
       <Card className="mb-4">
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="filter-bar flex flex-wrap items-end gap-3">
           {byMonth ? (
             <MonthPicker value={month} onChange={setMonth} max={today.slice(0, 7)} />
           ) : (
@@ -309,6 +315,7 @@ function ReportBody<F extends ReportFilters, Row>({
                       {totalCells(columns, visible, totalLabel).map((cell, index) => (
                         <td
                           key={columns[index]?.id ?? index}
+                          data-label={index > 0 && cell ? columns[index]?.header : undefined}
                           className={`px-4 py-3 ${
                             columns[index] && isNumeric(columns[index].kind)
                               ? 'text-right tabular-nums'

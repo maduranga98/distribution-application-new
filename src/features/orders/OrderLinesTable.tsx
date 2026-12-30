@@ -12,7 +12,7 @@ export function OrderLinesTable({ order }: { order: Order }) {
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[40rem] text-sm">
+      <table className="w-full sm:min-w-[40rem] text-sm">
         <caption className="sr-only">{t('orders.lines.caption')}</caption>
         <thead className="border-b border-neutral-100">
           <tr>

@@ -195,7 +195,7 @@ export function BillsPage() {
       />
 
       <Card className="mb-4">
-        <div className="flex flex-wrap items-end gap-x-5 gap-y-4">
+        <div className="filter-bar flex flex-wrap items-end gap-x-5 gap-y-4">
           {!isDistributor && (
             <FormField label={t('bills.filter.distributor')} className="w-56">
               <Select
