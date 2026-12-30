@@ -584,11 +584,7 @@ export async function seedDemoCompany(options: {
 
   for (const phase of ['opening', 'out', 'in'] as const) {
     await writeAll(db, phases[phase]);
-    await applyPhase(
-      db,
-      companyId,
-      phases[phase].map(([path]) => path.split('/').pop() ?? ''),
-    );
+    await applyPhase(db, companyId, phases[phase]);
     log(`Applied ${phases[phase].length} ${phase} stock movements`);
   }
 
@@ -612,13 +608,29 @@ export async function seedDemoCompany(options: {
   };
 }
 
-/** Applies movements with a small pool. The trigger may get there first; the marker makes that harmless. */
-async function applyPhase(db: Firestore, companyId: string, ids: string[]): Promise<void> {
-  const queue = [...ids];
+/**
+ * Applies movements with a small pool, one product at a time per worker: two movements of the same
+ * product change the same balance, and enough of them at once exhaust the transaction retries.
+ * The trigger may get there first; the marker makes that harmless.
+ */
+async function applyPhase(
+  db: Firestore,
+  companyId: string,
+  writes: [string, Record<string, unknown>][],
+): Promise<void> {
+  const byProduct = new Map<unknown, string[]>();
+  for (const [path, data] of writes) {
+    const ids = byProduct.get(data.productId) ?? [];
+    ids.push(path.slice(path.lastIndexOf('/') + 1));
+    byProduct.set(data.productId, ids);
+  }
+  const queue = [...byProduct.values()];
   const worker = async (): Promise<void> => {
-    for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-      const result = await applyMovement(companyId, id, db);
-      if (result.status === 'rejected') throw new Error(`Demo stock movement ${id} was refused.`);
+    for (let ids = queue.shift(); ids !== undefined; ids = queue.shift()) {
+      for (const id of ids) {
+        const result = await applyMovement(companyId, id, db);
+        if (result.status === 'rejected') throw new Error(`Demo stock movement ${id} was refused.`);
+      }
     }
   };
   await Promise.all(Array.from({ length: 16 }, worker));
