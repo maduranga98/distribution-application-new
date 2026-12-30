@@ -38,7 +38,7 @@ export function DateRange({ value, onChange, className = '' }: DateRangeProps) {
   ];
 
   return (
-    <div className={`flex flex-wrap items-end gap-3 ${className}`}>
+    <div className={`date-range flex flex-wrap items-end gap-3 ${className}`}>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${id}-from`} className="text-sm font-medium text-neutral-700">
           {t('dateRange.from')}
@@ -65,7 +65,7 @@ export function DateRange({ value, onChange, className = '' }: DateRangeProps) {
           className="w-40"
         />
       </div>
-      <div className="flex gap-1">
+      <div data-part="presets" className="flex gap-1">
         {presets.map((preset) => (
           <Button key={preset.key} variant="ghost" size="sm" onClick={() => onChange(preset.range)}>
             {preset.label}

@@ -18,7 +18,7 @@ export function GrnItemsTable({ grn }: { grn: Grn }) {
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[40rem] text-left text-sm">
+      <table className="w-full sm:min-w-[40rem] text-left text-sm">
         <thead className="border-b border-neutral-100">
           <tr>
             <th className={th}>{t('grn.col.product')}</th>

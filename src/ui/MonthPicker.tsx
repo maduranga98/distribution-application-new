@@ -19,7 +19,7 @@ export function MonthPicker({ value, onChange, max, label, className = '' }: Mon
   const id = useId();
   const canNext = max === undefined || value < max;
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
+    <div className={`month-picker flex flex-col gap-1.5 ${className}`}>
       <label htmlFor={id} className="text-sm font-medium text-neutral-700">
         {label ?? t('month.label')}
       </label>

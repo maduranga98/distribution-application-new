@@ -39,7 +39,9 @@ export function Drawer({ open, onClose, title, children, footer, side = 'right' 
         </div>
         <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
         {footer && (
-          <div className="flex justify-end gap-2 border-t border-neutral-200 p-4">{footer}</div>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-neutral-200 p-4">
+            {footer}
+          </div>
         )}
       </div>
     </div>

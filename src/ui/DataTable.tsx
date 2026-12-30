@@ -88,6 +88,15 @@ function columnLabel<T>(column: Column<T, unknown>): string {
   return typeof header === 'string' ? header : column.id;
 }
 
+/** How a cell shows when the row is stacked into a card on a phone (see index.css). */
+function stackProps<T>(column: Column<T, unknown>, titleColumnId: string | undefined) {
+  if (column.id === '__select') return { 'data-part': 'select' };
+  if (column.id === 'actions') return { 'data-part': 'actions' };
+  if (column.id === titleColumnId) return { 'data-part': 'title' };
+  const header = column.columnDef.header;
+  return { 'data-label': typeof header === 'string' && header ? header : undefined };
+}
+
 function toCell(value: unknown): CsvCell {
   if (value === null || value === undefined) return '';
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -209,6 +218,7 @@ export function DataTable<T>({
   const rangeStart = filteredCount === 0 ? 0 : pageIndex * currentPageSize + 1;
   const rangeEnd = Math.min(filteredCount, (pageIndex + 1) * currentPageSize);
   const visibleColumnCount = table.getVisibleLeafColumns().length;
+  const titleColumnId = table.getVisibleLeafColumns().find((c) => c.id !== '__select')?.id;
 
   let body: ReactNode;
   if (error) {
@@ -230,9 +240,9 @@ export function DataTable<T>({
   } else {
     body = (
       // Long lists scroll inside the card, so the headings and the sideways bar stay reachable.
-      <div className="relative max-h-[max(20rem,calc(100dvh-15rem))] overflow-auto print:max-h-none print:overflow-visible">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="sticky top-0 z-20 bg-neutral-50 shadow-[0_1px_0_var(--color-neutral-200)] print:static text-xs uppercase tracking-wide text-neutral-500">
+      <div className="relative print:max-h-none print:overflow-visible sm:max-h-[max(20rem,calc(100dvh-15rem))] sm:overflow-auto">
+        <table className="stack-table w-full border-collapse text-left text-sm">
+          <thead className="top-0 z-20 sm:sticky bg-neutral-50 shadow-[0_1px_0_var(--color-neutral-200)] print:static text-xs uppercase tracking-wide text-neutral-500">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
                 {group.headers.map((header) => {
@@ -242,6 +252,7 @@ export function DataTable<T>({
                     <th
                       key={header.id}
                       scope="col"
+                      data-sortable={header.column.getCanSort() || header.column.id === '__select'}
                       aria-sort={
                         sorted === 'asc'
                           ? 'ascending'
@@ -286,6 +297,7 @@ export function DataTable<T>({
               <tr>
                 <td
                   colSpan={visibleColumnCount}
+                  data-part="empty"
                   className="px-4 py-12 text-center text-neutral-500"
                 >
                   {t('table.noResults')}
@@ -312,6 +324,7 @@ export function DataTable<T>({
                   {row.getVisibleCells().map((cell) => (
                     <td
                       key={cell.id}
+                      {...stackProps(cell.column, titleColumnId)}
                       className={`px-3 py-3 xl:px-4 ${
                         cell.column.columnDef.meta?.align === 'right'
                           ? 'whitespace-nowrap text-right tabular-nums'
@@ -324,7 +337,9 @@ export function DataTable<T>({
                           : ''
                       }`}
                     >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      <div className="stack-value">
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </div>
                     </td>
                   ))}
                 </tr>
@@ -345,8 +360,8 @@ export function DataTable<T>({
 
   return (
     <div className="rounded-xl border border-neutral-200 bg-white">
-      <div className="flex flex-wrap items-center gap-2 border-b border-neutral-100 p-3">
-        <div className="relative w-full sm:w-72">
+      <div className="table-toolbar flex flex-wrap items-center gap-2 border-b border-neutral-100 p-3">
+        <div data-part="search" className="relative w-full sm:w-72">
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400" />
           <Input
             type="search"
@@ -358,7 +373,7 @@ export function DataTable<T>({
           />
         </div>
         {toolbar}
-        <div className="ml-auto flex items-center gap-2">
+        <div data-part="actions" className="ml-auto flex items-center justify-end gap-2">
           <Popover
             trigger={(props) => (
               <Button variant="secondary" {...props}>

@@ -216,7 +216,7 @@ export function SmsLogPage() {
       </div>
 
       <Card className="mb-4">
-        <div className="flex flex-wrap items-end gap-x-5 gap-y-4">
+        <div className="filter-bar flex flex-wrap items-end gap-x-5 gap-y-4">
           <FormField label={t('sms.filter.status')} className="w-44">
             <Select
               value={filters.status}

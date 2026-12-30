@@ -178,7 +178,7 @@ function MonthlyBody({ ctx }: { ctx: ReportContext }) {
         }
       />
       <Card className="mb-4">
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="filter-bar flex flex-wrap items-end gap-3">
           <MonthPicker value={month} onChange={setMonth} max={thisMonth} />
           <DistributorFilter ctx={ctx} value={distributorId} onChange={setDistributorId} />
         </div>
@@ -192,7 +192,10 @@ function MonthlyBody({ ctx }: { ctx: ReportContext }) {
         </div>
       )}
       {result.state.status === 'error' && (
-        <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border border-neutral-200 bg-white p-5 text-sm text-neutral-600">
+        <div
+          role="alert"
+          className="flex flex-col items-start gap-3 rounded-xl border border-neutral-200 bg-white p-5 text-sm text-neutral-600"
+        >
           <p>{t('overview.error')}</p>
           <Button size="sm" variant="secondary" onClick={result.reload}>
             {t('overview.retry')}

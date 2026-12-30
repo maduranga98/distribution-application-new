@@ -28,10 +28,10 @@ export function TopBar({ sidebarCollapsed, onToggleSidebar, onOpenNav }: TopBarP
         label={sidebarCollapsed ? t('nav.expand') : t('nav.collapse')}
         icon={<PanelIcon />}
         onClick={onToggleSidebar}
-        className="hidden md:inline-flex"
+        className="max-md:hidden"
       />
       <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{company.name}</h2>
-      <Badge tone="accent" className="shrink-0">
+      <Badge tone="accent" className="shrink-0 max-sm:hidden">
         <span aria-label={t('mode.label', { mode: modeLabel })}>{modeLabel}</span>
       </Badge>
       <NotificationBell />
