@@ -103,3 +103,24 @@ export async function saveRouteOrder(
       }),
   });
 }
+
+/** Puts customers on a route, after the ones already there (positions from `from` + 1). */
+export async function addCustomersToRoute(
+  companyId: string,
+  actorUid: string,
+  routeId: string,
+  customerIds: readonly string[],
+  from: number,
+): Promise<void> {
+  await commitInChunks({
+    items: customerIds.map((id, index) => ({ id, routeOrder: from + index + 1 })),
+    writesOf: () => 1,
+    write: (batch, item) =>
+      batch.update(doc(db, 'companies', companyId, 'customers', item.id), {
+        routeId,
+        routeOrder: item.routeOrder,
+        updatedBy: actorUid,
+        updatedAt: serverTimestamp(),
+      }),
+  });
+}

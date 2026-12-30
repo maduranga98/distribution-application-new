@@ -4,14 +4,13 @@ import { t } from '../../lib/i18n';
 import { EmptyState, PageHeader, Tabs, type TabItem } from '../../ui';
 import { BlocksTab } from './BlocksTab';
 import { DevicesTab } from './DevicesTab';
-import { RoutesTab } from './RoutesTab';
 import { TargetsPage } from './TargetsPage';
 import { UsersTab } from './UsersTab';
 import { VehiclesTab } from './VehiclesTab';
 import { useTeamContext } from './useTeamContext';
 import { useTeamData } from './useTeamData';
 
-const TAB_VALUES = ['users', 'vehicles', 'routes', 'blocks', 'devices', 'targets'] as const;
+const TAB_VALUES = ['users', 'vehicles', 'blocks', 'devices', 'targets'] as const;
 type TabValue = (typeof TAB_VALUES)[number];
 
 function isTab(value: string | null): value is TabValue {
@@ -19,7 +18,7 @@ function isTab(value: string | null): value is TabValue {
 }
 
 /**
- * Users, vehicles, routes, invoice blocks and rep devices. The same page serves
+ * Users, vehicles, invoice blocks and rep devices. The same page serves
  * owners and managers (everything) and distributors (only their own records).
  */
 export function TeamPage({ fleet = false }: { fleet?: boolean }) {
@@ -36,6 +35,9 @@ export function TeamPage({ fleet = false }: { fleet?: boolean }) {
       ? requested
       : fallback;
 
+  // Routes have their own page; old links lead to it.
+  if (requested === 'routes') return <Navigate to="/routes?tab=plan" replace />;
+
   // Company staff have separate pages; old links to Team lead to them.
   if (!fleet && role !== 'distributor') {
     const to = tab === 'users' || tab === 'targets' ? '/reps' : `/fleet?tab=${tab}`;
@@ -51,7 +53,6 @@ export function TeamPage({ fleet = false }: { fleet?: boolean }) {
       ? []
       : [{ value: 'users', label: t('team.tab.users'), content: <UsersTab data={data} /> }]),
     { value: 'vehicles', label: t('team.tab.vehicles'), content: <VehiclesTab data={data} /> },
-    { value: 'routes', label: t('team.tab.routes'), content: <RoutesTab data={data} /> },
     { value: 'blocks', label: t('team.tab.blocks'), content: <BlocksTab data={data} /> },
     { value: 'devices', label: t('team.tab.devices'), content: <DevicesTab data={data} /> },
     ...(canSetTargets

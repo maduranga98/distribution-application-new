@@ -186,6 +186,9 @@ const StoresPage = lazy(() =>
 const TeamPage = lazy(() =>
   import('../features/team/TeamPage').then((m) => ({ default: m.TeamPage })),
 );
+const RoutesPage = lazy(() =>
+  import('../features/routes/RoutesPage').then((m) => ({ default: m.RoutesPage })),
+);
 const ReportsPage = lazy(() =>
   import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 );
@@ -422,6 +425,7 @@ export const router = createBrowserRouter([
                     children: [{ path: 'team/targets', element: <TargetsRoutePage /> }],
                   },
                   { path: 'reps', element: <RepsPage /> },
+                  { path: 'routes', element: <RoutesPage /> },
                   { path: 'company-team', element: <CompanyTeamPage /> },
                   { path: 'fleet', element: <TeamPage fleet /> },
                   {
