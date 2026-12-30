@@ -122,7 +122,7 @@ describe('figures', () => {
     const claims = ['submitted', 'approved', 'partially_approved', 'rejected', 'settled'].map(
       (status) => parseClaim(status, { status }),
     );
-    expect(openClaims(claims).map((claim) => claim.status)).toEqual(['submitted', 'approved']);
+    expect(openClaims(claims).map((claim) => claim.status)).toEqual(['submitted']);
   });
 
   it('totals a month by reason, largest first, ignoring other months', () => {

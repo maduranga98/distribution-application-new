@@ -24,6 +24,7 @@ export {
   savePurchaseOrder,
 } from './purchasing';
 export {
+  decideClaim,
   inspectMarketReturn,
   onMarketReturnCreated,
   receiveMarketReturn,

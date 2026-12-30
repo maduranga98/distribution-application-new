@@ -1,6 +1,7 @@
 import { onCall } from 'firebase-functions/v2/https';
 import { readCaller } from '../auth/caller';
 import { callable } from '../observe/log';
+import { runDecideClaim, type DecideClaimResult } from './decide';
 import {
   runInspectMarketReturn,
   runReceiveMarketReturn,
@@ -31,4 +32,9 @@ export const inspectMarketReturn = onCall<unknown, Promise<ReturnActionResult>>(
 /** { returnIds, note? } -> a claim of the inspected claim lines; moves no stock. */
 export const submitClaim = onCall<unknown, Promise<ClaimResult>>(
   callable('submitClaim', async (request) => runSubmitClaim(readCaller(request), request.data)),
+);
+
+/** { claimId, lines: [{ index, approvedQty, credit }], note? } the company's answer to a claim. */
+export const decideClaim = onCall<unknown, Promise<DecideClaimResult>>(
+  callable('decideClaim', async (request) => runDecideClaim(readCaller(request), request.data)),
 );

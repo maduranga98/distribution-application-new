@@ -60,6 +60,7 @@ export const CALLABLE_AREAS: Readonly<Record<string, Area>> = {
   receiveMarketReturn: 'stock',
   inspectMarketReturn: 'stock',
   submitClaim: 'stock',
+  decideClaim: 'stock',
   resendSms: 'settings',
   sendTestSms: 'settings',
   rebuildStatsTotals: 'settings',

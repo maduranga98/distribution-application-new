@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useReadySession } from '../../app/session-context';
+import { useCan } from '../../app/useCan';
+import { useDistributor } from '../../data/useDistributors';
 import { useMarketClaim, useMarketReturns } from '../../data/useMarketReturns';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { t } from '../../lib/i18n';
@@ -8,6 +10,7 @@ import { formatLkr } from '../../lib/money';
 import { REASON_KEYS } from '../../lib/marketReturns';
 import { scopeFor } from '../../lib/scope';
 import { Button, Card, EmptyState, PageHeader, Spinner } from '../../ui';
+import { DecideClaimModal } from './DecideClaimModal';
 import { ReturnPhotos } from './ReturnPhotos';
 import { ClaimStatusBadge } from './StatusBadges';
 import { useReturnNames } from './useReturnNames';
@@ -31,6 +34,12 @@ export function ClaimDetailPage() {
   );
   const returns = useMarketReturns(session.companyId, scope);
   const names = useReturnNames(scope, []);
+  const canDecide = useCan('claim.decide');
+  const [deciding, setDeciding] = useState(false);
+  const distributor = useDistributor(
+    session.companyId,
+    claim.status === 'ready' ? claim.value.distributorId : null,
+  );
 
   if (claim.status === 'loading' || returns.status === 'loading' || names.loading) {
     return (
@@ -70,6 +79,7 @@ export function ClaimDetailPage() {
     ...row.lines.map((line) => line.photoPath).filter(Boolean),
   ]);
   const decided = data.decidedAt !== null || data.status !== 'submitted';
+  const supplier = distributor.status === 'ready' ? distributor.distributor : null;
 
   return (
     <>
@@ -79,10 +89,17 @@ export function ClaimDetailPage() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <ClaimStatusBadge status={data.status} />
+              {canDecide && data.status === 'submitted' && supplier && (
+                <Button onClick={() => setDeciding(true)}>
+                  {t('marketReturns.decide.action')}
+                </Button>
+              )}
               <Link to="/market-returns" className={secondaryLink}>
                 {t('marketReturns.claim.back')}
               </Link>
-              <Button onClick={() => window.print()}>{t('marketReturns.claim.print')}</Button>
+              <Button variant="secondary" onClick={() => window.print()}>
+                {t('marketReturns.claim.print')}
+              </Button>
             </div>
           }
         />
@@ -93,7 +110,8 @@ export function ClaimDetailPage() {
           {t('marketReturns.claim.formTitle')} · {data.claimNo}
         </h1>
         <Card title={t('marketReturns.claim.summary')}>
-          <dl className="grid gap-4 text-sm sm:grid-cols-3">
+          <dl className="grid gap-4 text-sm sm:grid-cols-4">
+            <Item label={t('marketReturns.claim.distributor')} value={supplier?.name ?? '—'} />
             <Item
               label={t('marketReturns.claim.submittedAt')}
               value={data.submittedAt ? formatDateTime(data.submittedAt) : '—'}
@@ -135,6 +153,16 @@ export function ClaimDetailPage() {
                   <th className={HEAD}>{t('marketReturns.line.batch')}</th>
                   <th className={`${HEAD} text-right`}>{t('marketReturns.col.items')}</th>
                   <th className={`${HEAD} text-right`}>{t('marketReturns.claim.col.value')}</th>
+                  {decided && (
+                    <>
+                      <th className={`${HEAD} text-right`}>
+                        {t('marketReturns.claim.col.approvedQty')}
+                      </th>
+                      <th className={`${HEAD} text-right`}>
+                        {t('marketReturns.claim.col.credit')}
+                      </th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -147,6 +175,14 @@ export function ClaimDetailPage() {
                     <td className="px-5 py-2.5 text-neutral-600">{line.batchNo || '—'}</td>
                     <td className={NUM}>{line.qty}</td>
                     <td className={NUM}>{formatLkr(line.claimValue)}</td>
+                    {decided && (
+                      <>
+                        <td className={NUM}>{line.approvedQty ?? '—'}</td>
+                        <td className={NUM}>
+                          {line.approvedValue === null ? '—' : formatLkr(line.approvedValue)}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -156,6 +192,14 @@ export function ClaimDetailPage() {
                     {t('marketReturns.claim.claimed')}
                   </td>
                   <td className={`${NUM} font-semibold`}>{formatLkr(data.totalValue)}</td>
+                  {decided && (
+                    <>
+                      <td />
+                      <td className={`${NUM} font-semibold`}>
+                        {data.approvedValue === null ? '—' : formatLkr(data.approvedValue)}
+                      </td>
+                    </>
+                  )}
                 </tr>
               </tfoot>
             </table>
@@ -190,6 +234,15 @@ export function ClaimDetailPage() {
           </div>
         </div>
       </div>
+      {deciding && supplier && (
+        <DecideClaimModal
+          claim={data}
+          distributor={supplier}
+          companyId={session.companyId}
+          products={names.products}
+          onClose={() => setDeciding(false)}
+        />
+      )}
     </>
   );
 }

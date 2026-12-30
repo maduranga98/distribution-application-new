@@ -2,7 +2,7 @@ import { getDownloadURL, ref } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
 import { functions, storage } from '../firebase';
 import { t } from '../lib/i18n';
-import type { Outcome, ReturnStatus } from '../lib/marketReturns';
+import type { ClaimStatus, Outcome, ReturnStatus } from '../lib/marketReturns';
 import { isRecord, readText } from '../lib/readers';
 
 export type ReturnActionResult = {
@@ -21,6 +21,17 @@ export type ClaimActionResult = {
   alreadyDone: boolean;
   totalValue: number;
   lineCount: number;
+};
+
+export type DecisionLineInput = { index: number; approvedQty: number; credit: number };
+
+export type DecisionResult = {
+  claimId: string;
+  claimNo: string;
+  status: ClaimStatus;
+  alreadyDone: boolean;
+  approvedValue: number;
+  creditNoteNo: string;
 };
 
 export type InspectLineInput = {
@@ -45,6 +56,20 @@ const claimCall = httpsCallable<{ returnIds: string[]; note: string }, ClaimActi
   functions,
   'submitClaim',
 );
+
+const decideCall = httpsCallable<
+  { claimId: string; lines: DecisionLineInput[]; note: string },
+  DecisionResult
+>(functions, 'decideClaim');
+
+/** The company's answer to a claim; the function posts the stock and the credit note. */
+export async function decideClaim(
+  claimId: string,
+  lines: readonly DecisionLineInput[],
+  note: string,
+): Promise<DecisionResult> {
+  return (await decideCall({ claimId, lines: [...lines], note })).data;
+}
 
 /** Confirms the goods arrived at the warehouse; `lines` lists only quantities that differ. */
 export async function receiveMarketReturn(
@@ -114,6 +139,12 @@ export function marketReturnErrorMessage(error: unknown): string {
       return t('marketReturns.error.notClaimable');
     case 'no_claim_lines':
       return t('marketReturns.error.noClaimLines');
+    case 'bad_quantity':
+      return t('marketReturns.error.badQuantity');
+    case 'bad_claim_credit':
+      return t('marketReturns.error.badClaimCredit');
+    case 'note_required':
+      return t('marketReturns.error.noteRequired');
     default:
       break;
   }
