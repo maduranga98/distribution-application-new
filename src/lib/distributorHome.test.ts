@@ -31,8 +31,8 @@ const loading = (vehicleId: string, status: 'draft' | 'posted' | 'cancelled') =>
 
 describe('monthProgress', () => {
   const targets: Target[] = [
-    parseTarget('a', { salesTarget: 600_000, collectionTarget: 400_000 }),
-    parseTarget('b', { salesTarget: 400_000, collectionTarget: 0 }),
+    parseTarget('a', { repId: 'a', salesTarget: 600_000, collectionTarget: 400_000 }),
+    parseTarget('b', { repId: 'b', salesTarget: 400_000, collectionTarget: 0 }),
   ];
   it('sets sales and collections against the sum of the rep targets', () => {
     const p = monthProgress(500_000, 100_000, targets);
@@ -40,6 +40,14 @@ describe('monthProgress', () => {
     expect(p.salesBp).toBe(5000);
     expect(p.collectionBp).toBe(2500);
     expect(p.repsWithTarget).toBe(2);
+  });
+  it("uses the distributor's own target over the reps' sum, figure by figure", () => {
+    const own = parseTarget('dist_d1', { distributorId: 'd1', salesTarget: 2_000_000 });
+    const rep = parseTarget('r', { repId: 'r', salesTarget: 600_000, collectionTarget: 400_000 });
+    const p = monthProgress(500_000, 100_000, [own, rep]);
+    expect(p.salesTarget).toBe(2_000_000);
+    expect(p.collectionTarget).toBe(400_000);
+    expect(p.repsWithTarget).toBe(1);
   });
   it('has no progress without targets', () => {
     expect(monthProgress(5, 5, []).salesBp).toBeNull();
@@ -60,7 +68,13 @@ describe('loadingBoard', () => {
 
 describe('chequesDue', () => {
   const cheque = (over: Record<string, unknown>): Payment =>
-    parsePayment('p', { type: 'customer', method: 'cheque', status: 'received', amount: 1000, ...over });
+    parsePayment('p', {
+      type: 'customer',
+      method: 'cheque',
+      status: 'received',
+      amount: 1000,
+      ...over,
+    });
   it('counts shop cheques in hand dated today and tomorrow only', () => {
     const due = chequesDue(
       [
@@ -111,7 +125,10 @@ describe('cashToday and stockValueOf', () => {
     });
   });
   it('values stock at cost and ignores negative or unknown-cost lines', () => {
-    const costs = new Map([['p1', 250], ['p2', 100]]);
+    const costs = new Map([
+      ['p1', 250],
+      ['p2', 100],
+    ]);
     expect(
       stockValueOf(
         [

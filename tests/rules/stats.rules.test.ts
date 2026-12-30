@@ -41,6 +41,29 @@ beforeEach(async () => {
 });
 
 describe('dailyStats and statsTotals reads', () => {
+  it('lets a rep read only their own day totals', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      for (const rep of ['rep1', 'rep2']) {
+        await db
+          .doc(`${A}/dailyStats/2026-12-10_r_${rep}`)
+          .set({ date: '2026-12-10', scope: `r_${rep}`, distributorId: 'd1' });
+      }
+    });
+    const db = as(env, 'repA1').firestore();
+    await assertSucceeds(
+      db
+        .collection(`${A}/dailyStats`)
+        .where('distributorId', '==', 'd1')
+        .where('scope', '==', 'r_rep1')
+        .where('date', '>=', '2026-12-01')
+        .orderBy('date', 'asc')
+        .get(),
+    );
+    await assertFails(db.doc(`${A}/dailyStats/2026-12-10_r_rep2`).get());
+    await assertFails(db.doc(`${A}/dailyStats/2026-12-10_d_d1`).get());
+  });
+
   it.each<UserKey>(['ownerA', 'managerA'])(
     'lets %s read every document and query them',
     async (key) => {

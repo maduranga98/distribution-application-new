@@ -1,7 +1,10 @@
 /**
  * Monthly targets of a rep and the arithmetic of progress against them. Pure.
  *
- * companies/{companyId}/targets/{repId}_{YYYY-MM}
+ * The company (owner or manager) assigns them; distributors and reps read them.
+ *
+ * companies/{companyId}/targets/{repId}_{YYYY-MM}             a rep
+ * companies/{companyId}/targets/dist_{distributorId}_{YYYY-MM} a distributor, repId ''
  *   { distributorId, repId, month, salesTarget, collectionTarget, visitsTarget?, note }
  * Money is integer LKR cents, progress is basis points (10000 = 100%).
  */
@@ -29,6 +32,23 @@ export const MAX_TARGET_NOTE = 300;
 /** One target per rep and month. The rules require the document id to be exactly this. */
 export function targetId(repId: string, month: string): string {
   return `${repId}_${month}`;
+}
+
+/** Who a target is for. `id` is the rep's uid or the distributor's id. */
+export type Subject = {
+  kind: 'rep' | 'distributor';
+  id: string;
+  distributorId: string;
+  name: string;
+};
+
+export function subjectTargetId(subject: Pick<Subject, 'kind' | 'id'>, month: string): string {
+  return subject.kind === 'rep' ? targetId(subject.id, month) : `dist_${subject.id}_${month}`;
+}
+
+/** The rep or distributor a stored target belongs to. */
+export function subjectIdOf(target: Pick<Target, 'repId' | 'distributorId'>): string {
+  return target.repId || target.distributorId;
 }
 
 export function parseTarget(id: string, raw: unknown): Target {
@@ -62,7 +82,8 @@ export function barPercent(bp: number | null): number {
 
 /** One line of the targets grid: the numbers as text the user is typing. */
 export type TargetDraft = {
-  repId: string;
+  /** The subject: a rep's uid or a distributor's id. */
+  id: string;
   /** Rupees as typed, '' for no target. */
   sales: string;
   collection: string;
@@ -70,8 +91,8 @@ export type TargetDraft = {
   note: string;
 };
 
-export function emptyDraft(repId: string): TargetDraft {
-  return { repId, sales: '', collection: '', visits: '', note: '' };
+export function emptyDraft(id: string): TargetDraft {
+  return { id, sales: '', collection: '', visits: '', note: '' };
 }
 
 function centsText(cents: number): string {
@@ -84,7 +105,7 @@ function centsText(cents: number): string {
 /** A draft from a stored target. */
 export function draftFrom(target: Target): TargetDraft {
   return {
-    repId: target.repId,
+    id: subjectIdOf(target),
     sales: centsText(target.salesTarget),
     collection: centsText(target.collectionTarget),
     visits: target.visitsTarget === null ? '' : String(target.visitsTarget),
@@ -93,22 +114,22 @@ export function draftFrom(target: Target): TargetDraft {
 }
 
 /**
- * "Copy from last month": every rep's draft takes last month's targets. Reps
- * that already have a target this month keep it unless `overwrite` is true.
+ * "Copy from last month": every draft takes last month's target. Rows that
+ * already have a target this month keep it unless `overwrite` is true.
  */
 export function copyFromLastMonth(
-  repIds: readonly string[],
+  ids: readonly string[],
   lastMonth: readonly Target[],
   current: ReadonlyMap<string, TargetDraft>,
   overwrite: boolean,
 ): Map<string, TargetDraft> {
-  const previous = new Map(lastMonth.map((target) => [target.repId, target]));
+  const previous = new Map(lastMonth.map((target) => [subjectIdOf(target), target]));
   const next = new Map<string, TargetDraft>();
-  for (const repId of repIds) {
-    const existing = current.get(repId) ?? emptyDraft(repId);
+  for (const id of ids) {
+    const existing = current.get(id) ?? emptyDraft(id);
     const has = existing.sales !== '' || existing.collection !== '' || existing.visits !== '';
-    const source = previous.get(repId);
-    next.set(repId, !source || (has && !overwrite) ? existing : draftFrom(source));
+    const source = previous.get(id);
+    next.set(id, !source || (has && !overwrite) ? existing : draftFrom(source));
   }
   return next;
 }

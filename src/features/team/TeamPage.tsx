@@ -1,10 +1,9 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { useCan } from '../../app/useCan';
 import { t } from '../../lib/i18n';
 import { EmptyState, PageHeader, Tabs, type TabItem } from '../../ui';
 import { BlocksTab } from './BlocksTab';
 import { DevicesTab } from './DevicesTab';
-import { TargetsPage } from './TargetsPage';
+import { MyTargets } from '../targets/MyTargets';
 import { UsersTab } from './UsersTab';
 import { VehiclesTab } from './VehiclesTab';
 import { useTeamContext } from './useTeamContext';
@@ -23,15 +22,12 @@ function isTab(value: string | null): value is TabValue {
  */
 export function TeamPage({ fleet = false }: { fleet?: boolean }) {
   const data = useTeamData();
-  const canSetTargets = useCan('target.write');
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab');
   const { role } = useTeamContext();
   const fallback: TabValue = fleet ? 'vehicles' : 'users';
   const tab: TabValue =
-    isTab(requested) &&
-    (requested !== 'targets' || canSetTargets) &&
-    (requested !== 'users' || !fleet)
+    isTab(requested) && (requested !== 'targets' || !fleet) && (requested !== 'users' || !fleet)
       ? requested
       : fallback;
 
@@ -40,7 +36,7 @@ export function TeamPage({ fleet = false }: { fleet?: boolean }) {
 
   // Company staff have separate pages; old links to Team lead to them.
   if (!fleet && role !== 'distributor') {
-    const to = tab === 'users' || tab === 'targets' ? '/reps' : `/fleet?tab=${tab}`;
+    const to = tab === 'targets' ? '/targets' : tab === 'users' ? '/reps' : `/fleet?tab=${tab}`;
     return <Navigate to={to} replace />;
   }
 
@@ -55,8 +51,8 @@ export function TeamPage({ fleet = false }: { fleet?: boolean }) {
     { value: 'vehicles', label: t('team.tab.vehicles'), content: <VehiclesTab data={data} /> },
     { value: 'blocks', label: t('team.tab.blocks'), content: <BlocksTab data={data} /> },
     { value: 'devices', label: t('team.tab.devices'), content: <DevicesTab data={data} /> },
-    ...(canSetTargets
-      ? [{ value: 'targets', label: t('team.tab.targets'), content: <TargetsPage /> }]
+    ...(role === 'distributor' && !fleet
+      ? [{ value: 'targets', label: t('team.tab.targets'), content: <MyTargets /> }]
       : []),
   ];
 

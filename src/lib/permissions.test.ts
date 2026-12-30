@@ -62,7 +62,7 @@ describe('permissions table', () => {
       ['claim.decide', ['owner', 'manager']],
       ['cashbook.read', ['owner', 'manager', 'distributor']],
       ['cashbook.write', ['distributor']],
-      ['target.write', ['distributor']],
+      ['target.write', ['owner', 'manager']],
     ] as const)('grants %s to %j only', (action, roles) => {
       expect(whoCan(action)).toEqual(roles);
     });

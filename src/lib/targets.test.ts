@@ -9,6 +9,8 @@ import {
   progressBp,
   readDraft,
   rupeesToCents,
+  subjectIdOf,
+  subjectTargetId,
   targetId,
   type RepPerformanceInput,
   type Target,
@@ -50,8 +52,15 @@ describe('ids and parsing', () => {
   it('uses one document per rep and month', () => {
     expect(targetId('rep1', '2026-12')).toBe('rep1_2026-12');
   });
+  it('keeps distributor targets apart from rep targets', () => {
+    expect(subjectTargetId({ kind: 'distributor', id: 'd1' }, '2026-12')).toBe('dist_d1_2026-12');
+    expect(subjectIdOf({ repId: '', distributorId: 'd1' })).toBe('d1');
+    expect(subjectIdOf({ repId: 'r1', distributorId: 'd1' })).toBe('r1');
+  });
   it('reads a stored target and tolerates junk', () => {
-    expect(parseTarget('x', { repId: 'r', salesTarget: 5, visitsTarget: 'no' }).visitsTarget).toBeNull();
+    expect(
+      parseTarget('x', { repId: 'r', salesTarget: 5, visitsTarget: 'no' }).visitsTarget,
+    ).toBeNull();
     expect(parseTarget('x', null).salesTarget).toBe(0);
   });
 });
@@ -67,7 +76,10 @@ describe('rupeesToCents and readDraft', () => {
 
   it('treats a blank row as empty and rejects bad numbers', () => {
     expect(readDraft(emptyDraft('r'))).toEqual({ ok: true, empty: true });
-    expect(readDraft({ ...emptyDraft('r'), sales: 'abc' })).toEqual({ ok: false, error: 'invalid_amount' });
+    expect(readDraft({ ...emptyDraft('r'), sales: 'abc' })).toEqual({
+      ok: false,
+      error: 'invalid_amount',
+    });
     expect(readDraft({ ...emptyDraft('r'), sales: '10', visits: '2.5' })).toEqual({
       ok: false,
       error: 'invalid_visits',
@@ -100,7 +112,11 @@ describe('copyFromLastMonth', () => {
 });
 
 describe('buildRepPerformance', () => {
-  const input = (repId: string, sales: number, over: Partial<RepPerformanceInput> = {}): RepPerformanceInput => ({
+  const input = (
+    repId: string,
+    sales: number,
+    over: Partial<RepPerformanceInput> = {},
+  ): RepPerformanceInput => ({
     repId,
     name: repId.toUpperCase(),
     distributorId: 'd1',

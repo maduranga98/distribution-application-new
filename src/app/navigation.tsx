@@ -27,6 +27,7 @@ import {
   SettingsIcon,
   StockIcon,
   StoresIcon,
+  TargetsIcon,
   type IconProps,
 } from '../ui/icons';
 
@@ -198,6 +199,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         area: 'reps',
         titleKey: 'nav.salesReps',
         icon: RepsIcon,
+        roles: COMPANY_STAFF,
+        modes: ALL_MODES,
+      },
+      {
+        to: '/targets',
+        area: 'reps',
+        titleKey: 'nav.targets',
+        icon: TargetsIcon,
         roles: COMPANY_STAFF,
         modes: ALL_MODES,
       },

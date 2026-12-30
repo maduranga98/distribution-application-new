@@ -24,14 +24,20 @@ export type MonthProgress = {
   repsWithTarget: number;
 };
 
-/** The month's sales and collections against the sum of every rep's target. */
+/**
+ * The month's sales and collections against the distributor's own target, as
+ * assigned by the company. Where it has none, the sum of its reps' targets.
+ */
 export function monthProgress(
   sales: number,
   collections: number,
   targets: readonly Target[],
 ): MonthProgress {
-  const salesTarget = targets.reduce((sum, target) => sum + target.salesTarget, 0);
-  const collectionTarget = targets.reduce((sum, target) => sum + target.collectionTarget, 0);
+  const own = targets.find((target) => target.repId === '');
+  const reps = targets.filter((target) => target.repId !== '');
+  const salesTarget = own?.salesTarget || reps.reduce((sum, target) => sum + target.salesTarget, 0);
+  const collectionTarget =
+    own?.collectionTarget || reps.reduce((sum, target) => sum + target.collectionTarget, 0);
   return {
     sales,
     salesTarget,
@@ -39,7 +45,7 @@ export function monthProgress(
     collections,
     collectionTarget,
     collectionBp: collectionTarget > 0 ? basisPoints(collections, collectionTarget) : null,
-    repsWithTarget: targets.filter((t) => t.salesTarget > 0 || t.collectionTarget > 0).length,
+    repsWithTarget: reps.filter((t) => t.salesTarget > 0 || t.collectionTarget > 0).length,
   };
 }
 
@@ -62,9 +68,7 @@ export function loadingBoard(
   const posted = new Set(
     loadingsOnDate.filter((l) => l.status === 'posted').map((l) => l.vehicleId),
   );
-  const draft = new Set(
-    loadingsOnDate.filter((l) => l.status === 'draft').map((l) => l.vehicleId),
-  );
+  const draft = new Set(loadingsOnDate.filter((l) => l.status === 'draft').map((l) => l.vehicleId));
   const active = vehicles.filter((vehicle) => vehicle.active);
   const loaded = active.filter((vehicle) => posted.has(vehicle.id));
   const notLoaded = active.filter((vehicle) => !posted.has(vehicle.id));
@@ -140,7 +144,8 @@ export function stockValueOf(
   costs: ReadonlyMap<string, number>,
 ): number {
   return balances.reduce(
-    (sum, balance) => sum + (balance.qty > 0 ? balance.qty * (costs.get(balance.productId) ?? 0) : 0),
+    (sum, balance) =>
+      sum + (balance.qty > 0 ? balance.qty * (costs.get(balance.productId) ?? 0) : 0),
     0,
   );
 }

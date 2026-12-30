@@ -343,8 +343,7 @@ service cloud.firestore {
     function validTarget(data) {
       return data.get('distributorId', '') is string
         && data.get('distributorId', '') != ''
-        && data.get('repId', '') is string
-        && data.get('repId', '') != ''
+        && data.get('repId', null) is string
         && data.get('month', '') is string
         && data.get('month', '').matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
         && data.get('salesTarget', -1) is int
@@ -360,11 +359,17 @@ service cloud.firestore {
           'visitsTarget', 'note', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt']);
     }
 
-    // The rep named on a target is a rep of the same company and of the caller's distributor.
-    function targetRepIsOwn(companyId, data) {
-      return exists(/databases/$(database)/documents/companies/$(companyId)/users/$(data.repId))
-        && get(/databases/$(database)/documents/companies/$(companyId)/users/$(data.repId)).data.get('role', '') == 'rep'
-        && get(/databases/$(database)/documents/companies/$(companyId)/users/$(data.repId)).data.get('distributorId', '') == request.auth.token.distributorId;
+    // A new target names a real rep of that distributor, or (repId '') a real
+    // distributor, and its id says which.
+    function targetSubjectOk(companyId, id, data) {
+      return data.repId == ''
+        ? id == 'dist_' + data.distributorId + '_' + data.month
+          && (data.distributorId == 'self'
+            || exists(/databases/$(database)/documents/companies/$(companyId)/distributors/$(data.distributorId)))
+        : id == data.repId + '_' + data.month
+          && exists(/databases/$(database)/documents/companies/$(companyId)/users/$(data.repId))
+          && get(/databases/$(database)/documents/companies/$(companyId)/users/$(data.repId)).data.get('role', '') == 'rep'
+          && get(/databases/$(database)/documents/companies/$(companyId)/users/$(data.repId)).data.get('distributorId', '') == data.distributorId;
     }
 
     // An expense a distributor records. Positive amounts are spending; a negative amount
@@ -1468,7 +1473,10 @@ service cloud.firestore {
       // them; a distributor's query must filter on its own distributorId.
       // Action: report.read
       match /dailyStats/{id} {
-        allow read: if canReadScoped(companyId, resource.data);
+        // A rep reads only their own day totals, for progress against target.
+        allow read: if canReadScoped(companyId, resource.data)
+          || (sameCompany(companyId) && isRole('rep') && sameDistributor(resource.data)
+            && resource.data.scope == 'r_' + request.auth.uid);
         allow write: if false;
       }
 
@@ -1691,26 +1699,25 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Monthly sales and collection targets for a distributor's reps. A distributor
-      // creates and updates the targets of its own reps (id {repId}_{YYYY-MM}); the
-      // distributor, rep, month and creator never change, and nobody deletes one.
-      // Company staff read them. Action: target.write
+      // Monthly targets, assigned by the company. A rep target has id
+      // {repId}_{YYYY-MM}; a distributor target has repId '' and id
+      // dist_{distributorId}_{YYYY-MM}. The distributor, rep, month and creator
+      // never change, and nobody deletes one. A distributor reads its own and
+      // its reps' targets; a rep reads only their own. Action: target.write
       match /targets/{id} {
-        allow read: if canReadScoped(companyId, resource.data);
+        allow read: if canReadOwnScoped(companyId, resource.data);
         allow create: if sameCompany(companyId)
-          && isRole('distributor')
+          && isAnyRole(['owner', 'manager'])
+          && areaOn('reps')
           && validTarget(request.resource.data)
-          && sameDistributor(request.resource.data)
-          && id == request.resource.data.repId + '_' + request.resource.data.month
-          && targetRepIsOwn(companyId, request.resource.data)
+          && targetSubjectOk(companyId, id, request.resource.data)
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
           && !('updatedAt' in request.resource.data);
         allow update: if sameCompany(companyId)
-          && isRole('distributor')
-          && sameDistributor(resource.data)
+          && isAnyRole(['owner', 'manager'])
+          && areaOn('reps')
           && validTarget(request.resource.data)
-          && sameDistributor(request.resource.data)
           && !changesAny(['distributorId', 'repId', 'month', 'createdBy', 'createdAt'])
           && request.resource.data.updatedBy == request.auth.uid
           && request.resource.data.updatedAt == request.time;
