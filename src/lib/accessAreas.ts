@@ -44,6 +44,7 @@ const ACTION_AREAS: Partial<Record<Action, Area>> = {
   'loading.post': 'reps',
   'loading.cancel': 'reps',
   'closing.review': 'reps',
+  'target.write': 'reps',
   'claim.decide': 'stock',
 };
 

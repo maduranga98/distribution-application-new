@@ -1404,3 +1404,21 @@ test('25. the distributor home shows every card, and the month figures and targe
   await expect(page.getByRole('progressbar').first()).toHaveAttribute('aria-valuenow', '50');
   await logout(page);
 });
+
+test('26. the company assigns a distributor target and the distributor reads it', async ({
+  page,
+}) => {
+  await login(page, co.ownerEmail, co.temporaryPassword);
+  await page.goto('/targets');
+  await page.getByRole('textbox', { name: 'Kandy Foods: Sales target' }).fill('250000');
+  await page.getByRole('button', { name: 'Save targets' }).click();
+  await expect(page.getByText('targets saved')).toBeVisible();
+  await logout(page);
+
+  await login(page, distributorLogin.email, distributorLogin.password);
+  await page.goto('/team?tab=targets');
+  await expect(page.getByText('The company sets these targets.')).toBeVisible();
+  await expect(page.getByText('Rs. 250,000.00')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save targets' })).toHaveCount(0);
+  await logout(page);
+});

@@ -318,8 +318,8 @@ const MATRIX: Entry[] = [
     readers: OF_D1,
     clientWritable: false,
   })),
-  // Targets: a distributor sets them for its own reps (tests/rules/targets.rules.test.ts);
-  // company staff read them. No delete.
+  // Targets: the company assigns them (tests/rules/targets.rules.test.ts); the
+  // distributor and the rep read them. No delete.
   {
     path: '/targets/rep1_2026-12',
     data: {
@@ -330,7 +330,7 @@ const MATRIX: Entry[] = [
       collectionTarget: 100,
       note: '',
     },
-    readers: OF_D1,
+    readers: [...OF_D1, 'repA1'],
     clientWritable: true,
   },
   // A day's cash count: its id is {distributorId}_{date}, and a distributor's read is
@@ -539,7 +539,7 @@ describe('derived fields cannot be written by clients', () => {
     }
   });
 
-  it('targets: only the distributor of the rep writes them', async () => {
+  it('targets: only company staff write them', async () => {
     await env.withSecurityRulesDisabled(async (context) => {
       await context.firestore().doc(`${A}/users/rep1`).set({ role: 'rep', distributorId: 'd1' });
     });
@@ -550,21 +550,19 @@ describe('derived fields cannot be written by clients', () => {
       salesTarget: 100,
       collectionTarget: 100,
       note: '',
-      createdBy: USERS.distributorA1.uid,
+      createdBy: USERS.ownerA.uid,
       createdAt: stamp(),
     };
     const path = `${A}/targets/rep1_2027-01`;
-    for (const key of [
-      'distributorA2',
-      'ownerA',
-      'managerA',
-      'storeA',
-      'repA1',
-      'ownerB',
-    ] as UserKey[]) {
-      await assertFails(as(env, key).firestore().doc(path).set(body));
+    for (const key of ['distributorA1', 'storeA', 'repA1', 'ownerB'] as UserKey[]) {
+      await assertFails(
+        as(env, key)
+          .firestore()
+          .doc(path)
+          .set({ ...body, createdBy: USERS[key].uid }),
+      );
     }
-    await assertSucceeds(as(env, 'distributorA1').firestore().doc(path).set(body));
+    await assertSucceeds(as(env, 'ownerA').firestore().doc(path).set(body));
   });
 
   it('a customer cannot be moved to another distributor', async () => {

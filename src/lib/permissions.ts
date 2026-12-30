@@ -52,6 +52,7 @@ export const PERMISSIONS = {
     'cheque.deposit',
     'marketReturn.read',
     'claim.decide',
+    'target.write',
     'cashbook.read',
     'material.read',
     'material.move',
@@ -102,6 +103,7 @@ export const PERMISSIONS = {
     'cheque.deposit',
     'marketReturn.read',
     'claim.decide',
+    'target.write',
     'cashbook.read',
     'material.read',
     'material.move',
@@ -171,7 +173,6 @@ export const PERMISSIONS = {
     'claim.submit',
     'cashbook.read',
     'cashbook.write',
-    'target.write',
   ],
   rep: [
     'masterData.read',

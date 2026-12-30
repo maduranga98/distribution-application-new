@@ -401,6 +401,7 @@ const CLIENT: Q[] = [
   // targets, rep performance and the distributor home (equality filters only: no composite index)
   { c: 'targets', at: 'useTargets / loadTargets (company staff)', eq: ['month'] },
   { c: 'targets', at: 'useTargets / loadTargets (distributor)', eq: [D, 'month'] },
+  { c: 'targets', at: 'rep app (own target)', eq: [D, 'repId', 'month'] },
   { c: 'dayClosings', at: 'home: closings waiting for approval', eq: [D, 'status'] },
   {
     c: 'payments',

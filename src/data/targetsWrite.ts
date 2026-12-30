@@ -4,24 +4,38 @@ import {
   doc,
   serverTimestamp,
   writeBatch,
-  type DocumentReference,
+  type WriteBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import { readDraft, targetId, type Target, type TargetDraft, type TargetFields } from '../lib/targets';
+import {
+  readDraft,
+  subjectIdOf,
+  subjectTargetId,
+  type Subject,
+  type Target,
+  type TargetDraft,
+  type TargetFields,
+} from '../lib/targets';
 import { isMonth } from '../lib/monthlySales';
 import { addAuditEntry, type AuditActor } from './audit';
 
-export type SaveTargetsResult = { created: number; updated: number; skipped: number };
+export type SaveTargetsResult = { created: number; updated: number };
 
-/** A row the grid could not save, with the rep it belongs to. */
+/** A row the grid could not save, with the rep or distributor it belongs to. */
 export class TargetDraftError extends Error {
   constructor(
-    readonly repId: string,
+    readonly subjectId: string,
     readonly reason: 'invalid_amount' | 'invalid_visits' | 'note_too_long',
   ) {
-    super(`Invalid target for ${repId}: ${reason}`);
+    super(`Invalid target for ${subjectId}: ${reason}`);
   }
 }
+
+/**
+ * The rules look up each target's rep or distributor, and a batch may make at
+ * most 20 such lookups.
+ */
+const BATCH_SIZE = 10;
 
 function fieldsEqual(target: Target, fields: TargetFields): boolean {
   return (
@@ -32,83 +46,77 @@ function fieldsEqual(target: Target, fields: TargetFields): boolean {
   );
 }
 
+type Plan = { subject: Subject; fields: TargetFields; existing: Target | undefined };
+
 /**
- * Saves one month of targets in one batch (action target.write). New targets are
- * created, existing ones updated (the rules need the two shapes to differ); a row
- * left empty over an existing target sets it to zero, because nothing is deleted.
- * Every row is checked first, so one bad row saves nothing. A single audit entry
- * carries the distributor's own id, which the rules already allow.
+ * Saves one month of targets (action target.write). New targets are created,
+ * existing ones updated; a row left empty over an existing target sets it to
+ * zero, because nothing is deleted. Every row is checked first, so one bad row
+ * saves nothing.
  */
 export async function saveTargets(params: {
   companyId: string;
   actor: AuditActor;
-  /** The signed-in distributor's own id (the session claim). */
-  distributorId: string;
   month: string;
-  drafts: readonly TargetDraft[];
+  subjects: readonly Subject[];
+  drafts: ReadonlyMap<string, TargetDraft>;
   existing: readonly Target[];
 }): Promise<SaveTargetsResult> {
-  const { companyId, actor, distributorId, month, drafts, existing } = params;
+  const { companyId, actor, month, subjects, drafts, existing } = params;
   if (!isMonth(month)) throw new RangeError(`Invalid month: ${month}`);
-  const current = new Map(existing.map((target) => [target.repId, target]));
-  const result: SaveTargetsResult = { created: 0, updated: 0, skipped: 0 };
-
-  type Plan = { repId: string; fields: TargetFields; existing: Target | undefined };
+  const current = new Map(existing.map((target) => [subjectIdOf(target), target]));
   const plans: Plan[] = [];
-  for (const draft of drafts) {
+  for (const subject of subjects) {
+    const draft = drafts.get(subject.id);
+    if (!draft) continue;
     const read = readDraft(draft);
-    if (!read.ok) throw new TargetDraftError(draft.repId, read.error);
-    const before = current.get(draft.repId);
+    if (!read.ok) throw new TargetDraftError(subject.id, read.error);
+    const before = current.get(subject.id);
     const fields: TargetFields = read.empty
       ? { salesTarget: 0, collectionTarget: 0, visitsTarget: null, note: '' }
       : read.fields;
-    if (read.empty && !before) {
-      result.skipped += 1;
-      continue;
-    }
-    if (before && fieldsEqual(before, fields)) {
-      result.skipped += 1;
-      continue;
-    }
-    plans.push({ repId: draft.repId, fields, existing: before });
+    if (before ? fieldsEqual(before, fields) : read.empty) continue;
+    plans.push({ subject, fields, existing: before });
   }
-  if (plans.length === 0) return result;
 
-  const batch = writeBatch(db);
   const targets = collection(db, 'companies', companyId, 'targets');
-  for (const plan of plans) {
-    const ref: DocumentReference = doc(targets, targetId(plan.repId, month));
+  const write = (batch: WriteBatch, plan: Plan) => {
+    const ref = doc(targets, subjectTargetId(plan.subject, month));
+    const { visitsTarget, ...amounts } = plan.fields;
     if (plan.existing) {
       batch.update(ref, {
-        salesTarget: plan.fields.salesTarget,
-        collectionTarget: plan.fields.collectionTarget,
-        visitsTarget: plan.fields.visitsTarget === null ? deleteField() : plan.fields.visitsTarget,
-        note: plan.fields.note,
+        ...amounts,
+        visitsTarget: visitsTarget === null ? deleteField() : visitsTarget,
         updatedBy: actor.uid,
         updatedAt: serverTimestamp(),
       });
-      result.updated += 1;
     } else {
       batch.set(ref, {
-        distributorId,
-        repId: plan.repId,
+        ...amounts,
+        ...(visitsTarget === null ? {} : { visitsTarget }),
+        distributorId: plan.subject.distributorId,
+        repId: plan.subject.kind === 'rep' ? plan.subject.id : '',
         month,
-        salesTarget: plan.fields.salesTarget,
-        collectionTarget: plan.fields.collectionTarget,
-        ...(plan.fields.visitsTarget === null ? {} : { visitsTarget: plan.fields.visitsTarget }),
-        note: plan.fields.note,
         createdBy: actor.uid,
         createdAt: serverTimestamp(),
       });
-      result.created += 1;
     }
+  };
+
+  const result: SaveTargetsResult = { created: 0, updated: 0 };
+  for (let start = 0; start < plans.length; start += BATCH_SIZE) {
+    const chunk = plans.slice(start, start + BATCH_SIZE);
+    const updated = chunk.filter((plan) => plan.existing).length;
+    const batch = writeBatch(db);
+    for (const plan of chunk) write(batch, plan);
+    addAuditEntry(batch, companyId, actor, {
+      what: 'target.write',
+      old: {},
+      new: { month, created: chunk.length - updated, updated },
+    });
+    await batch.commit();
+    result.created += chunk.length - updated;
+    result.updated += updated;
   }
-  addAuditEntry(batch, companyId, actor, {
-    what: 'target.write',
-    old: {},
-    new: { month, created: result.created, updated: result.updated },
-    extra: { distributorId },
-  });
-  await batch.commit();
   return result;
 }

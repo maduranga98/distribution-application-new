@@ -224,8 +224,11 @@ const RepsPage = lazy(() =>
 const CompanyTeamPage = lazy(() =>
   import('../features/team/CompanyTeamPage').then((m) => ({ default: m.CompanyTeamPage })),
 );
-const TargetsRoutePage = lazy(() =>
-  import('../features/team/TargetsPage').then((m) => ({ default: m.TargetsRoutePage })),
+const TargetsPage = lazy(() =>
+  import('../features/targets/TargetsPage').then((m) => ({ default: m.TargetsPage })),
+);
+const MyTargetsPage = lazy(() =>
+  import('../features/targets/MyTargetsPage').then((m) => ({ default: m.MyTargetsPage })),
 );
 const RepPage = lazy(() =>
   import('../features/team/RepPage').then((m) => ({ default: m.RepPage })),
@@ -422,7 +425,7 @@ export const router = createBrowserRouter([
                   { path: 'team/reps/:id', element: <RepPage /> },
                   {
                     element: <RequireRole roles={['distributor']} redirectTo="/team" />,
-                    children: [{ path: 'team/targets', element: <TargetsRoutePage /> }],
+                    children: [{ path: 'team/targets', element: <MyTargetsPage /> }],
                   },
                   { path: 'reps', element: <RepsPage /> },
                   { path: 'routes', element: <RoutesPage /> },
@@ -430,7 +433,10 @@ export const router = createBrowserRouter([
                   { path: 'fleet', element: <TeamPage fleet /> },
                   {
                     element: <RequireRole roles={['owner', 'manager']} redirectTo="/" />,
-                    children: [{ path: 'accounts', element: <AccountsPage /> }],
+                    children: [
+                      { path: 'accounts', element: <AccountsPage /> },
+                      { path: 'targets', element: <TargetsPage /> },
+                    ],
                   },
                   { path: 'payments', element: <PaymentsPage /> },
                   { path: 'payments/new', element: <RecordPaymentPage /> },

@@ -111,6 +111,13 @@ export const RepsIcon = make(
     <path d="M16 11l2 2 4-4" />
   </>,
 );
+export const TargetsIcon = make(
+  <>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="4.5" />
+    <circle cx="12" cy="12" r="1" />
+  </>,
+);
 export const RoutesIcon = make(
   <>
     <circle cx="6" cy="19" r="2" />
